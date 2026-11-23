@@ -5,7 +5,7 @@ import { SCENTS } from '../content/scents.js';
 
 // Photo wins; else the scent render (by name, then SKU code like "A1-85ML");
 // else the first real bottle of its gender (never a stock image).
-const byName = new Map(SCENTS.map((s) => [s.name.toLowerCase(), s]));
+const byName = new Map(SCENTS.flatMap((s) => [[s.name.toLowerCase(), s], [s.angel.toLowerCase(), s]]));
 const byCode = new Map(SCENTS.map((s) => [s.code.toUpperCase(), s]));
 const defaultFor = (variant) => SCENTS.find((s) => s.variant === (variant === 'Male' ? 'Male' : 'Female'));
 
