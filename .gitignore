@@ -26,6 +26,7 @@ static/uploads/
 
 # Portal dependencies and build output (rebuilt on deploy)
 public-site/node_modules/
+public-site/NODE_MODULES_README.md
 static/public-site/
 
 # Local tooling and test output
@@ -115,3 +116,6 @@ backup-passphrase*
 # Reference photos of the printed price boards (local only)
 /image.png
 /image copy.png
+
+# Owner's daily report (local only)
+/docs/DAILY_REPORT.md

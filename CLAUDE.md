@@ -106,6 +106,7 @@ This system is live on a real server. Also read `docs/PRODUCTION.md`: if a chang
 ## Project conventions
 - Business time is Philippine time (UTC+8, `BUSINESS_TIMEZONE_OFFSET`). Do not change it.
 - Do **not** commit or push unless the user says so. When they do: **no `Co-Authored-By` line**, never.
+- After every push, append a 5-sentence entry to `docs/DAILY_REPORT.md` under today's date in third person with no code, file or function names (see `docs/DECISIONS.md`). The file is git-ignored.
 - Stock units: bottles are counted in pieces; bulk is in mL. Alcohol:water mix is 1000:200; one gallon is 3200 mL; chemist and labor are flat charges per bottle on formula batches.
 - Local helpers outside the repo are not part of the project; do not reference them in committed files.
 

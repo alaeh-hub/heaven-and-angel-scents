@@ -390,6 +390,8 @@ npm run dev      # http://localhost:5173/partner-portal/<slug>/packages, hot rel
 npm run build    # or build once and use Flask's own :5000 URL
 ```
 
+`public-site/node_modules/` is git-ignored and may be missing on a fresh checkout or after cleanup; run `npm install` in `public-site/` to restore it.
+
 (The npm scripts call Vite through `node` directly because npm's Windows shims break on the `&` in this folder's name.)
 
 The signed-in back office can be installed from a supported browser's install option. Service workers require HTTPS (except on localhost); the worker caches static files only and shows an offline notice when a page cannot load. It does not make operational pages or records available offline.
