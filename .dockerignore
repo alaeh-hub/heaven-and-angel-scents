@@ -19,3 +19,22 @@ static/public-site
 static/uploads
 *.pdf
 backups
+
+
+# Never bake secrets, backups or local notes into the image
+*.pem
+*.key
+*.enc
+certs
+docs/private
+docs/DAILY_REPORT.md
+*.zip
+*.sql.gz
+*.tar.gz
+.idea
+.hallmark
+**/node_modules
+.coverage
+htmlcov
+promo-video
+assets

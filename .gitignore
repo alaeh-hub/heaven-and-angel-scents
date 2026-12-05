@@ -119,3 +119,14 @@ backup-passphrase*
 
 # Owner's daily report (local only)
 /docs/DAILY_REPORT.md
+
+# Encrypted backup files (emailed or downloaded copies): never commit
+*.enc
+
+# Dependencies and build caches in any folder
+node_modules/
+*.tsbuildinfo
+.vite/
+public-site/dist/
+.mypy_cache/
+.coverage.*
