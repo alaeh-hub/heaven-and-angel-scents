@@ -1,3 +1,4 @@
+import datetime
 
 from flask import (
     abort, flash, jsonify, redirect, render_template,
@@ -6,7 +7,8 @@ from flask import (
 
 from heaven_angel.db import query
 from heaven_angel.decorators import admin_required
-from heaven_angel.services.reports import (REPORT_GROUPS, REPORT_TYPES, report_catalog, get_report,
+from heaven_angel.services.audit import log_action
+from heaven_angel.services.reports import (build_report_bundle, PERIODS, REPORT_GROUPS, REPORT_TYPES, report_catalog, get_report,
                      parse_report_filters, render_report_excel, render_report_pdf)
 from heaven_angel.utils import (
     SALE_UNITS, business_today,
@@ -73,6 +75,11 @@ def reports():
         "admin/reports.html", branch_list=branch_list, report_catalog=catalog, report_groups=REPORT_GROUPS,
         unit_choices=SALE_UNITS,
         current_month=business_today().strftime("%Y-%m"),
+        last_month=(business_today().replace(day=1) - datetime.timedelta(days=1)).strftime("%Y-%m"),
+        bundle_periods=PERIODS,
+        last_week=(business_today() - datetime.timedelta(days=7)).isoformat(),
+        today=business_today().isoformat(),
+        this_year=business_today().year,
         top_sellers=top_sellers, top_packages=top_packages, top_partners=top_partners,
     )
 
@@ -107,6 +114,19 @@ def generate_report():
         buf, mimetype=mimetype, as_attachment=True,
         download_name=f"{report_type}-{stamp}.{fmt}",
     )
+
+
+@bp.route("/reports/bundle")
+@admin_required
+def report_bundle():
+    """Download every report as one PDF or Excel file for the chosen period."""
+    fmt = request.args.get("format", "pdf")
+    if fmt not in ("pdf", "xlsx"):
+        abort(404)
+    buf, name, mimetype = build_report_bundle("Admin", request.args.get("period", ""), fmt,
+                                    actor_label=f"HQ Admin, {session.get('username')}")
+    log_action("download_report_bundle", target=name, details=f"{fmt.upper()}, period {request.args.get('period', '')}")
+    return send_file(buf, mimetype=mimetype, as_attachment=True, download_name=name)
 
 
 @bp.route("/api/report-preview")

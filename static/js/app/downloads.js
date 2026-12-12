@@ -88,7 +88,7 @@ async function runFileGeneration(url) {
     try {
         const res = await fetch(url, { credentials: 'same-origin' });
         const contentType = res.headers.get('content-type') || '';
-        const isFile = /application\/pdf|spreadsheetml|text\/csv/i.test(contentType);
+        const isFile = /application\/pdf|application\/zip|spreadsheetml|text\/csv/i.test(contentType);
 
         if (!res.ok || !isFile) {
             // Not a file (e.g. expired session redirect or a "no data" flash); res.url is where it landed.
@@ -122,6 +122,13 @@ async function runFileGeneration(url) {
         window.location.href = url;
     } finally {
         generateInFlight = false;
+        // Never leave a button spinning: clear any busy state the generic submit handler set.
+        document.querySelectorAll('form[data-generate-file]').forEach((f) => {
+            delete f.dataset.submitting;
+            f.querySelectorAll('.is-loading').forEach((b) => {
+                b.classList.remove('is-loading'); b.removeAttribute('aria-busy'); b.removeAttribute('aria-disabled');
+            });
+        });
         hideGenerateOverlay();
     }
 }

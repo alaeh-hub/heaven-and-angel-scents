@@ -20,6 +20,8 @@ from reportlab.platypus import (
 
 from heaven_angel.services.brand_assets import NumberedCanvas, logo_drawing, plain_document, register_fonts
 from heaven_angel.services.reports.constants import MAX_ROWS
+from heaven_angel.services.reports.pdf_monthly import render_monthly_summary_pdf
+from heaven_angel.services.reports.pdf_period import render_period_summary_pdf
 from heaven_angel.services.reports.formatting import ACCENT, BORDER, INK, INK_FAINT, badge_colors, fmt_cell, sentence_case
 
 
@@ -96,6 +98,10 @@ def _column_widths(columns, texts, heads, available):
 
 def render_report_pdf(report):
     """Return a BytesIO PDF for a report dict built by get_report()."""
+    if report["report_type"] == "monthly_summary":
+        return render_monthly_summary_pdf(report)
+    if report["report_type"] in ("weekly_summary", "yearly_summary"):
+        return render_period_summary_pdf(report)
     s = _pdf_styles()
     buf = io.BytesIO()
     doc = plain_document(

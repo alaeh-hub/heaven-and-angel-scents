@@ -1,7 +1,7 @@
 """Maps each report type to its builder and runs one (get_report)."""
 from heaven_angel.services.reports.builders_admin import report_accounts, report_admin_log, report_login_activity
 from heaven_angel.services.reports.builders_inventory import report_branch_stock, report_bulk_batches, report_cogs_logs, report_discrepancies, report_formulas, report_inventory_log, report_low_stock, report_material_prices, report_materials, report_production_log, report_products, report_scent_oils, report_shipments, report_stock_requests, report_suppliers
-from heaven_angel.services.reports.builders_sales import report_branch_performance, report_credit_purchases, report_customers, report_financial_summary, report_packages, report_partner_inquiries, report_partners, report_sales_history, report_voided_sales
+from heaven_angel.services.reports.builders_sales import report_branch_performance, report_credit_purchases, report_customers, report_financial_summary, report_monthly_summary, report_packages, report_weekly_summary, report_yearly_summary, report_partner_inquiries, report_partners, report_sales_history, report_voided_sales
 from heaven_angel.services.reports.definitions import BRANCH_FILTERED_TYPES, REPORT_TYPES
 from heaven_angel.services.reports.totals import compute_totals, split_bulk_quantities
 
@@ -44,12 +44,20 @@ _BUILDERS = {
     "packages": report_packages,
     "partner_inquiries": report_partner_inquiries,
     "financial_summary": report_financial_summary,
+    "monthly_summary": report_monthly_summary,
+    "weekly_summary": report_weekly_summary,
+    "yearly_summary": report_yearly_summary,
     "material_prices": report_material_prices,
     "scent_oils": report_scent_oils,
     "shipments": report_shipments,
     "admin_log": report_admin_log,
     "login_activity": report_login_activity,
 }
+
+
+def _plain_names(value):
+    """Reports call the head office 'Main Warehouse', without the 'HQ' in front."""
+    return value.replace("HQ Main Warehouse", "Main Warehouse") if isinstance(value, str) else value
 
 
 def get_report(report_type, filters, branch_scope=None, actor_label=""):
@@ -70,13 +78,17 @@ def get_report(report_type, filters, branch_scope=None, actor_label=""):
     columns, rows, truncated, window_note = _BUILDERS[report_type](
         filters, branch_scope)
     columns = split_bulk_quantities(columns, rows)
+    for row in rows:
+        for key, value in row.items():
+            if isinstance(value, str) and "HQ Main Warehouse" in value:
+                row[key] = _plain_names(value)
 
     scoped_branch_name = _branch_name(branch_scope) if branch_scope is not None else (
         _branch_name(filters.get("branch_id"))
         if report_type in BRANCH_FILTERED_TYPES and filters.get("branch_id") not in (None, "all")
         else None
     )
-    subtitle_bits = [scoped_branch_name] if scoped_branch_name else []
+    subtitle_bits = [_plain_names(scoped_branch_name)] if scoped_branch_name else []
     if meta["windowed"]:
         subtitle_bits.append(window_note)
     subtitle = " · ".join(subtitle_bits) if subtitle_bits else window_note

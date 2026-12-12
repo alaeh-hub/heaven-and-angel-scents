@@ -35,6 +35,11 @@ REPORT_TYPES = {
     "branch_performance": {"label": "Branch Performance", "admin": True, "branch": False, "windowed": True},
     # Financial Summary: sales, cost of goods, gross profit and materials bought; Recent reads as all time.
     "financial_summary": {"label": "Financial Summary", "admin": True, "branch": False, "windowed": True},
+    # Monthly Summary: the one-click month roll-up (sales, profit, production, leads); Recent reads as all time.
+    "monthly_summary": {"label": "Monthly Summary", "admin": True, "branch": False, "windowed": True},
+    # Weekly / Yearly Summary: day-by-day and month-by-month totals; run from the Reports page cards, not the builder.
+    "weekly_summary":  {"label": "Weekly Summary", "admin": True, "branch": False, "windowed": False, "hidden": True},
+    "yearly_summary":  {"label": "Yearly Summary", "admin": True, "branch": False, "windowed": False, "hidden": True},
     "accounts":        {"label": "Accounts",         "admin": True, "branch": False, "windowed": False},
     # Partners and Packages are snapshots; Partner Inquiries is a dated pipeline (windowed); all admin-only.
     "partners":        {"label": "Partners",         "admin": True, "branch": False, "windowed": False},
@@ -89,6 +94,9 @@ _PRESENTATION = {
     "partner_inquiries":  ("Partners and packages", "Inquiries from the partner portal and their status."),
     "packages":           ("Partners and packages", "Partner packages with items, discount and totals."),
     "financial_summary":  ("Money and oversight", "Sales, cost of goods, profit and materials bought for a period."),
+    "monthly_summary":    ("Money and oversight", "One month in one page: sales, profit, production and new leads."),
+    "weekly_summary":     ("Money and oversight", "Each day of one week with its totals."),
+    "yearly_summary":     ("Money and oversight", "Each month of one year with its totals."),
     "branch_performance": ("Money and oversight", "Each branch side by side: sales, units, stock and turnover."),
     "accounts":           ("Money and oversight", "Login accounts, their role and whether they are active."),
     "admin_log":          ("Money and oversight", "What admins changed, and when."),
@@ -123,7 +131,7 @@ def report_catalog(role):
     out = []
     for key in _PRESENTATION:
         meta = REPORT_TYPES[key]
-        if not meta["admin" if admin else "branch"]:
+        if not meta["admin" if admin else "branch"] or meta.get("hidden"):
             continue
         out.append({
             "key": key,

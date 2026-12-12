@@ -130,3 +130,6 @@ node_modules/
 public-site/dist/
 .mypy_cache/
 .coverage.*
+
+# Real customer sales to import (customer names), never commit
+*_sales_import.xlsx

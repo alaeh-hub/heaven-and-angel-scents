@@ -3,7 +3,7 @@ from flask import abort, flash, jsonify, redirect, render_template, request, sen
 
 from heaven_angel.db import query
 from heaven_angel.decorators import branch_required
-from heaven_angel.services.reports import REPORT_GROUPS, REPORT_TYPES, get_report, report_catalog, parse_report_filters, render_report_excel, render_report_pdf
+from heaven_angel.services.reports import PERIODS, build_report_bundle, REPORT_GROUPS, REPORT_TYPES, get_report, report_catalog, parse_report_filters, render_report_excel, render_report_pdf
 from heaven_angel.services.trends import TREND_GRANULARITIES
 from heaven_angel.utils import (
     business_today, PRODUCT_UNITS,
@@ -19,7 +19,7 @@ from heaven_angel.routes.branch._common import _branch_id, bp
 def reports():
     return render_template(
         "branch/reports.html", report_catalog=report_catalog("Branch"), report_groups=REPORT_GROUPS,
-        unit_choices=PRODUCT_UNITS,
+        unit_choices=PRODUCT_UNITS, bundle_periods=PERIODS,
         current_month=business_today().strftime("%Y-%m"),
     )
 
@@ -62,6 +62,19 @@ def generate_report():
         buf, mimetype=mimetype, as_attachment=True,
         download_name=f"{report_type}-{stamp}.{fmt}",
     )
+
+
+@bp.route("/reports/bundle")
+@branch_required
+def report_bundle():
+    """Download every branch report as one PDF or Excel file, scoped to this branch."""
+    fmt = request.args.get("format", "pdf")
+    if fmt not in ("pdf", "xlsx"):
+        abort(404)
+    buf, name, mimetype = build_report_bundle(
+        "Branch", request.args.get("period", ""), fmt, branch_scope=_branch_id(),
+        actor_label=f"{session.get('branch_name')}, {session.get('username')}")
+    return send_file(buf, mimetype=mimetype, as_attachment=True, download_name=name)
 
 
 @bp.route("/api/report-preview")

@@ -18,7 +18,7 @@ This repository is an active operational application. The system currently inclu
 - Several scents on one receipt: Record Sale and the Excel import can put up to 60 products on one order, printed 10 to a slip (a bigger order continues on the next slip)
 - Raw-material price tracking with a price-trend chart, and built-in bulk batch formulas (15%, 14%, 13%) with a cost calculator under Tools
 - Oil stocked and priced per scent (a Scent oils section on the Materials page, with restocks and a CSV import), used automatically when a bulk batch is made for that scent
-- A report builder with 27 report types (PDF and Excel), a live row count before you download, and plain printed-document styling
+- A report builder with 28 report types (PDF and Excel), one-click Weekly, Monthly and Yearly report buttons on the Reports page, a live row count before you download, and plain printed-document styling
 - Products catalogue export (Excel or CSV) that can be edited and imported again
 - Helpful empty states on every table, chart and list, and forms whose live notes never make the layout jump
 - Bulk sales import/export via Excel, with the same stock and validation rules as manual entry, and an optional Receipt column to group rows into one receipt
@@ -82,7 +82,7 @@ The app is a single Flask application with several route blueprints, a shared da
 | `heaven_angel/services/backup_jobs.py` | Backup reminders, schedule tracking, and optional automatic email backups |
 | `heaven_angel/services/receipts.py` | PDF sale receipt generation, including the signed QR verification code. An order of several scents is printed as one page per slip, 10 products to a slip, each page as tall as its content |
 | `heaven_angel/services/brand_assets.py` | Shared reportlab-drawn brand mark used in generated PDFs (reports, receipts) |
-| `heaven_angel/services/reports/` | On-demand reports: `definitions` (groups, descriptions, `report_catalog(role)`) → `filters`/`totals` → `builders_*` (one query per report) → `registry.get_report()`; `pdf.py` / `excel.py` render them as plain printed documents |
+| `heaven_angel/services/reports/` | On-demand reports: `definitions` (groups, descriptions, `report_catalog(role)`) → `filters`/`totals` → `builders_*` (one query per report) → `registry.get_report()`; `pdf.py` / `excel.py` render them as plain printed documents (`pdf_monthly.py` draws the portrait Monthly Summary) |
 | `heaven_angel/services/material_prices.py` | Raw-material price history and the trend figures behind the Materials chart |
 | `heaven_angel/routes/admin/batch_formulas.py` | The built-in bulk batch formulas, sizes, settings and packaging, and their costing from live material prices |
 | `heaven_angel/routes/admin/tools.py` | Tools page: unit converter, alcohol and water mix, bottle yield, price per unit, formula cost calculator (calculated in the browser, writes nothing) |
@@ -103,7 +103,7 @@ The app is a single Flask application with several route blueprints, a shared da
 | `heaven_angel/routes/branch/` | Branch-side screens, one module per feature (`dashboard`, `inventory`, `stock_requests`, `sales`, `reports`) on one shared blueprint |
 | `heaven_angel/routes/portal/` | Public partner portal, slug-gated: `pages` (serves the built `public-site/`), `catalog` (JSON API), `inquiries` (partner inquiry intake), `email_retry` (resends unsent notifications) |
 | `heaven_angel/routes/ai.py` | Chat endpoint and session handling for the read-only AI assistant |
-| `heaven_angel/routes/ai_tools/` | The data-fetching "tools" the AI assistant may call, scoped by role/branch (22 for Admin, 12 for Branch): `stock`, `sales`, `catalog`, `insights` (material price history, voided sales, inventory log, find-a-report), `declarations` (what the model is told), `registry` (dispatch) |
+| `heaven_angel/routes/ai_tools/` | The data-fetching "tools" the AI assistant may call, scoped by role/branch (23 for Admin, 12 for Branch): `stock`, `sales`, `catalog`, `insights` (material price history, voided sales, inventory log, find-a-report), `declarations` (what the model is told), `registry` (dispatch) |
 | `heaven_angel/routes/scan.py` | QR receipt verification — decodes and checks a signed receipt code against the database |
 
 The platform uses:
@@ -189,7 +189,7 @@ Branches (and HQ) record sales through `heaven_angel/services/sale_stock.py`'s s
 
 ### 4a. Reports and documents
 
-Admin and Branch each get a report builder: report cards in group tabs with search, choice chips for options, date presets, a plain-words summary of what will be produced, and a live row count before you download. There are 27 report types (including material prices, scent oils and shipments), each as PDF or Excel. The Materials report lists scent oil purchases too, the Scent Oils report shows oil stock, price, value and purchases per scent, and every "raw materials purchased" figure (dashboard, Reports page, Financial Summary and the AI assistant) includes oil bought per scent.
+Admin and Branch each get a report builder: report cards in group tabs with search, choice chips for options, date presets, a plain-words summary of what will be produced, and a live row count before you download. There are 28 report types (including material prices, scent oils, shipments and the Monthly Summary), each as PDF or Excel. The Monthly Summary is a portrait A4 page for one month: total sales, total capital (the cost of goods produced), cost of goods sold and net profit at the top, then sales and refills, sales by location, production, materials bought and the stock left at the end of the month, with a footer on the page; the Reports page has a Quick reports card with Weekly (each day of a Monday-to-Sunday week), Monthly and Yearly (each month of a year) rows, each with a picker (last week, last month and this year by default) and PDF and Excel buttons. **Download everything** (under the report builder, Admin and Branch) puts every report into one PDF or one Excel workbook for a chosen period (last month, this month, last 30 days, this year or all time), leaving out the plain logs (production, cost of goods, inventory, admin and login) and starting with the Weekly (last week), Monthly and Yearly summaries for Admin, grouped, behind a contents page (bookmarks in the PDF, a linked Contents sheet in Excel) that also lists what was left out for having no rows (`services/reports/bundle.py`). Weekly and Yearly are portrait A4 too, with the period's headline totals on top (`pdf_period.py`); they run from that card, not the report builder. The Materials report lists scent oil purchases too, the Scent Oils report shows oil stock, price, value and purchases per scent, and every "raw materials purchased" figure (dashboard, Reports page, Financial Summary and the AI assistant) includes oil bought per scent.
 
 All printed documents follow one plain style: sentence-case headings, hairline rules, no outer boxes and a restrained accent. This covers the report PDFs, the Excel reports, the sale receipt and the goods-received (delivery) receipt. The Products export keeps its header in row 1 and data from row 2 so a downloaded file can be edited and imported again.
 
@@ -203,7 +203,7 @@ The last column, **Receipt**, is optional. Rows with the same text there (A, B, 
 
 The public partner portal gives distributors and resellers access to package offerings without requiring an authenticated account. It's protected by a deployment-specific slug instead of a login — the link is only ever shared directly by HQ, never linked from the signed-in app.
 
-Its pages are a separate React app in `public-site/` (Vite + React Router + Motion, Geist type, Phosphor icons), with its own design tokens in `public-site/src/styles/tokens.css` (light and dark, following the visitor's system setting). Flask checks the slug, serves the built app at `/partner-portal/<slug>/packages[/<id>]`, and exposes the JSON API it uses under `/partner-portal/<slug>/api/` (see `heaven_angel/routes/portal.py`). Product photos, bottle renders, and video are still served from Flask's `static/`.
+Its pages are a separate React app in `public-site/` (Vite + React Router + Motion, Geist type, Phosphor icons), with its own design tokens in `public-site/src/styles/tokens.css` (light and dark, following the visitor's system setting). Flask checks the slug, serves the built app at `/partner-portal/<slug>/packages[/<id>]`, and exposes the JSON API it uses under `/partner-portal/<slug>/api/` (see `heaven_angel/routes/portal/`). Product photos, bottle renders, and video are still served from Flask's `static/`.
 
 Product photos: each catalog scent (A1-A14, H1-H17) uses its built-in photo from `static/img/scents/` as the default product photo, for every size, so none need uploading. The default is the square, bottle-centred `-thumb.webp` (the full `-bottle`/`-box` renders are wide canvases with the bottle on the right, which looks off-centre in small square boxes; the public site uses those full renders). `schema.sql` (section 54a) fills the default for any product with no photo on every deploy, replaces the earlier wide render, and never replaces an uploaded photo; adding or importing a product, or removing its photo, falls back to the same default. A photo uploaded from the Products page always wins. A12-A14 and H17 were generated from the existing renders (same artwork, relabelled), and their angel names (Michael, Chamuel, Barachiel, Ariel) and label descriptors are placeholders: change them in `public-site/src/content/scents.js`.
 
@@ -244,6 +244,7 @@ Together they make it possible to answer both operational and administrative "wh
 
 - Every table, chart and list shows a short empty state (what is missing and the next step) instead of a blank box; the shared markup is `templates/_empty.html`.
 - Confirmations use a styled in-app dialog (`window.appConfirm()`), not the browser's `confirm()`.
+- Date and month fields are Month / Day / Year dropdowns in the app's own compact dropdown style (`static/js/app/form-controls.js`), not a popup calendar or the phone's full-screen list; future dates and the min/max a page sets are greyed out.
 - Dropdowns share one smart matcher (`static/js/app/smart-match.js`): case, accents and word order are ignored and one small typo is forgiven.
 - Notes that fill in as you type (a total, a stock count, a price per unit) sit in reserved space (`.live-slot` in `style.css`), so forms and the cards sized to them do not change height.
 - The sidebar groups are labelled for screen readers and mark the current page with `aria-current`.
@@ -271,7 +272,7 @@ the passphrase, no backup email is sent. To restore from an emailed backup, choo
 `python scripts/decrypt_backup.py <file>` to get the backup zip out by hand. Backups
 downloaded directly, and the on-disk safety copies, are not encrypted (the safety
 copy is written owner-only).
-In Docker Compose deployments, the pre-restore safety copy is stored in the
+In Docker Compose deployments (local use and the CI smoke test; production is systemd and nginx, see `docs/PRODUCTION.md`), the pre-restore safety copy is stored in the
 persistent `appbackups` volume so it survives container rebuilds. This volume is
 not a substitute for the separate, off-server backup routine.
 
@@ -349,7 +350,7 @@ The app is intentionally strict in production mode and will warn, or fail to sta
 3. Ensure MySQL is running and reachable (defaults match a stock XAMPP install: `localhost:3306`, user `root`, empty password).
 4. Load the schema in `schema.sql` into your database.
 5. Set required environment variables in a `.env` file or shell config (see above).
-6. Optionally load demo data into a freshly seeded local dev database only. The schema seeds the 8 materials, 2 suppliers, 31 products and two branches; the script adds logins (password `Demo@12345678`, printed at the end), batches, deliveries, a few hundred sales (including multi-scent orders that print on 2 and 3 slips), partners and logs:
+6. Optionally load demo data into a freshly seeded local dev database only. The schema seeds the 8 materials, 4 suppliers, 31 products and two branches; the script adds logins (password `Demo@12345678`, printed at the end), batches, deliveries, a few hundred sales (including multi-scent orders that print on 2 and 3 slips), partners and logs:
 
 ```bash
 python scripts/demo_data.py              # needs an empty database, see "Starting a local database over" below
@@ -480,8 +481,9 @@ This is a serious internal operations platform with real business workflows, acc
 
 ## Known open items
 
+- The Monthly Summary does not show Partner package orders as their own line, nor stock requests and new partner inquiries yet; both are planned once packages are in use. Closed package orders still count inside Total sales and Cost of goods sold.
 - Per-scent oil price and stock is built (Materials page, "Scent oils" section; table `scent_oils`). Scent oil price history and a per-scent price trends chart are not built; restocks are recorded in `scent_oil_restocks` and appear in the Materials and Scent Oils reports. Oil bought per scent counts toward the Oil Scent material's supplier in the supplier spend totals.
-- Opening stock is loaded for materials, scent oils (13 scents), mixed bulk (29 scents, costed at an estimated 0.82 per mL from the old computation) and finished 85 mL bottles at HQ only. Balayan's bottle stock is still 0 and needs its own opening count. Cost of goods is set for 85 mL only; the other sizes and the Bulk/Refill selling rate per mL are still 0 until set on the Formulas page.
+- Opening stock is loaded for materials, scent oils (13 scents), mixed bulk (29 scents, costed at an estimated 0.82 per mL from the old computation) and finished 85 mL bottles at HQ only. Balayan's bottle stock is still 0 and needs its own opening count. Cost of goods is set for 85 mL only; the other sizes and the Bulk/Refill selling rate per mL are still 0 until set on the Base Cost of Goods page.
 - Report documents are checked structurally and by rendering; Excel files and the printed QR have not been checked by eye or by camera.
 - Sale receipts, including the long multi-slip ones, have been checked as PDFs on screen but not yet on a real thermal printer.
 - The AI assistant's tools are tested directly; the live Gemini model has not been tested end to end after the latest tool changes.

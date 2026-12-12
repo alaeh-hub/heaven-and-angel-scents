@@ -28,6 +28,7 @@
       branch_performance: ['window'],
       low_stock: ['branch_id', 'search'],
       financial_summary: ['window'],
+      monthly_summary: ['window'],
       admin_log: ['search', 'window'],
       login_activity: ['search', 'window'],
       accounts: ['role', 'account_status', 'search'],
@@ -70,7 +71,7 @@
     };
     if (!IS_ADMIN) OPTION_LIMITS.branch_stock = { rb_unit: (v) => v !== 'BULK' };
     // Summary reports have no "latest N rows".
-    const NO_LATEST = ['branch_performance', 'financial_summary'];
+    const NO_LATEST = ['branch_performance', 'financial_summary', 'monthly_summary'];
 
     const $ = (id) => document.getElementById(id);
     const catalog = Array.from(form.querySelectorAll('.rbx-option'));

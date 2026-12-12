@@ -91,12 +91,114 @@
     #kpiGrid .kpi-tile { border-left: 0; padding-left: 0; padding-right: 0; }
     #kpiGrid .kpi-tile:nth-child(n+2) { border-top: 1px solid var(--border); }
   }
+  /* Quick reports: weekly, monthly and yearly, one row each (what it is, the period, two downloads); stacked on a phone. */
+  .mr-card { margin-top: var(--space-lg); border-left: 4px solid var(--accent); }
+  .mr-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-lg);
+    padding: var(--space-md) var(--space-lg);
+  }
+  .mr-row + .mr-row { border-top: 1px solid var(--border); }
+  .mr-intro { min-width: 0; }
+  .mr-intro h2 { margin: 0; font-size: var(--text-md); }
+  .mr-intro p { margin: var(--space-3xs) 0 0; font-size: 0.875rem; color: var(--ink-faint); }
+  .mr-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-md); }
+  .mr-field { display: flex; flex-direction: column; gap: var(--space-2xs); }
+  .mr-field label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-faint); }
+  .mr-field .dp, .mr-field .cs-select { width: 16rem; max-width: 100%; }
+  .mr-actions { display: flex; gap: var(--space-xs); }
+  .mr-actions .btn { min-height: 2.5rem; display: inline-flex; align-items: center; gap: var(--space-xs); white-space: nowrap; }
+  .mr-actions svg { width: 1rem; height: 1rem; flex: none; }
+  @media (max-width: 900px) {
+    .mr-row { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .mr-row { padding: var(--space-md); }
+    .mr-form, .mr-field { width: 100%; }
+    .mr-field .dp, .mr-field .cs-select { width: 100%; }
+    .mr-actions { width: 100%; }
+    .mr-actions .btn { flex: 1; justify-content: center; }
+  }
 </style>
 {% endblock %}
 
 {% block content %}
+<section class="card mr-card" aria-label="Quick reports">
+  <div class="mr-row">
+    <div class="mr-intro">
+      <h2>Weekly report</h2>
+      <p>Each day of one week with its totals.</p>
+    </div>
+    <form class="mr-form" method="get" action="{{ url_for('admin.generate_report') }}" data-generate-file>
+      <input type="hidden" name="type" value="weekly_summary">
+      <div class="mr-field">
+        <label for="weeklyDay">Any day in the week</label>
+        <input type="date" id="weeklyDay" name="week" value="{{ last_week }}" max="{{ today }}" required>
+      </div>
+      <div class="mr-actions">
+        <button type="submit" name="format" value="pdf" class="btn btn-accent">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
+          PDF
+        </button>
+        <button type="submit" name="format" value="xlsx" class="btn btn-ghost">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
+          Excel
+        </button>
+      </div>
+    </form>
+  </div>
+  <div class="mr-row">
+    <div class="mr-intro">
+      <h2>Monthly report</h2>
+      <p>Sales, profit, production and stock left for one month.</p>
+    </div>
+    <form class="mr-form" method="get" action="{{ url_for('admin.generate_report') }}" data-generate-file>
+      <input type="hidden" name="type" value="monthly_summary">
+      <input type="hidden" name="mode" value="month">
+      <div class="mr-field">
+        <label for="monthlyMonth">Month</label>
+        <input type="month" id="monthlyMonth" name="month" value="{{ last_month }}" max="{{ current_month }}" required>
+      </div>
+      <div class="mr-actions">
+        <button type="submit" name="format" value="pdf" class="btn btn-accent">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
+          PDF
+        </button>
+        <button type="submit" name="format" value="xlsx" class="btn btn-ghost">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
+          Excel
+        </button>
+      </div>
+    </form>
+  </div>
+  <div class="mr-row">
+    <div class="mr-intro">
+      <h2>Yearly report</h2>
+      <p>Each month of one year with its totals.</p>
+    </div>
+    <form class="mr-form" method="get" action="{{ url_for('admin.generate_report') }}" data-generate-file>
+      <input type="hidden" name="type" value="yearly_summary">
+      <div class="mr-field">
+        <label for="yearlyYear">Year</label>
+        <select id="yearlyYear" name="year" data-cs-nosearch required>
+          {% for y in range(this_year, this_year - 6, -1) %}<option value="{{ y }}"{% if y == this_year %} selected{% endif %}>{{ y }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="mr-actions">
+        <button type="submit" name="format" value="pdf" class="btn btn-accent">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
+          PDF
+        </button>
+        <button type="submit" name="format" value="xlsx" class="btn btn-ghost">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
+          Excel
+        </button>
+      </div>
+    </form>
+  </div>
+</section>
 {% set rb_admin = true %}{% set rb_generate_url = url_for('admin.generate_report') %}{% set rb_preview_url = url_for('admin.report_preview') %}
 <div class="mt-24">{% include "_report_builder.html" %}</div>
+{% set rb_bundle_url = url_for('admin.report_bundle') %}{% include "_report_bundle.html" %}
 
 <p class="kpi-period" id="kpiPeriod">&nbsp;</p>
 

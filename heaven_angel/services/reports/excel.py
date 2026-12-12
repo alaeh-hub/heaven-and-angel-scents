@@ -45,6 +45,9 @@ XL_ALT_FILL = PatternFill("solid", fgColor="F5F0E1")
 _NUM_TYPES = ("money", "price", "int", "num")
 _INK = "17140D"
 _MUTED = "5B5445"
+
+# Reports that print upright on A4 (the one-page summaries); every other report prints landscape.
+PORTRAIT_REPORTS = {"monthly_summary", "weekly_summary", "yearly_summary"}
 _HAIRLINE = Border(bottom=Side(style="hair", color="B8AF98"))
 
 
@@ -193,7 +196,9 @@ def render_report_excel(report):
     ws.cell(row=footer_row, column=1, value=note).font = Font(name="Calibri", size=9, color=_MUTED)
 
     # Printing: landscape, one page wide, the heads repeat on every page, the brand in the page header.
-    ws.page_setup.orientation = "landscape"
+    ws.page_setup.orientation = "portrait" if report["report_type"] in PORTRAIT_REPORTS else "landscape"
+    if report["report_type"] in PORTRAIT_REPORTS:
+        ws.page_setup.paperSize = ws.PAPERSIZE_A4
     ws.page_setup.fitToWidth = 1
     ws.page_setup.fitToHeight = 0
     ws.sheet_properties.pageSetUpPr.fitToPage = True

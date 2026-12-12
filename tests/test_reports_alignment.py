@@ -127,3 +127,78 @@ def test_oil_bought_per_scent_counts_toward_the_oil_materials_supplier(app, clie
     login(client, user["username"], user["password"], "Admin")
     page = client.get("/admin/materials").get_data(as_text=True)
     assert name in page and f"{before + 400:,.2f}" in page
+
+
+def test_monthly_summary_agrees_with_financial_summary(app, client, sql):
+    """The monthly roll-up shows the same money as Financial Summary, and its download button works."""
+    from factories import login, make_user
+    filters = parse_report_filters({"mode": "month", "month": "2020-01"})
+    with app.test_request_context():
+        monthly = get_report("monthly_summary", filters)
+        money = get_report("financial_summary", filters)
+    amounts = {r["figure"]: r["amount"] for r in monthly["rows"] if r["section"] == "Summary"}
+    expected = {r["figure"]: r["figure_amount"] for r in money["rows"]}
+    assert amounts["Total sales"] == expected["Total revenue"]
+    assert amounts["Cost of goods sold"] == expected["Cost of goods sold"]
+    assert monthly["subtitle"].startswith("January 2020")
+    user = make_user(sql, role="Admin", branch_id=None)
+    login(client, user["username"], user["password"], "Admin")
+    for fmt in ("pdf", "xlsx"):
+        resp = client.get(f"/admin/reports/generate?type=monthly_summary&mode=month&month=2020-01&format={fmt}")
+        assert resp.status_code == 200 and resp.get_data()
+
+
+def test_monthly_summary_shows_month_end_stock_and_hides_unfinished_lines(app):
+    """Month-end stock is listed per location; package, delivery and lead lines stay out until planned."""
+    with app.test_request_context():
+        report = get_report("monthly_summary", parse_report_filters({"mode": "month", "month": "2020-01"}))
+    sections = {r["section"] for r in report["rows"]}
+    assert "Stock remaining on Jan 31, 2020" in sections
+    assert not {"Deliveries and leads"} & sections
+    assert not any("package orders" in r["figure"].lower() for r in report["rows"])
+
+
+def test_monthly_summary_capital_and_supplier_spend_follow_the_pages(app, sql):
+    """Total capital and capital tied up in batches both read 0 in an empty month."""
+    with app.test_request_context():
+        report = get_report("monthly_summary", parse_report_filters({"mode": "month", "month": "2020-01"}))
+    figures = {r["figure"]: r["amount"] for r in report["rows"]}
+    assert figures["Total capital (cost of goods produced)"] == 0.0
+    assert figures["Capital tied up in batches (bulk batches made)"] == 0.0
+
+
+def test_weekly_and_yearly_summaries_list_every_day_and_month(app, client, sql):
+    """Weekly lists 7 days (Monday to Sunday), yearly lists 12 months, both add up and download."""
+    from factories import login, make_user
+    with app.test_request_context():
+        week = get_report("weekly_summary", parse_report_filters({"week": "2020-01-15"}))
+        year = get_report("yearly_summary", parse_report_filters({"year": "2020"}))
+    assert [r["label"] for r in week["rows"]][0] == "Mon, Jan 13" and len(week["rows"]) == 7
+    assert week["subtitle"] == "Jan 13 to Jan 19, 2020"
+    assert len(year["rows"]) == 12 and year["subtitle"] == "2020"
+    for report in (week, year):
+        assert report["totals"]["sales"] == sum(r["sales"] for r in report["rows"])
+        assert all(r["profit"] == r["sales"] - r["cogs"] for r in report["rows"])
+    user = make_user(sql, role="Admin", branch_id=None)
+    login(client, user["username"], user["password"], "Admin")
+    for url in ("type=weekly_summary&week=2020-01-15", "type=yearly_summary&year=2020"):
+        for fmt in ("pdf", "xlsx"):
+            resp = client.get(f"/admin/reports/generate?{url}&format={fmt}")
+            assert resp.status_code == 200 and resp.get_data()
+
+
+def test_report_bundle_is_one_pdf_or_one_workbook(app, client, sql):
+    """Download everything: one PDF or one Excel file with a contents page, not a ZIP."""
+    import io
+
+    from factories import login, make_user
+    from openpyxl import load_workbook
+    admin = make_user(sql, role="Admin", branch_id=None)
+    login(client, admin["username"], admin["password"], "Admin")
+    pdf = client.get("/admin/reports/bundle?period=all&format=pdf")
+    assert pdf.status_code == 200 and pdf.mimetype == "application/pdf" and pdf.get_data()[:5] == b"%PDF-"
+    xlsx = client.get("/admin/reports/bundle?period=all&format=xlsx")
+    assert xlsx.status_code == 200 and "spreadsheetml" in xlsx.mimetype
+    names = load_workbook(io.BytesIO(xlsx.get_data())).sheetnames
+    assert names[0] == "Contents" and any(n.startswith("Weekly") for n in names) and not any("Log" in n or "Login" in n for n in names)
+    assert client.get("/admin/reports/bundle?format=exe").status_code == 404

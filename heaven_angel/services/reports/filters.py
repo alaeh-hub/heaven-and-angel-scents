@@ -37,6 +37,10 @@ def parse_report_filters(args):
         except ValueError:
             return None
 
+    def _year(name):
+        raw = (args.get(name) or "").strip()
+        return int(raw) if raw.isdigit() and 2000 <= int(raw) <= 2100 else None
+
     mode = _choice("mode", ("recent", "range", "month", "all"), "recent")
     try:
         recent_n = int(args.get("recent_n", 20))
@@ -55,6 +59,8 @@ def parse_report_filters(args):
         "date_to": _date("date_to"),
         "month": _month("month"),
         "branch_id": branch_id,
+        "week": _date("week"),
+        "year": _year("year"),
         "status": _choice("status", STATUS_CHOICES, "all"),
         "movement_type": _choice("movement_type", MOVEMENT_TYPE_CHOICES, "all"),
         "variant": _choice("variant", VARIANT_CHOICES, "all"),
@@ -89,6 +95,21 @@ def _month_bounds(month_str):
         else datetime.date(year, mon + 1, 1)
     )
     return first_day, next_month_first - datetime.timedelta(days=1)
+
+
+def week_bounds(filters):
+    """(Monday, Sunday) of the week holding the chosen day; last week when none was chosen."""
+    if filters.get("week"):
+        day = datetime.date.fromisoformat(filters["week"])
+    else:
+        day = business_today() - datetime.timedelta(days=7)
+    monday = day - datetime.timedelta(days=day.weekday())
+    return monday, monday + datetime.timedelta(days=6)
+
+
+def year_of(filters):
+    """The chosen year, or the current one."""
+    return filters.get("year") or business_today().year
 
 
 def time_window(date_col, filters, params):

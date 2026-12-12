@@ -160,6 +160,7 @@
 {% block content %}
 {% set rb_admin = false %}{% set rb_generate_url = url_for('branch.generate_report') %}{% set rb_preview_url = url_for('branch.report_preview') %}
 <div class="stack">{% include "_report_builder.html" %}</div>
+{% set rb_bundle_url = url_for('branch.report_bundle') %}{% include "_report_bundle.html" %}
 
 <div class="kpi-grid stack" id="kpiGrid">
   <div class="kpi-tile" id="kpiRevenue">

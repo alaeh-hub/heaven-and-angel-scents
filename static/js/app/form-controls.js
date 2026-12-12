@@ -594,15 +594,14 @@ function watchForNewFormControls() {
     }).observe(document.body, { childList: true, subtree: true });
 }
 
-// Custom date/month picker: a styled trigger + calendar panel in front of every
-// <input type="date"|"month">, since the OS picker can't be styled.
-// The real input stays in place (invisible, click-through; see .dp in style.css) as the
-// submitted field, tab stop and the thing page scripts read/set via `.value`.
-// Like enhanceSelect(): a `.value` override and a MutationObserver keep the trigger in sync.
+// Date/month picker: three of the app's own dropdowns (month, day, year) in place of every
+// <input type="date"|"month">, small lists that stay compact on a phone.
+// The real input stays in place (invisible; see .dp in style.css) as the submitted field and the
+// thing page scripts read/set via `.value`, min, max, required and disabled.
+// Like enhanceSelect(): a `.value` override and a MutationObserver keep the dropdowns in sync.
 // Opt out with `data-dp-skip`. Safe to re-run (dataset.dpEnhanced).
 const DP_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
     'August', 'September', 'October', 'November', 'December'];
-const DP_WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
 function initDatePickers(root) {
     (root || document).querySelectorAll('input[type="date"], input[type="month"]').forEach(enhanceDateInput);
@@ -620,239 +619,112 @@ function enhanceDateInput(input) {
         const m = monthMode ? /^(\d{4})-(\d{2})$/.exec(value || '') : /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
         return m ? { y: +m[1], m: +m[2] - 1, d: monthMode ? 1 : +m[3] } : null;
     }
+    const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
     const today = new Date();
-    const todayIso = toIso(today.getFullYear(), today.getMonth(), today.getDate());
     const inRange = (iso) => !((input.min && iso < input.min) || (input.max && iso > input.max));
 
     const wrap = document.createElement('div');
     wrap.className = 'dp';
     input.parentNode.insertBefore(wrap, input);
     wrap.appendChild(input);
+    input.tabIndex = -1;
 
-    const trigger = document.createElement('button');
-    trigger.type = 'button';
-    trigger.className = 'dp-trigger';
-    // Not a tab stop (like .cs-trigger); the real input stays focusable.
-    trigger.tabIndex = -1;
-    trigger.setAttribute('aria-hidden', 'true');
-    trigger.innerHTML =
-        '<span class="dp-trigger-label"></span>' +
-        '<svg class="dp-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">' +
-        '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
-    wrap.appendChild(trigger);
-    const labelEl = trigger.querySelector('.dp-trigger-label');
+    const parts = document.createElement('div');
+    parts.className = 'dp-parts';
+    parts.setAttribute('role', 'group');
+    const labelEl = input.id ? document.querySelector(`label[for="${input.id}"]`) : null;
+    if (labelEl) parts.setAttribute('aria-label', labelEl.textContent.trim());
+    wrap.appendChild(parts);
 
-    const panel = document.createElement('div');
-    panel.className = 'dp-panel';
-    panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-label', monthMode ? 'Choose month' : 'Choose date');
-    wrap.appendChild(panel);
+    function makeSelect(name) {
+        const s = document.createElement('select');
+        s.className = 'dp-select';
+        s.dataset.csNosearch = '';      // a short list: no search box
+        s.setAttribute('aria-label', name);
+        parts.appendChild(s);
+        enhanceSelect(s);               // the app's own compact dropdown, not the phone's full-screen list
+        return s;
+    }
+    const selM = makeSelect('Month');
+    const selD = monthMode ? null : makeSelect('Day');
+    const selY = makeSelect('Year');
 
-    // view: month (or year) shown. cursor: keyboard-highlighted cell (ISO string).
-    let view = { y: today.getFullYear(), m: today.getMonth() };
-    let cursor = null;
+    function option(select, value, text, disabled) {
+        const o = document.createElement('option');
+        o.value = String(value);
+        o.textContent = text;
+        if (disabled) o.disabled = true;
+        select.appendChild(o);
+    }
 
-    const isOpen = () => wrap.classList.contains('dp-open');
+    // A month is unavailable when it falls wholly before the minimum or after the maximum.
+    function monthOff(y, m) {
+        const first = toIso(y, m, 1), last = toIso(y, m, daysIn(y, m));
+        return !!((input.min && last < input.min) || (input.max && first > input.max));
+    }
 
-    function syncTrigger() {
+    // Rebuild the three lists from the current value, min and max.
+    function build() {
         const p = parse(input.value);
-        if (p) {
-            labelEl.textContent = monthMode
-                ? `${DP_MONTHS[p.m]} ${p.y}`
-                : `${DP_MONTHS[p.m].slice(0, 3)} ${p.d}, ${p.y}`;
-            labelEl.classList.remove('dp-placeholder');
-        } else {
-            labelEl.textContent = input.placeholder || (monthMode ? 'Select month' : 'Select date');
-            labelEl.classList.add('dp-placeholder');
+        const lo = parse(input.min), hi = parse(input.max);
+        const y0 = lo ? lo.y : Math.min(today.getFullYear() - 10, p ? p.y : 9999);
+        const y1 = hi ? hi.y : Math.max(today.getFullYear() + 5, p ? p.y : 0);
+        const y = p ? p.y : (selY.value === '' ? null : +selY.value);
+        const m = p ? p.m : (selM.value === '' ? null : +selM.value);
+
+        selY.replaceChildren();
+        option(selY, '', 'Year');
+        for (let yy = y1; yy >= y0; yy -= 1) option(selY, yy, yy, false);
+        selM.replaceChildren();
+        option(selM, '', 'Month');
+        DP_MONTHS.forEach((name, i) => option(selM, i, name, y !== null && monthOff(y, i)));
+        if (selD) {
+            selD.replaceChildren();
+            option(selD, '', 'Day');
+            const n = y !== null && m !== null ? daysIn(y, m) : 31;
+            for (let d = 1; d <= n; d += 1) {
+                option(selD, d, d, y !== null && m !== null && !inRange(toIso(y, m, d)));
+            }
         }
+        selY.value = y === null ? '' : String(y);
+        selM.value = m === null ? '' : String(m);
+        if (selD) selD.value = p ? String(p.d) : (selD.value || '');
+        [selM, selD, selY].forEach((s) => { if (s) s.disabled = input.disabled; });
         wrap.classList.toggle('dp-disabled', input.disabled);
     }
 
-    function cell(text, iso, extraClass) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.tabIndex = -1;
-        b.className = 'dp-cell' + (extraClass ? ' ' + extraClass : '');
-        b.textContent = text;
-        b.dataset.iso = iso;
-        if (!inRange(iso)) b.disabled = true;
-        if (iso === input.value) b.classList.add('dp-selected');
-        if (iso === (monthMode ? todayIso.slice(0, 7) : todayIso)) b.classList.add('dp-today');
-        if (iso === cursor) b.classList.add('dp-cursor');
-        return b;
-    }
+    const valueDescriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
 
-    function render() {
-        panel.innerHTML = '';
-        const head = document.createElement('div');
-        head.className = 'dp-head';
-        const title = document.createElement('span');
-        title.className = 'dp-title';
-        title.textContent = monthMode ? String(view.y) : `${DP_MONTHS[view.m]} ${view.y}`;
-        const nav = (dir, label, path) => {
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.tabIndex = -1;
-            b.className = 'dp-nav';
-            b.setAttribute('aria-label', label);
-            b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${path}"/></svg>`;
-            b.addEventListener('click', () => shiftView(dir));
-            return b;
-        };
-        head.append(
-            title,
-            nav(-1, monthMode ? 'Previous year' : 'Previous month', 'm15 6-6 6 6 6'),
-            nav(1, monthMode ? 'Next year' : 'Next month', 'm9 6 6 6-6 6'),
-        );
-        panel.appendChild(head);
-
-        const grid = document.createElement('div');
-        grid.className = monthMode ? 'dp-grid dp-grid-months' : 'dp-grid';
-        if (monthMode) {
-            DP_MONTHS.forEach((name, i) => grid.appendChild(cell(name.slice(0, 3), toIso(view.y, i), '')));
-        } else {
-            DP_WEEKDAYS.forEach((d) => {
-                const w = document.createElement('span');
-                w.className = 'dp-weekday';
-                w.textContent = d;
-                grid.appendChild(w);
-            });
-            // Neighbour-month days keep a steady 6-row grid so the panel height never jumps.
-            const first = new Date(view.y, view.m, 1);
-            const start = new Date(view.y, view.m, 1 - first.getDay());
-            for (let i = 0; i < 42; i += 1) {
-                const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-                const outside = d.getMonth() !== view.m;
-                grid.appendChild(cell(String(d.getDate()), toIso(d.getFullYear(), d.getMonth(), d.getDate()),
-                    outside ? 'dp-outside' : ''));
-            }
+    // A choice in any list: once month, day and year are all set the field holds that date.
+    function onPick() {
+        const y = selY.value, m = selM.value;
+        const keepDay = selD ? selD.value : '1';
+        let iso = '';
+        if (y !== '' && m !== '' && keepDay !== '') {
+            const d = Math.min(+keepDay, daysIn(+y, +m));
+            iso = toIso(+y, +m, d);
+            if (input.max && iso > input.max) iso = input.max;
+            if (input.min && iso < input.min) iso = input.min;
         }
-        grid.addEventListener('click', (e) => {
-            const b = e.target.closest('.dp-cell');
-            if (b && !b.disabled) pick(b.dataset.iso);
-        });
-        panel.appendChild(grid);
-
-        const foot = document.createElement('div');
-        foot.className = 'dp-foot';
-        const footBtn = (text, fn, disabled) => {
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.tabIndex = -1;
-            b.className = 'dp-foot-btn';
-            b.textContent = text;
-            b.disabled = !!disabled;
-            b.addEventListener('click', fn);
-            return b;
-        };
-        const nowIso = monthMode ? todayIso.slice(0, 7) : todayIso;
-        foot.append(
-            footBtn('Clear', () => pick(''), input.required),
-            footBtn(monthMode ? 'This month' : 'Today', () => pick(nowIso), !inRange(nowIso)),
-        );
-        panel.appendChild(foot);
-
-        // Panel buttons must not steal focus from the real input (it would close the panel).
-        panel.querySelectorAll('button').forEach((b) => b.addEventListener('mousedown', (e) => e.preventDefault()));
-    }
-
-    function shiftView(dir) {
-        if (monthMode) view.y += dir;
-        else {
-            const d = new Date(view.y, view.m + dir, 1);
-            view = { y: d.getFullYear(), m: d.getMonth() };
-        }
-        render();
-    }
-
-    function position() {
-        wrap.classList.remove('dp-open-up');
-        const rect = trigger.getBoundingClientRect();
-        const below = window.innerHeight - rect.bottom;
-        if (below < panel.offsetHeight + 16 && rect.top > below) wrap.classList.add('dp-open-up');
-    }
-
-    function open() {
-        if (input.disabled || isOpen()) return;
-        const p = parse(input.value);
-        const base = p || parse(monthMode ? todayIso.slice(0, 7) : todayIso);
-        view = { y: base.y, m: base.m };
-        cursor = input.value || null;
-        render();
-        wrap.classList.add('dp-open');
-        position();
-    }
-
-    function close() {
-        if (!isOpen()) return;
-        wrap.classList.remove('dp-open');
-        cursor = null;
-    }
-
-    function pick(iso) {
-        if (iso && !inRange(iso)) return;
         valueDescriptor.set.call(input, iso);
-        syncTrigger();
+        build();
         input.dispatchEvent(new Event('input', { bubbles: true }));
         input.dispatchEvent(new Event('change', { bubbles: true }));
-        close();
     }
+    parts.addEventListener('change', (e) => { e.stopPropagation(); onPick(); });
 
-    // Arrows move the cursor by day (month mode: month) and week/row vertically; Enter picks.
-    function moveCursor(step) {
-        const p = parse(cursor || input.value) || parse(monthMode ? todayIso.slice(0, 7) : todayIso);
-        const d = monthMode ? new Date(p.y, p.m + step, 1) : new Date(p.y, p.m, p.d + step);
-        cursor = toIso(d.getFullYear(), d.getMonth(), d.getDate());
-        view = { y: d.getFullYear(), m: d.getMonth() };
-        render();
-    }
-
-    const valueDescriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
     Object.defineProperty(input, 'value', {
         configurable: true,
         enumerable: true,
         get() { return valueDescriptor.get.call(input); },
-        set(v) {
-            valueDescriptor.set.call(input, v);
-            syncTrigger();
-            if (isOpen()) render();
-        },
+        set(v) { valueDescriptor.set.call(input, v); build(); },
     });
 
-    new MutationObserver(() => { syncTrigger(); if (isOpen()) render(); })
-        .observe(input, { attributes: true, attributeFilter: ['min', 'max', 'disabled', 'required', 'placeholder'] });
+    new MutationObserver(build)
+        .observe(input, { attributes: true, attributeFilter: ['min', 'max', 'disabled', 'required'] });
 
-    input.addEventListener('focus', () => wrap.classList.add('dp-focus'));
-    input.addEventListener('blur', () => { wrap.classList.remove('dp-focus'); close(); });
-    input.addEventListener('change', syncTrigger);
-    // Typing into a hidden date field would edit it blind, so keys go through the panel.
-    input.addEventListener('keydown', (e) => {
-        if (input.disabled || e.key === 'Tab') { close(); return; }
-        e.preventDefault();
-        if (!isOpen()) {
-            if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) open();
-            return;
-        }
-        const rowStep = monthMode ? 3 : 7;
-        if (e.key === 'Escape') close();
-        else if (e.key === 'ArrowLeft') moveCursor(-1);
-        else if (e.key === 'ArrowRight') moveCursor(1);
-        else if (e.key === 'ArrowUp') moveCursor(-rowStep);
-        else if (e.key === 'ArrowDown') moveCursor(rowStep);
-        else if (e.key === 'PageUp') shiftView(-1);
-        else if (e.key === 'PageDown') shiftView(1);
-        else if ((e.key === 'Enter' || e.key === ' ') && cursor) pick(cursor);
-    });
+    // A label click or a validation focus on the hidden field lands on the first list.
+    input.addEventListener('focus', () => selM.focus({ preventScroll: true }));
 
-    trigger.addEventListener('mousedown', (e) => e.preventDefault());
-    trigger.addEventListener('click', () => {
-        if (input.disabled) return;
-        input.focus({ preventScroll: true });
-        if (isOpen()) close(); else open();
-    });
-    document.addEventListener('click', (e) => { if (isOpen() && !wrap.contains(e.target)) close(); });
-    window.addEventListener('resize', () => { if (isOpen()) position(); });
-
-    syncTrigger();
+    build();
 }
-

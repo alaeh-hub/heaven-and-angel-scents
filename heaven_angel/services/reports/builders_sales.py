@@ -1,10 +1,14 @@
 """Report builders for sales, customers, partners and packages."""
+import collections
+import datetime
+
 from heaven_angel.services.reports.constants import DISCREPANCY_ITEM_JOIN, DISCREPANCY_UNITS_SQL, MAX_ROWS
-from heaven_angel.services.reports.filters import describe_window, time_window, window_where
+from heaven_angel.services.reports.filters import _month_bounds, describe_window, time_window, week_bounds, window_where, year_of
 
 
-from heaven_angel.services.finance import PACKAGE_COGS_SQL, PACKAGE_DATE_SQL, SALES_COGS_SQL
+from heaven_angel.services.finance import PACKAGE_COGS_SQL, PACKAGE_DATE_SQL, SALE_COST_EXPR, SALES_COGS_SQL, SALES_WITH_COST_SQL, UNIT_COST_SQL
 from heaven_angel.db import query
+from heaven_angel.utils import business_today
 
 
 def report_sales_history(filters, branch_scope):
@@ -454,13 +458,8 @@ def report_branch_performance(filters, branch_scope):
     return columns, rows, False, note
 
 
-def report_financial_summary(filters, branch_scope):
-    """Dashboard / Reports money figures for the chosen window, one row
-    per figure: register sales (HQ + branches) + Closed partner package
-    orders = total revenue; cost of goods SOLD (finance.py: what the sold
-    and shipped goods cost to make); gross profit = revenue - cost of goods
-    sold; cost of goods produced (capital) and raw materials bought are
-    shown for comparison only."""
+def _money_figures(filters):
+    """The money figures for the window: sales, packages, cost of goods sold, capital, materials bought."""
     def total(sql, date_col):
         params = []
         frag = window_where(date_col, filters, params)
@@ -491,19 +490,221 @@ def report_financial_summary(filters, branch_scope):
                SELECT purchased_at, cost AS package_cost
                FROM scent_oil_restocks
            ) material_purchases WHERE 1=1""", "purchased_at"))
-    revenue = sales + packages
+    return {"sales": sales, "packages": packages, "package_orders": package_orders,
+            "produced": produced, "cogs": cogs, "materials": materials, "revenue": sales + packages}
+
+
+def report_financial_summary(filters, branch_scope):
+    """Dashboard / Reports money figures for the chosen window, one row
+    per figure: register sales (HQ + branches) + Closed partner package
+    orders = total revenue; cost of goods SOLD (finance.py: what the sold
+    and shipped goods cost to make); gross profit = revenue - cost of goods
+    sold; cost of goods produced (capital) and raw materials bought are
+    shown for comparison only."""
+    m = _money_figures(filters)
     rows = [
-        {"figure": "Register sales (HQ + branches)", "figure_amount": sales},
-        {"figure": f"Partner package orders (Closed, {package_orders})", "figure_amount": packages},
-        {"figure": "Total revenue", "figure_amount": revenue},
-        {"figure": "Cost of goods sold", "figure_amount": cogs},
-        {"figure": "Gross profit (revenue − cost of goods sold)", "figure_amount": revenue - cogs},
-        {"figure": "Cost of goods produced (capital, comparison only)", "figure_amount": produced},
-        {"figure": "Raw materials purchased (comparison only)", "figure_amount": materials},
+        {"figure": "Register sales (HQ + branches)", "figure_amount": m["sales"]},
+        {"figure": f"Partner package orders (Closed, {m['package_orders']})", "figure_amount": m["packages"]},
+        {"figure": "Total revenue", "figure_amount": m["revenue"]},
+        {"figure": "Cost of goods sold", "figure_amount": m["cogs"]},
+        {"figure": "Gross profit (revenue − cost of goods sold)", "figure_amount": m["revenue"] - m["cogs"]},
+        {"figure": "Cost of goods produced (capital, comparison only)", "figure_amount": m["produced"]},
+        {"figure": "Raw materials purchased (comparison only)", "figure_amount": m["materials"]},
     ]
     columns = [("figure", "Figure", "str", 2.5), ("figure_amount", "Amount", "money", 1.0)]
     note = describe_window(filters, False) if filters["mode"] in ("range", "month") else "All time"
     return columns, rows, False, note + ". Gross profit excludes rent, payroll and other untracked costs"
+
+
+def _stock_as_of(filters):
+    """(label date, end timestamp) the Monthly Summary reports stock on: the last second of a month or
+    range, or now for All time and Recent."""
+    mode = filters["mode"]
+    if mode == "month":
+        end = _month_bounds(filters["month"])[1]
+    elif mode == "range" and filters["date_to"]:
+        end = datetime.date.fromisoformat(filters["date_to"])
+    else:
+        end = business_today()
+    return end, f"{end.isoformat()} 23:59:59"
+
+
+def report_monthly_summary(filters, branch_scope):
+    """One-page month roll-up (admin only): headline totals, sales, production and stock left at the end.
+    Same money rules as the Financial Summary (its "gross profit" is the dashboard's "net profit").
+
+    Left out on purpose for now, to be added soon (the PDF and Excel skip them):
+      - Partner package orders (Closed): their pesos still sit inside Total sales and Cost of goods sold,
+        as on the dashboard, but they get no line of their own yet. Add the line once packages are in use.
+      - Deliveries and leads: stock requests made by branches and new partner inquiries.
+      - Freebies, cash vs credit, voided sales: dropped from the page by the owner.
+    """
+    def rows_for(sql, date_col, extra=""):
+        params = []
+        frag = window_where(date_col, filters, params)
+        return query(sql + frag + extra, tuple(params))
+
+    def one(sql, date_col):
+        return rows_for(sql, date_col)[0]
+
+    rows = []
+
+    def add(section, figure, count=None, amount=None, percent=""):
+        rows.append({"section": section, "figure": figure,
+                     "count": None if count is None else int(count),
+                     "amount": None if amount is None else float(amount), "percent": percent})
+
+    m = _money_figures(filters)
+    base = "SELECT COUNT(*) AS n, COALESCE(SUM(qty_sold * unit_price), 0) AS amt FROM sales WHERE 1=1"
+    every = one(base, "sold_at")
+    units = one(
+        """SELECT COALESCE(SUM(CASE WHEN p.unit <> 'BULK' AND s.sale_type <> 'Refill' THEN s.qty_sold END), 0) AS bottles,
+                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN s.qty_sold END), 0) AS bulk_ml
+           FROM sales s JOIN sale_catalog p ON p.sku = s.sku WHERE 1=1""", "s.sold_at")
+    net = m["revenue"] - m["cogs"]
+    # "Capital tied up in batches" (the Bulk Batches page's tile) limited to the period; its own line below.
+    capital = one("SELECT COALESCE(SUM(total_cost), 0) AS v FROM bulk_batches WHERE 1=1", "created_at")["v"]
+    add("Summary", "Total sales", amount=m["revenue"])
+    add("Summary", "Total capital (cost of goods produced)", amount=m["produced"])
+    add("Summary", "Cost of goods sold", amount=m["cogs"])
+    add("Summary", "Net profit (total sales − cost of goods sold)", amount=net)
+    add("Summary", "Profit margin (net profit ÷ total sales)",
+        percent=f"{net / m['revenue'] * 100:,.1f}%" if m["revenue"] else "—")
+    # Refills are left out: the customer brings the bottle, so no bottle leaves stock.
+    add("Summary", "Bottles sold (pieces)", units["bottles"])
+
+    add("Sales", "Register sales (HQ + branches)", every["n"], m["sales"])
+    for kind, label in (("Sale", "Sales"), ("Refill", "Refills")):
+        r = one(base + f" AND sale_type = '{kind}'", "sold_at")
+        add("Sales", label, r["n"], r["amt"])
+    add("Sales", "Bulk sold (mL)", units["bulk_ml"])
+
+    for r in rows_for(
+            """SELECT b.branch_name, COUNT(*) AS n, COALESCE(SUM(s.qty_sold * s.unit_price), 0) AS amt
+               FROM sales s JOIN branches b ON b.branch_id = s.branch_id WHERE 1=1""", "s.sold_at",
+            " GROUP BY b.branch_id, b.branch_name ORDER BY amt DESC"):
+        add("Sales by location", r["branch_name"], r["n"], r["amt"])
+
+    # Pieces bottled in the window, all scents and sizes.
+    runs = one("SELECT COUNT(*) AS n, COALESCE(SUM(qty_produced), 0) AS qty FROM production_logs WHERE 1=1",
+               "produced_at")
+    add("Production and materials", "Bottles produced (pieces)", runs["qty"])
+    add("Production and materials", "Capital tied up in batches (bulk batches made)", amount=capital)
+    add("Production and materials", "Raw materials purchased", amount=m["materials"])
+
+    # Stock left at the end: today's stock minus every movement logged after that moment.
+    end_day, end_ts = _stock_as_of(filters)
+    stock = query(
+        """SELECT b.branch_name, b.is_hq,
+                  COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN GREATEST(bi.stock_qty - COALESCE(l.later, 0), 0) END), 0) AS bottles
+           FROM branch_inventory bi
+           JOIN products p ON p.sku = bi.sku
+           JOIN branches b ON b.branch_id = bi.branch_id
+           LEFT JOIN (SELECT branch_id, sku, SUM(change_qty) AS later FROM stock_movement_logs
+                      WHERE created_at > %s GROUP BY branch_id, sku) l
+                  ON l.branch_id = bi.branch_id AND l.sku = bi.sku
+           GROUP BY b.branch_id, b.branch_name, b.is_hq ORDER BY b.is_hq DESC, b.branch_name""",
+        (end_ts,))
+    section = f"Stock remaining on {end_day.strftime('%b')} {end_day.day}, {end_day.year}"
+    # Bulk liquid lives in the bulk batches (not in the stock list): what is left in each batch made by
+    # then, plus whatever was drawn out of it after that moment (bottling runs, refills, bulk sales).
+    bulk_ml = query(
+        """SELECT COALESCE(SUM(bb.remaining_ml + COALESCE(l.ml, 0)), 0) AS v
+           FROM bulk_batches bb
+           LEFT JOIN (
+               SELECT batch_id, SUM(ml) AS ml FROM (
+                   SELECT bulk_batch_id AS batch_id,
+                          qty_produced * CAST(REPLACE(SUBSTRING_INDEX(sku, '-', -1), 'ML', '') AS UNSIGNED) AS ml
+                   FROM cogs_logs WHERE created_at > %s AND bulk_batch_id IS NOT NULL
+                   UNION ALL
+                   SELECT sbu.batch_id, sbu.ml FROM sale_batch_usage sbu
+                   JOIN sales s ON s.sale_id = sbu.sale_id WHERE s.sold_at > %s
+               ) used GROUP BY batch_id
+           ) l ON l.batch_id = bb.batch_id
+           WHERE bb.created_at <= %s""",
+        (end_ts, end_ts, end_ts), fetchone=True)["v"]
+    for r in stock:
+        add(section, f"{r['branch_name']} (bottles, pieces)", r["bottles"])
+        if r["is_hq"]:
+            add(section, f"{r['branch_name']} (bulk in batches, mL)", bulk_ml)
+    add(section, "All locations (bottles, pieces)", sum(int(r["bottles"]) for r in stock))
+
+    columns = [("section", "Section", "str", 1.2), ("figure", "Figure", "str", 2.6),
+               ("count", "Count", "int", 0.8), ("amount", "Amount", "money", 1.0),
+               ("percent", "Margin", "str", 0.8)]
+    note = describe_window(filters, False) if filters["mode"] in ("range", "month") else "All time"
+    return columns, rows, False, note
+
+
+PERIOD_COLUMNS = [("sales", "Total sales", "money"), ("cogs", "Cost of goods sold", "money"),
+                  ("profit", "Net profit", "money"), ("capital", "Total capital", "money"),
+                  ("bottles", "Bottles sold (pieces)", "int")]
+
+
+def _period_totals(by_day, start, end):
+    """Money per day (by_day=True) or per month between two dates, as {key: figures}.
+
+    Same rules as the Monthly Summary: total sales = register sales + Closed package orders,
+    cost of goods sold = what those sold goods cost, net profit = the two apart, total capital =
+    cost of goods produced, bottles = bottled pieces sold (refills left out)."""
+    key = (lambda col: f"DATE({col})") if by_day else (lambda col: f"EXTRACT(YEAR_MONTH FROM {col})")
+    lo, hi = f"{start.isoformat()} 00:00:00", f"{end.isoformat()} 23:59:59"
+    out = collections.defaultdict(lambda: {"sales": 0.0, "cogs": 0.0, "capital": 0.0, "bottles": 0})
+
+    def fill(field, sql):
+        for r in query(sql, (lo, hi)):
+            out[r["k"]][field] += float(r["v"] or 0)
+
+    closed_on = "COALESCE(closed_at, created_at)"
+    fill("sales", f"SELECT {key('sold_at')} AS k, SUM(qty_sold * unit_price) AS v FROM sales "
+                  "WHERE sold_at >= %s AND sold_at <= %s GROUP BY k")
+    fill("sales", f"SELECT {key(closed_on)} AS k, SUM(order_amount) AS v FROM partner_inquiries "
+                  f"WHERE status = 'Closed' AND {closed_on} >= %s AND {closed_on} <= %s GROUP BY k")
+    fill("bottles", f"SELECT {key('s.sold_at')} AS k, SUM(s.qty_sold) AS v FROM sales s "
+                    "JOIN sale_catalog p ON p.sku = s.sku WHERE p.unit <> 'BULK' AND s.sale_type <> 'Refill' "
+                    "AND s.sold_at >= %s AND s.sold_at <= %s GROUP BY k")
+    fill("cogs", f"SELECT {key('s.sold_at')} AS k, SUM({SALE_COST_EXPR}) AS v FROM {SALES_WITH_COST_SQL} "
+                 "WHERE s.sold_at >= %s AND s.sold_at <= %s GROUP BY k")
+    fill("cogs", f"SELECT {key(PACKAGE_DATE_SQL)} AS k, SUM(pii.qty * COALESCE(uc.unit_cost, 0)) AS v "
+                 "FROM partner_inquiry_items pii JOIN partner_inquiries pi ON pi.inquiry_id = pii.inquiry_id "
+                 f"LEFT JOIN {UNIT_COST_SQL} uc ON uc.sku = pii.sku "
+                 f"WHERE pi.status = 'Closed' AND {PACKAGE_DATE_SQL} >= %s AND {PACKAGE_DATE_SQL} <= %s GROUP BY k")
+    fill("capital", f"SELECT {key('created_at')} AS k, SUM(total_cogs) AS v FROM cogs_logs "
+                    "WHERE created_at >= %s AND created_at <= %s GROUP BY k")
+    return out
+
+
+def _period_rows(label, figures):
+    """One output row from a label and its figures."""
+    return {"label": label, "sales": figures["sales"], "cogs": figures["cogs"],
+            "profit": figures["sales"] - figures["cogs"], "capital": figures["capital"],
+            "bottles": int(figures["bottles"])}
+
+
+def report_weekly_summary(filters, branch_scope):
+    """Weekly Summary (admin only): each day of one Monday-to-Sunday week with its totals."""
+    monday, sunday = week_bounds(filters)
+    totals = _period_totals(True, monday, sunday)
+    zero = {"sales": 0.0, "cogs": 0.0, "capital": 0.0, "bottles": 0}
+    rows = []
+    for i in range(7):
+        day = monday + datetime.timedelta(days=i)
+        rows.append(_period_rows(f"{day.strftime('%a')}, {day.strftime('%b')} {day.day}", totals.get(day, zero)))
+    columns = [("label", "Day", "str")] + PERIOD_COLUMNS
+    note = (f"{monday.strftime('%b')} {monday.day} to {sunday.strftime('%b')} {sunday.day}, {sunday.year}")
+    return columns, rows, False, note
+
+
+def report_yearly_summary(filters, branch_scope):
+    """Yearly Summary (admin only): each month of one year with its totals."""
+    year = year_of(filters)
+    totals = _period_totals(False, datetime.date(year, 1, 1), datetime.date(year, 12, 31))
+    zero = {"sales": 0.0, "cogs": 0.0, "capital": 0.0, "bottles": 0}
+    names = ["January", "February", "March", "April", "May", "June", "July",
+             "August", "September", "October", "November", "December"]
+    rows = [_period_rows(names[m - 1], totals.get(year * 100 + m, zero)) for m in range(1, 13)]
+    columns = [("label", "Month", "str")] + PERIOD_COLUMNS
+    return columns, rows, False, str(year)
 
 
 def report_voided_sales(filters, branch_scope):
