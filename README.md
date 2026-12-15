@@ -262,7 +262,7 @@ Admins can create and restore database backups from **Settings → Backup**. A b
 contains a consistent database snapshot, spreadsheet-friendly CSVs, and uploaded
 product photos when the email attachment limit allows. Restore validates the
 archive before replacing database tables, keeps a safety copy of the current data,
-and records the attempt in the Admin Log. Every table is included automatically, new ones too. Restoring a backup that predates the per-scent oil tables empties them rather than leaving today's oil stock beside older data. Admins can also enable reminders and
+records the attempt in the Admin Log, and signs every user out (they sign in again). Text in the CSVs that starts with `=`, `+`, `-` or `@` gets a leading `'` so spreadsheets don't run it. Every table is included automatically, new ones too. Restoring a backup that predates the per-scent oil tables empties them rather than leaving today's oil stock beside older data. Admins can also enable reminders and
 opt-in scheduled email backups. These archives contain customer data and password
 hashes, so the emailed copy is sealed into one AES-256 encrypted `.enc` file using
 the `BACKUP_ZIP_PASSWORD` passphrase (12+ characters, never emailed). It is a data

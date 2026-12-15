@@ -60,3 +60,26 @@ def test_session_without_a_password_fingerprint_is_rejected(client, sql):
 
     resp = client.get(BRANCH_ROUTE)
     assert resp.status_code == 302 and "/login" in resp.headers["Location"]
+
+
+def test_restore_signs_everyone_out(client, sql):
+    """Bumping the sign-in generation (done after a restore) ends old sessions."""
+    from heaven_angel.decorators import bump_session_epoch
+    user = _branch_user(sql)
+    login(client, user["username"], user["password"], "Branch")
+    assert client.get(BRANCH_ROUTE).status_code == 200
+    with client.application.app_context():
+        bump_session_epoch()
+    resp = client.get(BRANCH_ROUTE)
+    assert resp.status_code == 302 and "/login" in resp.headers["Location"]
+
+
+def test_changed_role_applies_to_the_open_session(client, sql):
+    """The session role follows the account's current role."""
+    user = _branch_user(sql)
+    login(client, user["username"], user["password"], "Branch")
+    with client.session_transaction() as sess:
+        sess["role"] = "Admin"
+    client.get(BRANCH_ROUTE)
+    with client.session_transaction() as sess:
+        assert sess["role"] == "Branch"

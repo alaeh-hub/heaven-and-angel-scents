@@ -387,9 +387,12 @@ def import_products():
         from openpyxl import load_workbook
         try:
             sheet = load_workbook(file_storage, read_only=True, data_only=True).active
-            sheet_rows = list(sheet.iter_rows(max_row=5001, max_col=20, values_only=True))
+            sheet_rows = list(sheet.iter_rows(max_row=5002, max_col=20, values_only=True))
         except Exception:
             flash("That doesn't look like a valid .xlsx file.", "error")
+            return redirect(url_for("admin.products"))
+        if len(sheet_rows) > 5001:  # header + 5,000 products; never drop rows silently
+            flash("That file has more than 5,000 products. Split it and import it in parts.", "error")
             return redirect(url_for("admin.products"))
         fieldnames = [
             _PRODUCT_HEADER_ALIASES.get(str(h).strip().rstrip("*").strip().lower(), str(h).strip())

@@ -5,7 +5,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from heaven_angel.db import execute, query
 from heaven_angel.decorators import (
-    login_required, new_session_id, password_fingerprint, revoke_current_session,
+    current_session_epoch, login_required, new_session_id, password_fingerprint, revoke_current_session,
 )
 from heaven_angel.sockets import disconnect_session
 from heaven_angel.extensions import limiter
@@ -118,6 +118,7 @@ def login():
         session["must_change_password"] = bool(user["must_change_password"])
         session["pwv"] = password_fingerprint(user["password_hash"])
         session["sid"] = new_session_id()
+        session["ep"] = current_session_epoch()
 
         if session["must_change_password"]:
             flash(

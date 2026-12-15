@@ -99,3 +99,44 @@ sudo journalctl -u heavenandangels -n 100 --no-pager
 curl -s https://heavenandangels.jampongcorp.tech/healthz            # should print: ok
 sudo nginx -t && sudo systemctl reload nginx
 ```
+
+## Late-encoded production (month-end reports)
+If bottles made in one month were logged in the next, that month's report misses them. A script
+moves their dates back. Take a backup first, run it once, and check the report-only output before `--apply`.
+```
+cd /var/www/heavenandangels
+venv/bin/python scripts/move_production_december.py            # December 2026 (logged in Jan 2027), report only
+venv/bin/python scripts/move_production_december.py --apply    # do it
+venv/bin/python scripts/move_production_month.py --month YYYY-MM --since YYYY-MM-01   # any other month
+```
+The December script moves **every** run logged on or after 2027-01-01, so run it before real January runs are logged.
+
+### Owner's workflow for data fixes (decided)
+The owner does **not** run data-fix scripts on the server. Data work is always done in the dev
+copy: restore the server's backup into dev, run the script there, back up dev, then restore that
+backup on the server. This is for the data only; the code still deploys the normal way.
+Do not tell the owner to run these scripts on the server. Pause data entry on the server between
+the first backup and the final restore, or records entered in between are lost.
+
+To move a whole month of work (production, costs **and sales**; material purchase dates are left as entered) so the next month's Monthly report reads 0:
+```
+python scripts/move_records_month.py --month 2026-11            # in dev, report only
+python scripts/move_records_month.py --month 2026-11 --apply    # in dev
+python scripts/move_records_month.py --month 2026-11 --until 2026-12-10 --apply   # --until keeps later real records
+```
+It moves everything dated on or after the 1st of the next month to November 30 (noon), the same
+date for all of it; the month is what matters. Take a backup first and run it once.
+
+### Stock count corrections (data fix, run in dev)
+`python scripts/stock_count_correction.py` is a console: pick 1 bottle, 2 material, 3 scent oil or
+4 bulk batch, see the list with stock, pick one, type what you counted. It shows the change, applies it
+only after YES, then asks "Do you want another change?".
+It only updates the current stock number (up or down). It never changes money: costs, prices, capital,
+production records, restocks and batch costs stay as they are. Bottle corrections write an ADJUSTMENT
+movement log dated now, so past months are not touched. Bulk sets the mL left only.
+The Admin Log entry made in dev is not carried to the server on restore (the server keeps its own log);
+the movement log is. Every correction is also appended to `docs/private/stock_corrections.log` (git-ignored).
+Same dev workflow as above.
+
+### After a restore
+A restore signs every user out (the admin who restored too); everyone signs in again. The deploy installs the exact commit CI tested.

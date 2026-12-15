@@ -82,7 +82,9 @@ def _csv_cell(value):
     if isinstance(value, datetime.datetime):
         return value.isoformat(sep=" ")
     if isinstance(value, (set, frozenset)):
-        return ",".join(sorted(value))
+        value = ",".join(sorted(value))
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value  # stops Excel running it as a formula; the .sql keeps the exact text
     return value
 
 

@@ -9,7 +9,7 @@ from flask import (
 from werkzeug.security import check_password_hash
 
 from heaven_angel.db import execute, query
-from heaven_angel.decorators import _require_session, admin_required
+from heaven_angel.decorators import _require_session, admin_required, bump_session_epoch
 from heaven_angel.services.audit import log_action
 from heaven_angel.services import backup_jobs
 from heaven_angel.services.backup import (
@@ -189,6 +189,7 @@ def _restore_job(app, path, actor_id, actor_name):
     with app.app_context():
         zf = None
         safety = None
+        restored = False
         action, details = "RESTORE_FAILED", "The restore failed (see the server log)."
         try:
             _restore_state.update(phase="Checking the backup file", error=None, done=False, summary="")
@@ -196,6 +197,7 @@ def _restore_job(app, path, actor_id, actor_name):
             _restore_state["phase"] = "Saving a safety copy of the current data"
             safety = save_safety_backup()
             _restore_state["phase"] = "Restoring the database"
+            restored = True  # users may have changed, even if it stops part-way
             run_restore(statements)
             # Backups older than a feature lack its columns (e.g. chemist/labor): re-run the
             # once-per-process checks now so the app works without a restart.
@@ -231,6 +233,11 @@ def _restore_job(app, path, actor_id, actor_name):
                 os.remove(path)
             except OSError:
                 pass
+            if restored:
+                try:
+                    bump_session_epoch()  # old cookies must not match the restored accounts
+                except Exception:
+                    app.logger.exception("Could not sign everyone out after the restore")
             try:
                 execute(
                     """INSERT INTO admin_actions (actor_user_id, actor_username, action, target, details)

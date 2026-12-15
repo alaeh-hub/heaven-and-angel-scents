@@ -7,6 +7,7 @@ from flask import abort, flash, redirect, request, session, url_for
 
 
 from heaven_angel.db import query
+from heaven_angel.services import appsettings
 
 # Pages reachable while must_change_password is set, so the user can clear it.
 _PASSWORD_CHANGE_EXEMPT_ENDPOINTS = {"auth.change_password", "auth.logout"}
@@ -54,12 +55,25 @@ def live_account_or_none():
         return None
     if session.get("pwv") != password_fingerprint(account["password_hash"]):
         return None
+    if session.get("ep", "0") != current_session_epoch():
+        return None
+    session["role"] = account["role"]
     return account
 
 
 # Signed-out session ids (in memory, one worker); stops a copied cookie after logout.
 _revoked_sids = {}
 _REVOKE_TTL = 60 * 60 * 24 * 2
+
+
+def current_session_epoch():
+    """The sign-in generation. A restore bumps it, so older cookies stop working."""
+    return appsettings.get_many(["session_epoch"]).get("session_epoch", "0")
+
+
+def bump_session_epoch():
+    """Sign everyone out: called after a restore. app_settings is kept on restore, so it can't roll back."""
+    appsettings.set_many({"session_epoch": str(int(current_session_epoch()) + 1)})
 
 
 def new_session_id():
@@ -109,6 +123,11 @@ def _require_session(required_role=None):
         flash("Your password changed, so please sign in again.", "warning")
         return redirect(url_for("auth.login"))
 
+    if session.get("ep", "0") != current_session_epoch():
+        session.clear()
+        flash("The system was restored from a backup, so please sign in again.", "warning")
+        return redirect(url_for("auth.login"))
+
     # A Branch account without a branch is refused (a null branch_id would mean HQ).
     if account["role"] == "Branch" and account["branch_id"] is None:
         session.clear()
@@ -118,6 +137,7 @@ def _require_session(required_role=None):
     # Keep the session's branch in sync with the database on every request.
     session["branch_id"] = account["branch_id"]
     session["branch_name"] = account["branch_name"]
+    session["role"] = account["role"]  # a changed role applies at once
 
     if required_role is not None and account["role"] != required_role:
         abort(403)

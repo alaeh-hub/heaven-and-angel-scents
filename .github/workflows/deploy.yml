@@ -71,9 +71,10 @@ jobs:
         run: |
           ssh -i ~/.ssh/deploy_key -p "${{ secrets.DEPLOY_PORT || '22' }}" \
             "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
-            bash -s -- "$DEPLOY_PATH" "$DEPLOY_SERVICE" "$DEPLOY_HEALTH_URL" <<'REMOTE'
+            bash -s -- "$DEPLOY_PATH" "$DEPLOY_SERVICE" "$DEPLOY_HEALTH_URL" "$DEPLOY_SHA" <<'REMOTE'
           set -euo pipefail
-          APP_DIR="$1"; SERVICE="$2"; HEALTH_URL="$3"
+          APP_DIR="$1"; SERVICE="$2"; HEALTH_URL="$3"; SHA="$4"
+          case "$SHA" in *[!0-9a-f]*|"") echo "Bad commit id; refusing to deploy." >&2; exit 1;; esac
           cd "$APP_DIR"
 
           # Read one KEY=value from .env without sourcing it (not valid shell).
@@ -87,7 +88,9 @@ jobs:
           if [ -x venv/bin/pip ]; then VENV=venv; elif [ -x .venv/bin/pip ]; then VENV=.venv
           else echo "No virtualenv (venv or .venv) in $APP_DIR" >&2; exit 1; fi
 
-          git pull --ff-only
+          # Deploy exactly the commit CI tested, not whatever main is now.
+          git fetch origin
+          git merge --ff-only "$SHA"
 
           # Pre-deploy DB dump; the size check rejects an empty failed dump.
           mkdir -p backups
