@@ -367,7 +367,7 @@
       <button type="button" class="btn btn-ghost btn-sm" id="fillLowBtn" data-items='{{ low_items | tojson }}'>Fill from low stock ({{ low_items|length }})</button>
       {% endif %}
       {% if last_items %}
-      <button type="button" class="btn btn-ghost btn-sm" id="repeatLastBtn" data-items='{{ last_items | tojson }}'>Repeat last request ({{ last_delivery_number }})</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="repeatLastBtn" data-items='{{ last_items | tojson }}'>Repeat last request</button>
       {% endif %}
     </div>
     {% endif %}

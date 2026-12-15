@@ -217,8 +217,11 @@ def test_branch_sales_history_filter_stays_in_its_branch(client, other_client, s
     _sell(client, "/branch/record-sale", sku)
     _branch(other_client, sql)
 
-    assert sku in client.get(f"/branch/sales-history?q={sku}").get_data(as_text=True)
-    assert sku not in other_client.get(f"/branch/sales-history?q={sku}").get_data(as_text=True)
+    mine = client.get(f"/branch/sales-history?q={sku}").get_data(as_text=True)
+    assert "No sales match" not in mine
+    # The search box echoes the text back, so check the empty state, not the SKU.
+    theirs = other_client.get(f"/branch/sales-history?q={sku}").get_data(as_text=True)
+    assert "No sales match" in theirs
 
 
 # ---------------------------------------------------------------- Ctrl K record search
