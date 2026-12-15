@@ -1,4 +1,5 @@
-{% extends "base.html" %}
+{% extends "base.html" %}
+
 {# Credit purchases (utang) to settle #}
 {% import "_empty.html" as empty %}
 {% import "_macros.html" as m %}
@@ -32,6 +33,7 @@
     .cp-table th:nth-child(4), .cp-table td:nth-child(4) { width: 18%; }
     .cp-table th:nth-child(5), .cp-table td:nth-child(5) { width: 18%; }
     .cp-table th:nth-child(6), .cp-table td:nth-child(6) { width: 14%; }
+    .cp-table th:nth-child(7), .cp-table td:nth-child(7) { width: 18%; }
   }
 
   .page-note {
@@ -75,6 +77,10 @@
     <span class="hint">Credit only, outstanding</span>
   </div>
   <p class="page-note">Who product was taken <em>for</em> on Credit sales, not who rang them up.</p>
+  <div class="tabs" style="padding:0 var(--space-lg);">
+    <a class="tab {{ 'active' if sort != 'oldest' }}" href="{{ url_for('branch.credit_purchases') }}">Biggest first</a>
+    <a class="tab {{ 'active' if sort == 'oldest' }}" href="{{ url_for('branch.credit_purchases', sort='oldest') }}">Oldest first</a>
+  </div>
   {% if rows %}
   <div data-smart-table data-page-size="10">
     <div class="table-toolbar">
@@ -86,8 +92,8 @@
     <div class="table-wrap">
       <table class="table-fixed cp-table smart-table">
         <colgroup>
-          <col style="width:40px"><col style="width:32%"><col style="width:18%">
-          <col style="width:18%"><col style="width:18%"><col style="width:14%">
+          <col style="width:40px"><col style="width:26%"><col style="width:12%">
+          <col style="width:12%"><col style="width:14%"><col style="width:14%"><col style="width:18%">
         </colgroup>
         <thead>
           <tr>
@@ -96,7 +102,8 @@
             <th class="num">Transactions</th>
             <th class="num">Units</th>
             <th class="num">Total owed</th>
-            <th>Last taken</th>
+            <th>Owed since</th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
@@ -107,7 +114,16 @@
             <td class="num mono" data-label="Transactions">{{ r.transaction_count }}</td>
             <td class="num mono" data-label="Units">{{ m.qty_split(r.total_units, r.total_bulk_ml) }}</td>
             <td class="num mono" data-label="Total owed">{{ r.total_amount|peso }}</td>
-            <td class="mono text-soft" data-label="Last taken">{{ r.last_taken_at.strftime('%b %d, %Y') }}</td>
+            <td class="mono text-soft" data-label="Owed since">{{ r.oldest_at.strftime('%b %d, %Y') }}<br><span class="text-faint" style="font-size:var(--text-xs);">{{ 'today' if r.days_owed == 0 else r.days_owed ~ ' days' }}</span></td>
+            <td class="num" data-label="Action">
+              <form method="POST" action="{{ url_for('branch.settle_credit_buyer') }}" style="margin:0;" data-no-soft-submit
+                data-confirm-dialog="Mark as paid?" data-confirm-detail="{{ (r.buyer_name or 'No name') }} paid {{ r.total_amount|peso }}." data-confirm-ok="Mark paid">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="buyer" value="{{ r.buyer_name or '' }}">
+                <input type="hidden" name="return_sort" value="{{ sort }}">
+                <button type="submit" class="btn btn-ghost btn-sm">Mark paid</button>
+              </form>
+            </td>
           </tr>
           {% endfor %}
         </tbody>

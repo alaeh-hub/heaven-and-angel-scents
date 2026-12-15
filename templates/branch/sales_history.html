@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {# Sales history #}
 {% import "_empty.html" as empty %}
+{% import "_filters.html" as flt %}
 {% import "_macros.html" as m %}
 {% block title %}Sales History{% endblock %}
 {% block heading %}Sales History{% endblock %}
@@ -56,6 +57,7 @@
 </div>
 
 <div class="card">
+  {{ flt.filter_bar(url_for('branch.sales_history'), filters, filter_choices, {}, 'Item, SKU or customer', ', up to 1,000 sales') }}
   {% if sales %}
   <div data-smart-table data-page-size="12">
     <div class="table-toolbar">
@@ -109,6 +111,8 @@
       <button type="button" class="btn btn-ghost btn-sm" data-page-next>Next<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
     </div>
   </div>
+  {% elif filters.active %}
+  {{ empty.state('No sales match', 'Try a wider date range or clear the filters.', icon='receipt') }}
   {% else %}
   {{ empty.state('No sales recorded yet', 'Sales from this branch are listed here once they are recorded.', icon='receipt', action='Record a sale', href=url_for('branch.record_sale')) }}
   {% endif %}

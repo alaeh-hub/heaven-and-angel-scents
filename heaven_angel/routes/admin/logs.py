@@ -7,6 +7,8 @@ from flask import (
 from heaven_angel.db import query
 from heaven_angel.decorators import admin_required
 from heaven_angel.services import login_activity
+from heaven_angel.services.list_filters import date_sql, like_sql, read_filters
+from heaven_angel.services.movement_filters import MOVEMENT_TYPES, apply_movement_filters
 from heaven_angel.services.reports import (DISCREPANCY_ITEM_JOIN, DISCREPANCY_UNITS_SQL)
 
 from heaven_angel.routes.admin._common import bp
@@ -31,11 +33,14 @@ def movement_logs():
     if branch_filter != "all":
         sql += " AND sml.branch_id = %s"
         params.append(branch_filter)
-    sql += " ORDER BY sml.created_at DESC LIMIT 200"
+    filters = read_filters(request.args, {"move": MOVEMENT_TYPES})
+    sql, params = apply_movement_filters(sql, params, filters)
+    sql += f" ORDER BY sml.created_at DESC LIMIT {1000 if filters['active'] else 200}"
     logs = query(sql, tuple(params))
     branch_list = query(
         "SELECT branch_id, branch_name FROM branches ORDER BY branch_name")
-    return render_template("admin/movement_logs.html", logs=logs, branch_list=branch_list, branch_filter=branch_filter)
+    return render_template("admin/movement_logs.html", logs=logs, branch_list=branch_list, branch_filter=branch_filter,
+                           filters=filters, filter_choices=[("move", "Movement", list(MOVEMENT_TYPES))])
 
 
 # ---------------------------------------------------------------- discrepancies (fleet-wide)
@@ -110,17 +115,21 @@ def audit_log():
     page = max(request.args.get("page", 1, type=int) or 1, 1)
     page_size = 300
     offset = (page - 1) * page_size
+    filters = read_filters(request.args)
+    where, params = date_sql("created_at", filters)
+    extra, extra_params = like_sql(["actor_username", "action", "target", "details"], filters)
     # Fetch one extra row to know if another page exists (no COUNT query).
     rows = query(
-        """SELECT action_id, actor_username, action, target, details, created_at
-           FROM admin_actions
-           ORDER BY created_at DESC LIMIT %s OFFSET %s""",
-        (page_size + 1, offset),
+        f"""SELECT action_id, actor_username, action, target, details, created_at
+            FROM admin_actions WHERE 1 = 1 {where}{extra}
+            ORDER BY created_at DESC LIMIT %s OFFSET %s""",
+        (*params, *extra_params, page_size + 1, offset),
     )
     has_next = len(rows) > page_size
     logs = rows[:page_size]
     return render_template(
-        "admin/audit_log.html", logs=logs, page=page, has_next=has_next)
+        "admin/audit_log.html", logs=logs, page=page, has_next=has_next, filters=filters,
+        filter_args={k: filters[k] for k in ("from", "to", "q") if filters[k]})
 
 
 # ---------------------------------------------------------------- login activity

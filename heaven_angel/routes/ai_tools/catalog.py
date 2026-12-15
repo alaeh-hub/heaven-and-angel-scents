@@ -9,9 +9,11 @@ from heaven_angel.routes.ai_tools.sales import PERIOD_NAMES, PERIOD_TMPL, period
 
 # Tool: raw materials with stock and price history (admin).
 def get_raw_materials(args, ctx):
+    from heaven_angel.routes.admin.batch_formulas import ensure_cost_columns
+    ensure_cost_columns()
     name = (args.get("name") or "").strip()
     sql = (
-        "SELECT rm.material_name, rm.unit, rm.stock_qty, rm.cost_per_unit, rm.purchase_mode, "
+        "SELECT rm.material_name, rm.unit, rm.stock_qty, rm.reorder_level, rm.cost_per_unit, rm.purchase_mode, "
         "s.supplier_name FROM raw_materials rm "
         "LEFT JOIN suppliers s ON rm.supplier_id = s.supplier_id"
     )
@@ -29,6 +31,8 @@ def get_raw_materials(args, ctx):
         h = history.get(r["material_name"])
         results.append({
             "material": r["material_name"], "unit": r["unit"], "stock_qty": float(r["stock_qty"] or 0),
+            "low_stock_alert_at": float(r["reorder_level"] or 0) or None,
+            "is_low": bool(r["reorder_level"] and r["stock_qty"] <= r["reorder_level"]),
             "cost_per_unit": float(r["cost_per_unit"] or 0), "purchase_mode": r["purchase_mode"],
             "supplier": r["supplier_name"],
             "purchases": h["purchase_count"] if h else None,

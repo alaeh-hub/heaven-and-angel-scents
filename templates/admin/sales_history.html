@@ -2,6 +2,7 @@
 {# Sales history #}
 {% import "_empty.html" as empty %}
 {% import "_macros.html" as m %}
+{% import "_filters.html" as flt %}
 {% block title %}Sales History{% endblock %}
 {% block heading %}Sales History{% endblock %}
 
@@ -47,6 +48,7 @@
   <p class="sh-note">
     Void a mistaken or returned sale to restore its stock and remove it from totals.
   </p>
+  {{ flt.filter_bar(url_for('admin.sales_history'), filters, filter_choices, {'branch_id': branch_filter if branch_filter != 'all' else ''}, 'Item, SKU or customer', ', up to 1,000 sales') }}
   {% if sales %}
   <div data-smart-table data-page-size="15">
     <div class="table-toolbar">
@@ -108,6 +110,8 @@
       <button type="button" class="btn btn-ghost btn-sm" data-page-next>Next</button>
     </div>
   </div>
+  {% elif filters.active %}
+  {{ empty.state('No sales match', 'Try a wider date range or clear the filters.', icon='receipt') }}
   {% else %}
   {{ empty.state('No sales recorded here yet', 'Record one from Record Sale and it is listed here.', icon='receipt', action='Record a sale', href=url_for('admin.record_sale')) }}
   {% endif %}

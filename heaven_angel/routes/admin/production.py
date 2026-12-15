@@ -1,3 +1,4 @@
+import re
 import decimal
 from dataclasses import dataclass
 
@@ -290,6 +291,9 @@ def production():
 
 
 # ---------------------------------------------------------------- bulk batches
+_FORMULA_LABEL = re.compile(r"^Formula (\w+), (\d+) ml$")
+
+
 @bp.route("/bulk-batches")
 @admin_required
 def bulk_batches():
@@ -308,7 +312,7 @@ def bulk_batches():
         """SELECT batch_id, batch_code, scent_name, input_qty, input_unit,
                   total_volume_ml, total_cost, cost_per_ml, remaining_ml,
                   notes, target_unit, target_bottle_qty, formula_label, created_at,
-                  chemist_cost, labor_cost
+                  chemist_cost, labor_cost, base_code
            FROM bulk_batches ORDER BY created_at DESC"""
     )
     ingredient_rows = query(
@@ -385,6 +389,9 @@ def bulk_batches():
                 b["total_cost"] / b["target_bottle_qty"]).quantize(decimal.Decimal("0.01"))
             b["cost_per_refill_bottle"] = (
                 liquid_subtotal / b["target_bottle_qty"]).quantize(decimal.Decimal("0.01"))
+        # A batch made from a built-in formula can be repeated in one click.
+        label = _FORMULA_LABEL.match(b["formula_label"] or "")
+        b["repeat"] = {"formula": label.group(1), "size": label.group(2)} if label else None
         batches.append(b)
 
     config = load_formula_config()

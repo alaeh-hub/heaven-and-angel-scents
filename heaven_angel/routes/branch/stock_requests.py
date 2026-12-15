@@ -170,10 +170,33 @@ def request_stock():
         (bid, *open_statuses),
         fetchone=True,
     )["c"]
+    # One-click helpers: bottled SKUs at/below reorder level (same top-up rule as the
+    # dashboard: up to 3 x reorder level), and the lines of this branch's last request.
+    low_rows = query(
+        f"""SELECT p.sku, bi.stock_qty, bi.reorder_level
+            FROM branch_inventory bi JOIN products p ON p.sku = bi.sku
+            WHERE bi.branch_id = %s AND p.unit IN ({", ".join(["%s"] * len(BOTTLE_UNITS))})
+              AND bi.stock_qty <= bi.reorder_level""",
+        (bid, *BOTTLE_UNITS),
+    )
+    low_items = [{"sku": r["sku"], "qty": max(r["reorder_level"] * 3 - r["stock_qty"], 1)}
+                 for r in low_rows]
+    last_request = query(
+        "SELECT request_id, delivery_number FROM stock_requests WHERE branch_id = %s "
+        "ORDER BY requested_at DESC, request_id DESC LIMIT 1", (bid,), fetchone=True)
+    last_items = []
+    if last_request:
+        last_items = [{"sku": r["sku"], "qty": r["requested_qty"]} for r in query(
+            f"""SELECT sri.sku, sri.requested_qty FROM stock_request_items sri
+                JOIN products p ON p.sku = sri.sku
+                WHERE sri.request_id = %s AND p.unit IN ({", ".join(["%s"] * len(BOTTLE_UNITS))})""",
+            (last_request["request_id"], *BOTTLE_UNITS))]
     return render_template(
         "branch/request_stock.html", products=products_list,
         open_requests=open_requests, open_count=open_count,
         form_token=issue_form_token("request_stock"),
+        low_items=low_items, last_items=last_items,
+        last_delivery_number=last_request["delivery_number"] if last_request else None,
     )
 
 

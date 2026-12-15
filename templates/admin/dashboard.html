@@ -98,7 +98,8 @@
   <div>
     <div class="stat-label">Low stock alerts</div>
     <div class="stat-value {{ 'danger' if stats.low_stock_count else '' }}">{{ stats.low_stock_count }}</div>
-    <div class="stat-foot"><a href="{{ url_for('admin.low_stock') }}" class="text-soft">View all low stock</a></div>
+    <div class="stat-foot"><a href="{{ url_for('admin.low_stock') }}" class="text-soft">View all low stock</a>
+      {% if stats.low_material_count %} · <a href="{{ url_for('admin.materials') }}" class="danger">{{ stats.low_material_count }} low material{{ '' if stats.low_material_count == 1 else 's' }}</a>{% endif %}</div>
   </div>
   <div>
     <div class="stat-label">Unsettled credit</div>

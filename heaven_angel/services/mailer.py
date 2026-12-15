@@ -398,6 +398,40 @@ def backup_email_configured(cfg):
     return bool(cfg.get("MAIL_SERVER") and cfg.get("MAIL_DEFAULT_SENDER") and backup_recipient(cfg))
 
 
+def send_plain_email(to, subject, body):
+    """Send a short plain-text email through the same SMTP settings. Returns (True, None)
+    or (False, reason). Never raises."""
+    cfg = current_app.config
+    if not (cfg.get("MAIL_SERVER") and cfg.get("MAIL_DEFAULT_SENDER") and to):
+        return False, "Email isn't set up (MAIL_SERVER, MAIL_DEFAULT_SENDER and a recipient are required)."
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = cfg["MAIL_DEFAULT_SENDER"]
+    msg["To"] = to
+    msg.set_content(body)
+    last_error = None
+    for attempt in range(1, _SEND_ATTEMPTS + 1):
+        try:
+            with smtplib.SMTP(cfg["MAIL_SERVER"], cfg.get("MAIL_PORT", 587), timeout=30) as smtp:
+                if cfg.get("MAIL_USE_TLS", True):
+                    smtp.starttls(context=ssl.create_default_context())
+                if cfg.get("MAIL_USERNAME") and cfg.get("MAIL_PASSWORD"):
+                    smtp.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
+                refused = smtp.send_message(msg)
+            if refused:
+                return False, "The mail server refused the recipient address."
+            return True, None
+        except smtplib.SMTPAuthenticationError:
+            current_app.logger.exception("Plain email: SMTP login rejected")
+            return False, "The mail server rejected the login (check MAIL_USERNAME / MAIL_PASSWORD)."
+        except (smtplib.SMTPException, ConnectionError, TimeoutError, OSError) as exc:
+            last_error = exc
+            if attempt < _SEND_ATTEMPTS:
+                time.sleep(_RETRY_DELAY_SECONDS)
+    current_app.logger.error("Plain email failed after %s attempts: %s", _SEND_ATTEMPTS, last_error)
+    return False, "Couldn't reach the mail server. Try again later."
+
+
 def mask_email(address):
     """a***@gmail.com: enough to recognise the mailbox without printing the whole address."""
     name, _, domain = (address or "").partition("@")

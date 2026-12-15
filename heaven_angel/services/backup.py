@@ -362,7 +362,7 @@ def _is_preserved(stmt):
 
 # Tables only valid with the rest of the backup (oil stock per scent). If an older
 # backup lacks them they are emptied on restore. Children before parents.
-EMPTY_IF_MISSING = ("scent_oil_restocks", "scent_oils")
+EMPTY_IF_MISSING = ("scent_oil_restocks", "scent_oils", "customer_contacts")
 
 
 def empty_tables_missing_from_backup(tables):

@@ -69,8 +69,14 @@
     <span class="hint" id="customersCount">{{ rows|length }} customer{{ 's' if rows|length != 1 }}</span>
   </div>
   <p class="cust-note">
-    Customers grouped by exact name on sales, across all branches.
+    Customers grouped by name on sales, across all branches. Add a phone number to follow up.
   </p>
+  <div class="tabs" style="padding:0 var(--space-lg);">
+    <a class="tab {{ 'active' if not lapsed_days }}" href="{{ url_for('admin.customers') }}">All ({{ all_count }})</a>
+    {% for d in (30, 60, 90) %}
+    <a class="tab {{ 'active' if lapsed_days == d }}" href="{{ url_for('admin.customers', lapsed=d) }}">Not back in {{ d }} days</a>
+    {% endfor %}
+  </div>
   {% if rows %}
   <div data-smart-table data-page-size="15" data-count-target="customersCount" data-count-label="customer">
     <div class="table-toolbar">
@@ -98,10 +104,14 @@
         </thead>
         <tbody>
           {% for r in rows %}
-          <tr data-search="{{ (r.name ~ ' ' ~ (r.address or '') ~ ' ' ~ r.branches)|lower }}">
+          <tr data-search="{{ (r.name ~ ' ' ~ (r.address or '') ~ ' ' ~ (r.phone or '') ~ ' ' ~ r.branches)|lower }}">
             <td data-label="Customer">
               <div class="item-name">{{ r.name }}</div>
               {% if r.address %}<div class="item-sub">{{ r.address }}</div>{% endif %}
+              {% if r.phone %}<div class="item-sub"><a href="tel:{{ r.phone|replace(' ', '') }}">{{ r.phone }}</a></div>{% endif %}
+              {% if r.notes %}<div class="item-sub">{{ r.notes }}</div>{% endif %}
+              <button type="button" class="btn btn-ghost btn-sm" data-call="openCustomerContact"
+                data-name="{{ r.name }}" data-phone="{{ r.phone or '' }}" data-notes="{{ r.notes or '' }}">{{ 'Edit contact' if r.phone or r.notes else 'Add phone' }}</button>
             </td>
             <td class="text-soft mobile-detail cust-branches" data-label="Branches shopped">
               {{ r.branches }}
@@ -110,7 +120,7 @@
             <td class="num mobile-detail" data-label="Purchases">{{ r.purchase_count }}</td>
             <td class="num mobile-detail" data-label="Qty bought">{{ m.qty_stack(r.total_units, r.total_bulk_ml) }}</td>
             <td class="num mobile-detail" data-label="Total spent">{{ r.total_spent|peso }}</td>
-            <td class="tnum text-soft mobile-detail" data-label="Last purchase">{{ r.last_purchase_at.strftime('%b %d, %Y') }}</td>
+            <td class="tnum text-soft mobile-detail" data-label="Last purchase">{{ r.last_purchase_at.strftime('%b %d, %Y') }}<div class="item-sub">{{ 'today' if r.days_since == 0 else r.days_since ~ ' days ago' }}</div></td>
             <td class="text-soft mobile-detail" data-label="Last at">{{ r.last_branch_name }}</td>
             {# Mobile-only: .row-toggle-btn expands the cells hidden in the card layout. #}
             <td data-label="" class="mobile-toggle-row">
@@ -133,8 +143,54 @@
       <button type="button" class="btn btn-ghost btn-sm" data-page-next>Next</button>
     </div>
   </div>
+  {% elif lapsed_days %}
+  {{ empty.state('Nobody is overdue', 'Every named customer has bought within the last ' ~ lapsed_days ~ ' days.', icon='check', tone='clear') }}
   {% else %}
   {{ empty.state('No named customers yet', 'A customer appears here once a sale is recorded with their name. Walk-in sales without a name are not listed.', icon='users', action='Record a sale', href=url_for('admin.record_sale')) }}
   {% endif %}
 </div>
+<div id="customerContactOverlay" class="pg-overlay">
+  <div class="card card-pad" style="max-width:480px; width:100%;">
+    <h2 class="pg-h">Contact details</h2>
+    <p class="text-faint pg-note" id="customerContactName"></p>
+    <form method="POST" action="{{ url_for('admin.save_customer_contact') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="customer_name" id="customerContactNameInput">
+      <input type="hidden" name="return_lapsed" value="{{ lapsed_days or '' }}">
+      <div class="field">
+        <label for="customerContactPhone">Phone</label>
+        <input type="tel" id="customerContactPhone" name="phone" maxlength="40" placeholder="0917 123 4567">
+      </div>
+      <div class="field">
+        <label for="customerContactNotes">Note</label>
+        <input type="text" id="customerContactNotes" name="notes" maxlength="255" placeholder="Likes: fresh, floral">
+      </div>
+      <div class="pg-actions">
+        <button type="button" class="btn btn-ghost" id="customerContactCancel">Cancel</button>
+        <button type="submit" class="btn btn-accent">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce() }}">
+  (function () {
+    var overlay = document.getElementById('customerContactOverlay');
+    if (!overlay) return;
+    window.openCustomerContact = function (btn) {
+      document.getElementById('customerContactName').textContent = btn.dataset.name;
+      document.getElementById('customerContactNameInput').value = btn.dataset.name;
+      document.getElementById('customerContactPhone').value = btn.dataset.phone || '';
+      document.getElementById('customerContactNotes').value = btn.dataset.notes || '';
+      openOverlay(overlay);
+    };
+    document.getElementById('customerContactCancel').addEventListener('click', function () { closeOverlay(overlay); });
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeOverlay(overlay); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && overlay.style.display !== 'none') closeOverlay(overlay);
+    });
+  })();
+</script>
 {% endblock %}

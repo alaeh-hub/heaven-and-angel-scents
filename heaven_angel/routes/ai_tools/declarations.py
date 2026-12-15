@@ -66,7 +66,7 @@ _READ_ONLY_DECLARATIONS = [
 _READ_ONLY_DECLARATIONS += [
     {
         "name": "get_credit_purchases",
-        "description": "Store-credit (utang) sales grouped by buyer (per branch for Admins): transactions, bottle units, bulk_ml (mL), amount owed, last date. All time; repayments aren't recorded.",
+        "description": "Store-credit (utang) sales grouped by buyer (per branch for Admins): transactions, bottle units, bulk_ml (mL), amount owed, last date, owed since and days owed. Only credit not yet marked as paid; paid credit is left out.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -148,7 +148,7 @@ _NEWER_DECLARATIONS = [
 _ADMIN_DECLARATIONS = [
     {
         "name": "get_raw_materials",
-        "description": "HQ raw materials (alcohol, fixative, bottles, stickers and so on): stock on hand, unit, cost per unit, supplier. Lowest stock first. Oil is stocked per scent, so use get_scent_oils for oil.",
+        "description": "HQ raw materials (alcohol, fixative, bottles, stickers and so on): stock on hand, unit, cost per unit, supplier, and the low-stock alert level (is_low flags a material at or below it). Lowest stock first. Oil is stocked per scent, so use get_scent_oils for oil.",
         "parameters": {"type": "object", "properties": {
             "name": {"type": "string", "description": "Partial material name to search for."},
         }},

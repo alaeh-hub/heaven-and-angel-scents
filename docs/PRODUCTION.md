@@ -138,5 +138,10 @@ The Admin Log entry made in dev is not carried to the server on restore (the ser
 the movement log is. Every correction is also appended to `docs/private/stock_corrections.log` (git-ignored).
 Same dev workflow as above.
 
+### Daily summary email
+Settings > Backup > Daily summary turns on one plain-text email a day (yesterday's sales and what needs
+attention). It uses the same mail settings as the backup email; `DIGEST_NOTIFY_EMAIL` in `.env` picks the
+inbox (else the backup address, else the inquiry address). Set `DIGEST_SCHEDULER=0` to stop its thread in a process.
+
 ### After a restore
 A restore signs every user out (the admin who restored too); everyone signs in again. The deploy installs the exact commit CI tested.

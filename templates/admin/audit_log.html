@@ -2,6 +2,7 @@
 {# Admin: audit log (Admin Log) of money, stock and user actions #}
 {% import "_empty.html" as empty %}
 {% import "_macros.html" as m %}
+{% import "_filters.html" as flt %}
 {% block title %}Admin Log{% endblock %}
 {% block heading %}Admin Log{% endblock %}
 
@@ -43,6 +44,7 @@
   <p class="pg-note">
     Admin changes to accounts, products and branches; stock changes are in the <a href="{{ url_for('admin.movement_logs') }}">Inventory Log</a>.
   </p>
+  {{ flt.filter_bar(url_for('admin.audit_log'), filters, [], {}, 'Who, action or target', ', up to 300 per page') }}
   {% if logs %}
   <div data-smart-table data-page-size="15">
     <div class="table-toolbar">
@@ -87,13 +89,15 @@
   {% if page > 1 or has_next %}
   <div class="al-pager">
     {% if page > 1 %}
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.audit_log', page=page - 1) }}">Newer</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.audit_log', page=page - 1, **filter_args) }}">Newer</a>
     {% else %}<span></span>{% endif %}
     {% if has_next %}
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.audit_log', page=page + 1) }}">Older</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.audit_log', page=page + 1, **filter_args) }}">Older</a>
     {% endif %}
   </div>
   {% endif %}
+  {% elif filters.active %}
+  {{ empty.state('No activity matches', 'Try a wider date range or clear the filters.', icon='shield') }}
   {% else %}
   {{ empty.state('No admin activity yet', 'Changes to accounts, products and branches are recorded here as admins make them.', icon='shield') }}
   {% endif %}

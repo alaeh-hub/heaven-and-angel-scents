@@ -352,7 +352,8 @@
             <td class="num mono" data-label="Cost per unit">₱{{ '%.4f'|format(mat.cost_per_unit) }} / {{
               mat.unit.lower() }}</td>
             <td class="num mono {{ 'danger' if mat.stock_qty <= 0 }}" data-label="Stock on hand">{{
-              mat.stock_qty|round(3)|string|replace('.000','') }} {{ mat.unit.lower() }}</td>
+              mat.stock_qty|round(3)|string|replace('.000','') }} {{ mat.unit.lower() }}
+              {% if mat.reorder_level > 0 and mat.stock_qty <= mat.reorder_level %}<div class="item-sub danger">Low: alert at {{ mat.reorder_level|round(3)|string|replace('.000','') }}</div>{% endif %}</td>
             <td data-label="" class="mat-col-actions mobile-inline-action">
               <div class="inline-form">
                 <button type="button" class="btn btn-ghost btn-sm" data-call="openRestockMaterial"
@@ -363,6 +364,7 @@
                   data-purchase-mode="{{ mat.purchase_mode }}" data-package-qty="{{ mat.package_qty }}"
                   data-unit="{{ mat.unit }}" data-package-cost="{{ mat.package_cost }}"
                   data-receipt-number="{{ mat.receipt_number or '' }}"
+                  data-reorder-level="{{ mat.reorder_level|round(3)|string|replace('.000','') if mat.reorder_level else '' }}"
                   data-supplier-id="{{ mat.supplier_id or '' }}">Edit</button>
               </div>
             </td>
@@ -763,6 +765,13 @@
             <option value="{{ s.supplier_id }}">{{ s.supplier_name }}</option>
             {% endfor %}
           </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="editReorderLevel">Low-stock alert at <span class="text-faint">(optional)</span></label>
+          <input type="number" id="editReorderLevel" name="reorder_level" step="0.001" min="0" placeholder="0 = no alert">
+          <div class="help">Warn on the dashboard when stock falls to this much.</div>
         </div>
       </div>
       <div class="pg-actions">
@@ -1413,6 +1422,7 @@
     var volumeEquivPreview = document.getElementById('editVolumeEquivPreview');
     var receiptInput = document.getElementById('editReceiptNumber');
     var supplierSelect = document.getElementById('editMaterialSupplierId');
+    var reorderInput = document.getElementById('editReorderLevel');
     var cancelBtn = document.getElementById('editMaterialCancelBtn');
     var modeSwitch = document.getElementById('editMatModeSwitch');
     var modeHelp = document.getElementById('editMatModeHelp');
@@ -1483,6 +1493,7 @@
       costInput.value = btn.dataset.packageCost;
       receiptInput.value = btn.dataset.receiptNumber || '';
       supplierSelect.value = btn.dataset.supplierId || '';
+      reorderInput.value = btn.dataset.reorderLevel || '';
       var mode = (btn.dataset.purchaseMode === 'Individual') ? 'individual' : 'package';
       setEditMode(mode);
       updateEditCostPreview();

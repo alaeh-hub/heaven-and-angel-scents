@@ -1,0 +1,24 @@
+{# Filter bar for list pages. f = read_filters() result; choices = [(field, label, [values])]. #}
+{% macro filter_bar(action, f, choices=[], hidden={}, placeholder='Search…', limit_note='') %}
+<form method="GET" action="{{ action }}" class="list-filter" data-no-soft-submit>
+  {% for k, v in hidden.items() %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+  <label class="list-filter-field"><span>From</span>
+    <input type="date" name="from" value="{{ f['from'] }}"></label>
+  <label class="list-filter-field"><span>To</span>
+    <input type="date" name="to" value="{{ f['to'] }}"></label>
+  {% for name, label, values in choices %}
+  <label class="list-filter-field"><span>{{ label }}</span>
+    <select name="{{ name }}">
+      <option value="">All</option>
+      {% for v in values %}<option value="{{ v }}" {{ 'selected' if f[name] == v }}>{{ v }}</option>{% endfor %}
+    </select></label>
+  {% endfor %}
+  <label class="list-filter-field list-filter-grow"><span>Search</span>
+    <input type="search" name="q" value="{{ f['q'] }}" maxlength="80" placeholder="{{ placeholder }}"></label>
+  <div class="list-filter-actions">
+    <button type="submit" class="btn btn-accent btn-sm">Apply</button>
+    {% if f.active %}<a class="btn btn-ghost btn-sm" href="{{ action }}{{ ('?' ~ (hidden|urlencode)) if hidden else '' }}">Clear</a>{% endif %}
+  </div>
+</form>
+{% if f.active %}<p class="list-filter-note">Filtered{{ limit_note }}</p>{% endif %}
+{% endmacro %}

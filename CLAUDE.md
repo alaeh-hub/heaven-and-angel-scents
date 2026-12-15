@@ -79,7 +79,7 @@ Every new table, column, file or setting must survive a backup, an emailed copy 
 - Audit trail: new money/stock/user actions should call `log_action(...)` (`services/audit.py`).
 - Branch vs Admin: does the branch version of the page/report need the same change?
 - Other places that quietly repeat a number or rule: the Tools calculator (`routes/admin/tools.py`), Base Cost of Goods (`routes/admin/formulas.py`, `batch_formulas.py`), sale receipts and the sales import (`services/receipts.py`, `sales_import.py`), the dashboard and trends, and the Halo help/draft pages (`templates/ai/`).
-- Front-end files: if you change shared CSS/JS in `static/`, check `static/sw.js` (cached under `ha-static-v3`; bump the version if a stale copy would break the page) and `static/manifest.webmanifest` for app name/icon changes.
+- Front-end files: if you change shared CSS/JS in `static/`, check `static/sw.js` (cached under `ha-static-vN`; bump the version if a stale copy would break the page) and `static/manifest.webmanifest` for app name/icon changes.
 
 ## 10. Public website / partner portal
 - `public-site/` (React). Product scents are **hardcoded** in `public-site/src/content/scents.js` on purpose; there is no products API. Footer contacts in `src/content/footer.js` are placeholders until real data is provided.

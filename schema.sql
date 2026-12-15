@@ -2252,3 +2252,36 @@ DELIMITER ;
 
 CALL _migrate_chemist_labor();
 DROP PROCEDURE _migrate_chemist_labor;
+
+-- ----------------------------------------------------------------------------
+-- 60. Migration — raw_materials.reorder_level (low-material alert; 0 = no alert)
+-- ----------------------------------------------------------------------------
+DELIMITER $$
+
+DROP PROCEDURE IF EXISTS _migrate_material_reorder_level$$
+
+CREATE PROCEDURE _migrate_material_reorder_level()
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = DATABASE() AND table_name = 'raw_materials' AND column_name = 'reorder_level'
+    ) THEN
+        ALTER TABLE raw_materials
+            ADD COLUMN reorder_level DECIMAL(10, 3) NOT NULL DEFAULT 0.000;
+    END IF;
+END$$
+
+DELIMITER ;
+
+CALL _migrate_material_reorder_level();
+DROP PROCEDURE _migrate_material_reorder_level;
+
+-- ----------------------------------------------------------------------------
+-- 61. Customer contacts (phone and a note per named customer, added by HQ)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS customer_contacts (
+    customer_name VARCHAR(120) NOT NULL PRIMARY KEY,
+    phone         VARCHAR(40) NULL,
+    notes         VARCHAR(255) NULL,
+    updated_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

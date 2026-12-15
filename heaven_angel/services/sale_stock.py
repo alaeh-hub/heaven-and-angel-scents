@@ -227,3 +227,32 @@ def settle_credit(cur, *, sale_id, username, branch_id=None):
         (username, sale_id),
     )
     return sale
+
+
+def settle_credit_for_buyer(cur, *, branch_id, buyer_name, username):
+    """Mark every outstanding Credit sale of one buyer at one branch as paid.
+
+    `buyer_name` is the name shown on the Credit Purchases list (the typed
+    buyer name, else the employee's username); an empty string means the
+    "No name" group. Returns (count, total_amount). Raises TransactionAborted
+    when nothing is outstanding for that buyer.
+    """
+    cur.execute(
+        """SELECT s.sale_id, s.qty_sold * s.unit_price AS amount
+           FROM sales s LEFT JOIN users bu ON s.buyer_user_id = bu.user_id
+           WHERE s.branch_id = %s AND s.payment_method = 'Credit'
+             AND s.credit_settled_at IS NULL
+             AND COALESCE(s.buyer_name, bu.username, '') = %s
+           FOR UPDATE""",
+        (branch_id, buyer_name or ""),
+    )
+    rows = cur.fetchall()
+    if not rows:
+        raise TransactionAborted("Nothing is owed by that name anymore.")
+    ids = [r["sale_id"] for r in rows]
+    marks = ", ".join(["%s"] * len(ids))
+    cur.execute(
+        f"UPDATE sales SET credit_settled_at = NOW(), credit_settled_by = %s WHERE sale_id IN ({marks})",
+        (username, *ids),
+    )
+    return len(ids), sum(r["amount"] for r in rows)

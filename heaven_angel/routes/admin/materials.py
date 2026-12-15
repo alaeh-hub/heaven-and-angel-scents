@@ -20,13 +20,16 @@ from heaven_angel.utils import (
 )
 
 from heaven_angel.routes.admin._common import bp
-from heaven_angel.routes.admin.batch_formulas import load_formula_config, prepare_scent_oils, resolve_materials
+from heaven_angel.routes.admin.batch_formulas import (
+    ensure_cost_columns, load_formula_config, prepare_scent_oils, resolve_materials,
+)
 
 
 # ---------------------------------------------------------------- materials
 @bp.route("/materials", methods=["GET", "POST"])
 @admin_required
 def materials():
+    ensure_cost_columns()
     if request.method == "POST":
         material_name = request.form.get("material_name", "").strip()
         unit = request.form.get("unit")
@@ -229,6 +232,9 @@ def edit_material():
             request.form.get("package_cost"), "Cost")
         supplier_id = parse_optional_id(
             request.form.get("supplier_id"), "Supplier")
+        raw_reorder = (request.form.get("reorder_level") or "").strip()
+        reorder_level = (parse_non_negative_decimal(raw_reorder, "Low-stock alert level")
+                         if raw_reorder else decimal.Decimal("0"))
     except ValidationError as err:
         flash(str(err), "error")
         return redirect(url_for("admin.materials"))
@@ -248,10 +254,11 @@ def edit_material():
         execute(
             """UPDATE raw_materials
                SET material_name = %s, purchase_mode = %s, package_qty = %s,
-                   package_cost = %s, receipt_number = %s, cost_per_unit = %s, supplier_id = %s
+                   package_cost = %s, receipt_number = %s, cost_per_unit = %s, supplier_id = %s,
+                   reorder_level = %s
                WHERE material_id = %s""",
             (material_name, purchase_mode, package_qty, package_cost,
-             receipt_number, cost_per_unit, supplier_id, material_id),
+             receipt_number, cost_per_unit, supplier_id, reorder_level, material_id),
         )
         notify_all(["materials"])
         log_action("edit_material", target=material_name,

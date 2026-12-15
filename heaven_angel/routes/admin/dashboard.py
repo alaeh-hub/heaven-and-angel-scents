@@ -14,12 +14,14 @@ from heaven_angel.utils import (
 )
 
 from heaven_angel.routes.admin._common import bp
+from heaven_angel.routes.admin.batch_formulas import ensure_cost_columns
 
 
 # ---------------------------------------------------------------- dashboard
 @bp.route("/")
 @admin_required
 def dashboard():
+    ensure_cost_columns()
     stats = {
         "sku_count": query("SELECT COUNT(*) c FROM products", fetchone=True)["c"],
         "branch_count": query("SELECT COUNT(*) c FROM branches WHERE is_hq = FALSE", fetchone=True)["c"],
@@ -35,6 +37,10 @@ def dashboard():
             fetchone=True,
         )["c"],
     }
+
+    stats["low_material_count"] = query(
+        "SELECT COUNT(*) c FROM raw_materials WHERE reorder_level > 0 AND stock_qty <= reorder_level",
+        fetchone=True)["c"]
 
     low_stock = query(
         f"""SELECT b.branch_name, b.is_hq, p.item_name, p.sku, bi.stock_qty, bi.reorder_level

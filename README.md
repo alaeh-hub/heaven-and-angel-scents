@@ -22,6 +22,11 @@ This repository is an active operational application. The system currently inclu
 - Products catalogue export (Excel or CSV) that can be edited and imported again
 - Helpful empty states on every table, chart and list, and forms whose live notes never make the layout jump
 - Bulk sales import/export via Excel, with the same stock and validation rules as manual entry, and an optional Receipt column to group rows into one receipt
+- One-click helpers: **Mark paid** on Credit Purchases (with how long each buyer has owed), **Fill from low stock** and **Repeat last request** on Request Stock, **Repeat** on a formula batch, and a low-stock alert level for raw materials
+- A **Stock Count** page (HQ) to set a wrong stock number to the physical count: bottles, materials, scent oils and bulk batches, stock only, logged
+- Date, payment, type and text filters (kept in the link) on Sales History, the Inventory Log and the Admin Log; the top-bar search (Ctrl K) also finds products, customers and receipt numbers
+- Customer phone numbers and notes, and a "not back in 30/60/90 days" list for follow-ups
+- An optional **daily summary email** (Settings > Backup): yesterday's sales and what needs attention
 - Light and dark mode in 15 interface styles, checked for readability at desktop, tablet and phone widths
 - In-app database backup, restore, reminders, and optional scheduled email
   delivery, with an optional scheduled off-host copy
@@ -80,6 +85,10 @@ The app is a single Flask application with several route blueprints, a shared da
 | `heaven_angel/services/appsettings.py` | Small database-backed store for admin-managed settings such as the backup schedule |
 | `heaven_angel/services/backup.py` | Consistent database snapshots, backup archives, and validated in-app restore |
 | `heaven_angel/services/backup_jobs.py` | Backup reminders, schedule tracking, and optional automatic email backups |
+| `heaven_angel/services/list_filters.py`, `sale_filters.py`, `movement_filters.py` | URL filters shared by the long list pages (`templates/_filters.html` draws the bar) |
+| `heaven_angel/services/stock_count.py`, `routes/admin/stock_count.py` | The Stock Count page: set one stock number to the counted value (stock only, never money) |
+| `heaven_angel/services/daily_digest.py`, `routes/admin/digest.py` | The daily summary email: content, scheduler thread, and the Settings controls |
+| `heaven_angel/routes/quick_search.py` | Record search behind the top-bar search: products, customers, receipt numbers (scoped by role and branch) |
 | `heaven_angel/services/receipts.py` | PDF sale receipt generation, including the signed QR verification code. An order of several scents is printed as one page per slip, 10 products to a slip, each page as tall as its content |
 | `heaven_angel/services/brand_assets.py` | Shared reportlab-drawn brand mark used in generated PDFs (reports, receipts) |
 | `heaven_angel/services/reports/` | On-demand reports: `definitions` (groups, descriptions, `report_catalog(role)`) → `filters`/`totals` → `builders_*` (one query per report) → `registry.get_report()`; `pdf.py` / `excel.py` render them as plain printed documents (`pdf_monthly.py` draws the portrait Monthly Summary) |
@@ -97,6 +106,9 @@ The app is a single Flask application with several route blueprints, a shared da
 | `heaven_angel/sockets.py` | Socket.IO room membership and role/branch-scoped realtime event broadcasting |
 | `scripts/create_admin.py` | Create or reset an Admin/Branch login (dev and server) |
 | `scripts/demo_data.py` | Fills a freshly seeded local database with about 80 days of demo data for every part of the system (logins, branches, material purchases, bulk batches, production, deliveries, sales, voids, partners, packages, inquiries, logs). It refuses to run when records already exist; `--sales N` sets how many sales to make |
+| `scripts/stock_count_correction.py` | Interactive console (run in dev): fixes a stock count that differs from the physical count. Changes the stock number only, never costs or capital |
+| `scripts/move_records_month.py` | Re-dates a month's late-entered production, costs and sales to the last day of that month (run in dev, report first, `--apply` to change) |
+| `scripts/move_production_month.py`, `move_production_december.py` | Re-date late-logged production runs only (December 2026 version is ready-made) |
 | `schema.sql` | Full operational database schema, including guarded migrations for existing installs |
 | `heaven_angel/routes/auth.py` | Login, logout, and forced password-change flows |
 | `heaven_angel/routes/admin/` | HQ screens, one module per feature (`products`, `production`, `formulas`, `materials`, `sales`, `stock_requests`, `partners`, `packages`, `inquiries`, `reports`, `backup`, `users`, `logs`, …), all registering on one shared blueprint in `_common.py` |
@@ -331,6 +343,7 @@ The app reads configuration from environment variables and a local `.env` file w
 - `PARTNER_PORTAL_SLUG` = stable public portal slug for partner access. There is no built-in default: set a long random value (`python -c "import secrets; print(secrets.token_urlsafe(16))"`). If unset, a random one is generated per process and the shared link breaks on every restart, so always set it in production
 - `GEMINI_API_KEY` and `GEMINI_MODEL` for the AI assistant, plus `AI_CHAT_RATE_LIMIT`
 - `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER`, `PARTNER_INQUIRY_NOTIFY_EMAIL`
+- `DIGEST_NOTIFY_EMAIL` (daily summary recipient; defaults to the backup address, then the inquiry address) and `DIGEST_SCHEDULER` (set 0 to stop the daily summary thread in a process)
 - `BACKUP_NOTIFY_EMAIL` (defaults to the partner-inquiry notification address), `BACKUP_EMAIL_MAX_MB` (attachment limit), and `BACKUP_SCHEDULER` (disable scheduled backup checks in a process)
 - `BACKUP_ZIP_PASSWORD` = passphrase (12+ characters) that encrypts the emailed backup; required for backup emails to be sent
 - `PORTAL_CONTACT_PHONE`, `PORTAL_CONTACT_EMAIL`, `PORTAL_CONTACT_VIBER`, `PORTAL_CONTACT_MESSENGER_URL`, `PORTAL_REPLY_TIME` — optional contact details shown on the public portal
@@ -427,7 +440,7 @@ source renders are kept outside the repository.
 │   ├── app.py, config.py, extensions.py, db.py, decorators.py, utils.py, sockets.py
 │   ├── routes/           # blueprints (admin, auth, branch, portal, ai, ai_tools, scan)
 │   └── services/         # business logic: reports, receipts, backup, mailer, material prices, ...
-├── scripts/              # create_admin.py, demo_data.py (fills a fresh database with demo data)
+├── scripts/              # create_admin.py, demo_data.py, stock_count_correction.py, move_records_month.py and other one-off data tools
 ├── schema.sql
 ├── requirements.txt
 ├── README.md

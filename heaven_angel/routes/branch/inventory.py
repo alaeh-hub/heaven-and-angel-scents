@@ -1,8 +1,10 @@
 
-from flask import render_template
+from flask import render_template, request
 
 from heaven_angel.db import query
 from heaven_angel.decorators import branch_required
+from heaven_angel.services.list_filters import read_filters
+from heaven_angel.services.movement_filters import MOVEMENT_TYPES, apply_movement_filters
 from heaven_angel.utils import (
     BOTTLE_UNITS,
 )
@@ -42,16 +44,18 @@ def movement_logs():
     Receive Shipment for that instead.
     """
     bid = _branch_id()
-    logs = query(
+    filters = read_filters(request.args, {"move": MOVEMENT_TYPES})
+    sql, params = apply_movement_filters(
         """SELECT sml.*, p.item_name
            FROM stock_movement_logs sml
            JOIN products p ON sml.sku = p.sku
            WHERE sml.branch_id = %s
-             AND (sml.reference_type IS NULL OR sml.reference_type != 'STOCK_REQUEST')
-           ORDER BY sml.created_at DESC LIMIT 200""",
-        (bid,),
-    )
-    return render_template("branch/movement_logs.html", logs=logs)
+             AND (sml.reference_type IS NULL OR sml.reference_type != 'STOCK_REQUEST')""",
+        [bid], filters)
+    sql += f" ORDER BY sml.created_at DESC LIMIT {1000 if filters['active'] else 200}"
+    logs = query(sql, tuple(params))
+    return render_template("branch/movement_logs.html", logs=logs, filters=filters,
+                           filter_choices=[("move", "Movement", list(MOVEMENT_TYPES))])
 
 
 # ---------------------------------------------------------------- shipment discrepancies

@@ -635,6 +635,12 @@
             <td data-label="Remaining">{{ m.fill_bar(b.remaining_ml, b.total_volume_ml, 'mL') }}</td>
             <td class="num mono" data-label="Cost / mL">₱{{ '%.6f'|format(b.all_in_cost_per_ml) }}</td>
             <td data-label="" class="mobile-inline-action">
+              {% if b.repeat %}
+              <button type="button" class="btn btn-ghost btn-sm" data-call="repeatBatch"
+                data-scent-code="{{ b.base_code or '' }}" data-scent-name="{{ b.scent_name }}"
+                data-formula="{{ b.repeat.formula }}" data-size="{{ b.repeat.size }}"
+                data-notes="{{ b.notes or '' }}">Repeat</button>
+              {% endif %}
               <button type="button" class="btn btn-ghost btn-sm" data-call="openBatchDetails"
                 data-batch-id="{{ b.batch_id }}" data-scent-name="{{ b.scent_name }}" data-batch-code="{{ b.batch_code or '' }}"
                 data-total-cost="{{ b.total_cost }}" data-cost-per-ml="{{ b.all_in_cost_per_ml }}"
@@ -959,6 +965,23 @@
       }
       render();
     });
+
+    // "Repeat" on a past batch: fill the scent and size, ready to check and save.
+    window.repeatBatch = function (btn) {
+      var code = btn.dataset.scentCode;
+      var hasOption = code && Array.prototype.some.call(scentSelect.options, function (o) { return o.value === code; });
+      scentSelect.value = hasOption ? code : '__other';
+      scentSelect.dispatchEvent(new Event('change'));
+      if (!hasOption) {
+        scentNameInput.value = btn.dataset.scentName;
+        formulaInput.value = btn.dataset.formula;
+      }
+      sizeInput.value = btn.dataset.size;
+      var notes = form.querySelector('[name="notes"]');
+      if (notes && btn.dataset.notes) notes.value = btn.dataset.notes;
+      render();
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
     render();
   })();
 

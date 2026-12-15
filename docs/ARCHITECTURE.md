@@ -23,7 +23,8 @@ Browser ── nginx (TLS) ── gunicorn (1 worker, gevent-websocket) ── F
 - `heaven_angel/routes/` — one blueprint per audience: `admin/` (one module per feature), `branch/`, `portal/`
   (public, slug-gated JSON API plus the built React pages), `auth.py`, `scan.py`, `ai.py`, `ai_tools/`.
 - `heaven_angel/services/` — business logic shared by routes: sales and stock (`sale_stock`, `sale_entry`,
-  `sales_import`), `reports/`, `receipts`, `backup*`, `mailer`, `audit`, `material_prices`, `scent_oils`.
+  `sales_import`), `reports/`, `receipts`, `backup*`, `mailer`, `audit`, `material_prices`, `scent_oils`,
+  `list_filters` (URL filters for long lists), `stock_count`, `daily_digest`.
 - `templates/` (Jinja: `admin/`, `branch/`, `ai/`, `scan/`, shared partials) and `static/` (css, js, img,
   `sw.js`, `manifest.webmanifest`).
 - `public-site/` (React + Vite + `motion/react`) builds into `static/public-site/` (git-ignored, rebuilt on every deploy).

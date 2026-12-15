@@ -133,8 +133,10 @@ def _register_blueprints(app):
     from heaven_angel.routes.ai import bp as ai_bp
     from heaven_angel.routes.portal import bp as portal_bp
     from heaven_angel.routes.scan import bp as scan_bp
+    from heaven_angel.routes.quick_search import bp as quick_search_bp
 
     app.register_blueprint(scan_bp)
+    app.register_blueprint(quick_search_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(branch_bp)
@@ -214,6 +216,11 @@ def _start_background_workers(app):
     if _should_run_background_workers(app, "BACKUP_SCHEDULER"):
         from heaven_angel.services import backup_jobs
         backup_jobs.start_scheduler(app)
+
+    # Daily summary email (Settings -> Backup): one background thread per process.
+    if _should_run_background_workers(app, "DIGEST_SCHEDULER"):
+        from heaven_angel.services import daily_digest
+        daily_digest.start_scheduler(app)
 
     # Resends HQ inquiry emails that never went out (see routes/portal.py).
     if _should_run_background_workers(app, "INQUIRY_EMAIL_RETRY"):

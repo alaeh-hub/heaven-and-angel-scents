@@ -377,6 +377,31 @@ function initTopbarSearch() {
         entries.push({ link, label, group, haystack: (label + ' ' + group).toLowerCase() });
     });
 
+    // Records (products, customers, receipt numbers) come from the server as you type.
+    let records = [];
+    let recordTimer = null;
+    let recordSeq = 0;
+
+    function fetchRecords() {
+        const raw = input.value.trim();
+        clearTimeout(recordTimer);
+        if (raw.length < 2) {
+            if (records.length) { records = []; render(); }
+            return;
+        }
+        recordTimer = setTimeout(() => {
+            const seq = ++recordSeq;
+            fetch('/quick-search/?q=' + encodeURIComponent(raw), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then((r) => (r.ok ? r.json() : { results: [] }))
+                .then((data) => {
+                    if (seq !== recordSeq || input.value.trim() !== raw) return;
+                    records = (data.results || []).map((r) => ({ label: r.title, group: r.group + ' · ' + r.sub, url: r.url, isRecord: true }));
+                    render();
+                })
+                .catch(() => {});
+        }, 220);
+    }
+
     let shown = [];
     let active = -1;
 
@@ -387,13 +412,14 @@ function initTopbarSearch() {
         shown = window.SmartMatch
             ? window.SmartMatch.rank(entries, raw, (e) => e.label, (e) => e.group)
             : entries.filter((e) => tokens.every((t) => e.haystack.includes(t)));
+        if (raw.length >= 2) shown = shown.concat(records);
         list.replaceChildren();
         shown.forEach((e, i) => {
             const li = document.createElement('li');
             li.setAttribute('role', 'option');
             li.id = 'topbarSearchOpt' + i;
             const a = document.createElement('a');
-            a.href = e.link.getAttribute('href');
+            a.href = e.isRecord ? e.url : e.link.getAttribute('href');
             a.tabIndex = -1;
             const name = document.createElement('div');
             const at = tokens.length ? e.label.toLowerCase().indexOf(tokens[0]) : -1;
@@ -452,13 +478,20 @@ function initTopbarSearch() {
         input.value = '';
         close();
         input.blur();
-        entry.link.click();
+        if (!entry.isRecord) { entry.link.click(); return; }
+        // A record: click a throwaway link so the app's soft navigation handles it.
+        const a = document.createElement('a');
+        a.href = entry.url;
+        a.hidden = true;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
     }
 
     window.openTopbarSearch = () => { input.focus(); input.select(); open(); };
 
     input.addEventListener('focus', open);
-    input.addEventListener('input', () => { open(); render(); });
+    input.addEventListener('input', () => { open(); render(); fetchRecords(); });
     input.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowDown') {
             e.preventDefault();
@@ -472,7 +505,7 @@ function initTopbarSearch() {
             if (shown[active]) go(shown[active]);
         } else if (e.key === 'Escape') {
             e.stopPropagation();
-            if (input.value) { input.value = ''; render(); } else { close(); input.blur(); }
+            if (input.value) { input.value = ''; records = []; render(); } else { close(); input.blur(); }
         }
     });
     document.addEventListener('pointerdown', (e) => {

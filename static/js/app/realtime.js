@@ -324,6 +324,7 @@ function initRealtime(notifBell) {
         { match: /^\/admin\/partners\/\d+\/?$/, scopes: ['partners'] },
         { match: /^\/admin\/requests\/\d+\/?$/, scopes: ['requests'] },
         { match: /^\/admin\/(low-stock|discrepancies)\/?$/, scopes: ['inventory', 'movement_logs'] },
+        { match: /^\/admin\/stock-count\/?$/, scopes: ['inventory', 'movement_logs', 'materials', 'production'] },
         { match: /^\/admin\/(sales-history|customers|credit-purchases|record-sale)\/?$/, scopes: ['sales'] },
         { match: /^\/ai\/drafts\/?$/, scopes: ['ai_drafts'] },
         { match: /^\/admin\/?$/, scopes: ['requests', 'inventory', 'movement_logs', 'production', 'sales', 'partner_inquiries', 'materials'] },
@@ -334,7 +335,7 @@ function initRealtime(notifBell) {
         { match: /^\/branch\/request-stock\/?$/, scopes: ['requests'] },
         { match: /^\/branch\/receive-stock\/?$/, scopes: ['requests', 'inventory'] },
         { match: /^\/branch\/record-sale\/?$/, scopes: ['inventory', 'sales'] },
-        { match: /^\/branch\/sales-history\/?$/, scopes: ['sales'] },
+        { match: /^\/branch\/(sales-history|customers|credit-purchases)\/?$/, scopes: ['sales'] },
         { match: /^\/branch\/?$/, scopes: ['requests', 'inventory', 'sales'] },
     ];
 

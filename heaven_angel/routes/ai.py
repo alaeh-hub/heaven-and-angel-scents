@@ -63,6 +63,9 @@ sales figure. HQ voids from Sales History; branch staff can void their own sales
 - Register sales revenue excludes partner package orders. The Dashboard's Total revenue adds Closed \
 package orders on top (package_revenue / total_revenue). A package inquiry only counts as a sale once Closed.
 - Low stock never includes Bulk/Refill, and branches can only request bottled sizes from HQ.
+- Credit stays owed until it is marked paid (Mark paid on Credit Purchases, or Scan Receipt); paid credit leaves the list.
+- A raw material can have a low-stock alert level; the raw materials tool flags is_low when stock is at or below it.
+- HQ fixes a wrong stock number on the Stock Count page (stock only, never costs); it is logged in the Admin Log.
 - A raw material's cost per unit is a blended average: every restock adds its quantity and cost to the running \
 totals. What one purchase cost per unit is cost divided by quantity. For questions about prices going up or down, \
 use the price history tool and read a positive change as the material getting more expensive. Stock on hand is \

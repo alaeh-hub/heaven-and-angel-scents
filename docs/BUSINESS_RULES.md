@@ -44,11 +44,19 @@ A Branch user must never see another branch's data or HQ-only data (reports, AI 
 - The page named **Base Cost of Goods** was formerly "Formulas". The **Process Flow** tab is a read-only picture of how a bottle is made and costed and refreshes live with price changes.
 
 ## Materials and prices
+- A raw material can have a **low-stock alert level** (0 = no alert). At or below it, Materials shows "Low", the dashboard counts it and Halo flags it. Nothing is blocked; production still refuses a batch the stock cannot cover.
 - Material units: Gram, Milliliter, Liter, Gallon, Piece. Every restock that changes a price is kept as history and charted.
 - Default suppliers: BubbleMix (oil, fixative, moisturizer), Centralpack (alcohol, bottles), Alfamart - Lipa (distilled water), Shopee (stickers, plastic seals).
 
 ## Stock movement between locations
 1. A branch requests SKUs from HQ. 2. HQ dispatches (HQ stock drops, a movement log is written). 3. The branch receives and confirms received / damaged quantities. 4. The request is fulfilled and the receipt kept. All steps are transactional.
+
+## Credit and customers
+- Credit stays owed until marked paid: **Mark paid** on Credit Purchases settles every unpaid credit sale of that buyer at that branch; Scan Receipt settles one receipt. Paid credit leaves the list.
+- A customer's phone and note are kept by name (`customer_contacts`); sales never change.
+
+## Stock counts
+- The Stock Count page (HQ only) sets a stock number to what was counted: bottles, materials, scent oils, bulk batches. It changes stock only, never costs or capital. A bottle count writes an ADJUSTMENT to the Inventory Log dated now.
 
 ## Packages and partners
 - Packages are bundles sold to **Distributor** or **Reseller** partners at wholesale price (scope Distributor, Reseller, or Both). Only **Closed** package sales count in package revenue.

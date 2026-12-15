@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{# Stock Count: correct a stock number to match the physical count #}
+{% import "_empty.html" as empty %}
+{% block title %}Stock Count{% endblock %}
+{% block heading %}Stock Count{% endblock %}
+
+{% block head %}
+<style>
+  .sc-note { margin: 0; padding: 0 var(--space-lg) var(--space-md); max-width: 60rem; font-size: var(--text-xs); color: var(--ink-faint); }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .sc-help { font-size: var(--text-xs); color: var(--ink-faint); margin: var(--space-3xs) 0 0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="tabs">
+  {% for k, label in kinds.items() %}
+  <a class="tab {{ 'active' if kind == k }}" href="{{ url_for('admin.stock_count', kind=k) }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+<div class="card mt-16">
+  <div class="card-header">
+    <h2>{{ kinds[kind] }}</h2>
+    <span class="hint">Set the number to what you counted</span>
+  </div>
+  <p class="sc-note">Changes the stock number only. Costs, prices and capital stay as they are. Every change is logged.</p>
+  {% if kind == 'bottle' %}
+  <div class="tabs" style="padding:0 var(--space-lg);">
+    <a class="tab {{ 'active' if not branch_filter }}" href="{{ url_for('admin.stock_count', kind='bottle') }}">All locations</a>
+    {% for b in branches %}
+    <a class="tab {{ 'active' if branch_filter == b.branch_id|string }}" href="{{ url_for('admin.stock_count', kind='bottle', branch_id=b.branch_id) }}">{{ b.branch_name }}{{ ' (HQ)' if b.is_hq }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if rows %}
+  <div data-smart-table data-page-size="15">
+    <div class="table-toolbar">
+      <div class="table-search">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" class="smart-search-input" placeholder="Search by name or SKU…" autocomplete="off">
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="smart-table table-fixed">
+        <colgroup>
+          <col style="width:44%"><col style="width:20%"><col style="width:18%"><col style="width:18%">
+        </colgroup>
+        <thead>
+          <tr><th>Item</th><th>{{ 'Location' if kind == 'bottle' else '' }}</th><th class="num">In system</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr data-search="{{ (r.name ~ ' ' ~ (r.ref_sku or '') ~ ' ' ~ (r.branch_name or ''))|lower }}">
+            <td data-label="Item">
+              <div class="item-name">{{ r.name }}</div>
+              {% if r.ref_sku %}<div class="item-sub mono">{{ r.ref_sku }}</div>{% endif %}
+            </td>
+            <td class="text-soft" data-label="Location">{{ r.branch_name or '' }}</td>
+            <td class="num tnum" data-label="In system">{{ r.qty|round(3)|string|replace('.000','') }} {{ r.unit }}</td>
+            <td class="num" data-label="">
+              <button type="button" class="btn btn-ghost btn-sm" data-call="openStockCount"
+                data-kind="{{ kind }}" data-name="{{ r.name }}{{ ' · ' ~ r.branch_name if r.branch_name }}"
+                data-qty="{{ r.qty|round(3)|string|replace('.000','') }}" data-unit="{{ r.unit }}"
+                data-branch-id="{{ r.branch_id or '' }}" data-sku="{{ r.ref_sku or '' }}"
+                data-id="{{ r.ref_id or '' }}" data-code="{{ r.ref_code or '' }}"
+                data-max="{{ r.max_qty|round(3)|string|replace('.000','') if r.max_qty else '' }}">Count</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {{ empty.no_match('items') }}
+    </div>
+    <div class="smart-pagination" style="display:none;">
+      <button type="button" class="btn btn-ghost btn-sm" data-page-prev>Previous</button>
+      <span class="smart-page-info"></span>
+      <button type="button" class="btn btn-ghost btn-sm" data-page-next>Next</button>
+    </div>
+  </div>
+  {% else %}
+  {{ empty.state('Nothing to count', 'Items of this kind appear here once they exist.', icon='box') }}
+  {% endif %}
+</div>
+
+<div id="stockCountOverlay" class="pg-overlay">
+  <div class="card card-pad" style="max-width:460px; width:100%;">
+    <h2 class="pg-h">Set counted stock</h2>
+    <p class="text-faint pg-note" id="scName"></p>
+    <form method="POST" action="{{ url_for('admin.stock_count_adjust') }}" id="scForm"
+      data-confirm-dialog="Change the stock number?" data-confirm-ok="Save count">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="kind" id="scKind">
+      <input type="hidden" name="branch_id" id="scBranch">
+      <input type="hidden" name="sku" id="scSku">
+      <input type="hidden" name="id" id="scId">
+      <input type="hidden" name="code" id="scCode">
+      <input type="hidden" name="return_branch" value="{{ branch_filter }}">
+      <div class="field">
+        <label for="scCounted">Counted <span id="scUnit"></span></label>
+        <input type="number" name="counted" id="scCounted" min="0" step="any" required>
+        <p class="sc-help" id="scNow"></p>
+      </div>
+      <div class="field">
+        <label for="scReason">Reason</label>
+        <input type="text" name="reason" id="scReason" maxlength="150" required placeholder="Physical count, broken bottle…">
+      </div>
+      <div class="pg-actions">
+        <button type="button" class="btn btn-ghost" id="scCancel">Cancel</button>
+        <button type="submit" class="btn btn-accent">Save count</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce() }}">
+  (function () {
+    var overlay = document.getElementById('stockCountOverlay');
+    if (!overlay) return;
+    var counted = document.getElementById('scCounted');
+    window.openStockCount = function (btn) {
+      var d = btn.dataset;
+      document.getElementById('scName').textContent = d.name;
+      document.getElementById('scKind').value = d.kind;
+      document.getElementById('scBranch').value = d.branchId;
+      document.getElementById('scSku').value = d.sku;
+      document.getElementById('scId').value = d.id;
+      document.getElementById('scCode').value = d.code;
+      document.getElementById('scUnit').textContent = '(' + d.unit + ')';
+      document.getElementById('scNow').textContent = 'The system says ' + d.qty + ' ' + d.unit + (d.max ? '; the batch held ' + d.max + ' mL at most.' : '.');
+      counted.step = d.kind === 'bottle' ? '1' : 'any';
+      if (d.max) counted.max = d.max; else counted.removeAttribute('max');
+      counted.value = d.qty;
+      document.getElementById('scReason').value = '';
+      openOverlay(overlay);
+      counted.focus();
+      counted.select();
+    };
+    document.getElementById('scCancel').addEventListener('click', function () { closeOverlay(overlay); });
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeOverlay(overlay); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && overlay.style.display !== 'none') closeOverlay(overlay);
+    });
+  })();
+</script>
+{% endblock %}

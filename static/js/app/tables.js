@@ -246,6 +246,11 @@ function initScrollableTableRegions() {
 function initSmartTables() {
     document.querySelectorAll('[data-smart-table]').forEach((container) => {
         const input = container.querySelector('.smart-search-input');
+        // A link like /admin/products?q=A1-50ML (from the Ctrl K box) pre-fills the first table's search.
+        if (input && !input.value && !document.querySelector('.list-filter') && !document.querySelector('.smart-search-input[data-q-applied]')) {
+            const preset = new URLSearchParams(window.location.search).get('q');
+            if (preset) { input.value = preset; input.dataset.qApplied = '1'; }
+        }
 
         const filterSelect = container.querySelector('.smart-filter-select');
         const filterKey = filterSelect ? (filterSelect.dataset.filterKey || 'filter') : null;

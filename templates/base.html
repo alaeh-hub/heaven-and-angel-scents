@@ -236,7 +236,7 @@
                     </svg>
                     <span class="nav-text">Materials &amp; Suppliers</span>
                 </a>
-                <a class="nav-link has-subs {{ 'active' if request.endpoint in ('admin.low_stock', 'admin.movement_logs', 'admin.discrepancies') }}" {% if request.endpoint in ('admin.low_stock', 'admin.movement_logs', 'admin.discrepancies') %}aria-current="true"{% endif %}
+                <a class="nav-link has-subs {{ 'active' if request.endpoint in ('admin.low_stock', 'admin.movement_logs', 'admin.discrepancies', 'admin.stock_count') }}" {% if request.endpoint in ('admin.low_stock', 'admin.movement_logs', 'admin.discrepancies', 'admin.stock_count') %}aria-current="true"{% endif %}
                     href="{{ url_for('admin.low_stock') }}">
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path d="M12 3 3 7.5l9 4.5 9-4.5L12 3z" />
@@ -266,6 +266,13 @@
                             d="M12 9v4M12 17h.01M10.3 3.9 2.5 17a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
                     </svg>
                     <span class="nav-text">Discrepancies</span>
+                </a>
+                <a class="nav-link nav-sub {{ 'active' if request.endpoint == 'admin.stock_count' }}" {% if request.endpoint == 'admin.stock_count' %}aria-current="page"{% endif %}
+                    href="{{ url_for('admin.stock_count') }}">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M4 7h16M4 12h10M4 17h6M17 14l2 2 3-4" />
+                    </svg>
+                    <span class="nav-text">Stock Count</span>
                 </a>
                 <a class="nav-link {{ 'active' if request.endpoint == 'admin.requests_list' }}" {% if request.endpoint == 'admin.requests_list' %}aria-current="page"{% endif %}
                     href="{{ url_for('admin.requests_list') }}">
@@ -682,14 +689,14 @@
                                 <circle cx="11" cy="11" r="6.5" />
                                 <path d="m20 20-4.2-4.2" />
                             </svg>
-                            <input type="search" id="topbarSearchInput" placeholder="Search pages…" autocomplete="off"
-                                spellcheck="false" role="combobox" aria-label="Search pages" aria-expanded="false"
+                            <input type="search" id="topbarSearchInput" placeholder="Search pages, products, customers…" autocomplete="off"
+                                spellcheck="false" role="combobox" aria-label="Search pages, products, customers and receipts" aria-expanded="false"
                                 aria-controls="topbarSearchList" aria-autocomplete="list">
                             <kbd id="topbarSearchKbd" aria-hidden="true">Ctrl K</kbd>
                         </label>
                         <div class="topbar-search-panel" id="topbarSearchPanel" hidden>
                             <ul class="topbar-search-list" id="topbarSearchList" role="listbox" aria-label="Pages"></ul>
-                            <p class="topbar-search-empty" id="topbarSearchEmpty" hidden>No pages match “<span></span>”</p>
+                            <p class="topbar-search-empty" id="topbarSearchEmpty" hidden>Nothing matches “<span></span>”</p>
                         </div>
                     </div>
                     {% if today_sales_chip %}
@@ -813,7 +820,7 @@
                 {% if session.role == 'Admin' %}
                 {% set subnav_groups = [
                     [('Production Log', 'admin.production', ()), ('Bulk Batches', 'admin.bulk_batches', ()), ('Base Cost of Goods', 'admin.formulas', ()), ('Process Flow', 'admin.process_flow', ())],
-                    [('Low Stock', 'admin.low_stock', ()), ('Inventory Log', 'admin.movement_logs', ()), ('Discrepancies', 'admin.discrepancies', ())],
+                    [('Low Stock', 'admin.low_stock', ()), ('Inventory Log', 'admin.movement_logs', ()), ('Discrepancies', 'admin.discrepancies', ()), ('Stock Count', 'admin.stock_count', ())],
                     [('Sales History', 'admin.sales_history', ()), ('Customers', 'admin.customers', ()), ('Credit Purchases', 'admin.credit_purchases', ())],
                     [('Branches', 'admin.branches', ()), ('Accounts', 'admin.users', ())],
                     [('Reports', 'admin.reports', ()), ('Branch Performance', 'admin.branch_performance', ())],
@@ -943,6 +950,33 @@
                     </div>
                     <div class="settings-progress" id="backupBar" hidden><span></span></div>
                     <p class="settings-status settings-status-warn" id="backupWarn" role="status" hidden></p>
+                    {% if digest_settings is defined %}
+                    <form method="POST" action="{{ url_for('admin.digest_save') }}" class="settings-digest" data-no-soft-submit>
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="next" value="{{ request.path }}">
+                        <p class="settings-label">Daily summary</p>
+                        <p class="settings-note">A short email each morning: yesterday's sales and what needs attention{% if digest_settings.to %} (to {{ digest_settings.to }}){% endif %}.</p>
+                        <div class="settings-sched-row">
+                            <div class="settings-sched-field">
+                                <label for="digestHour">Send at</label>
+                                <select id="digestHour" name="hour">
+                                    {% for h in range(24) %}<option value="{{ h }}" {{ 'selected' if h == digest_settings.hour }}>{{ '{}:00 {}'.format((h % 12) or 12, 'AM' if h < 12 else 'PM') }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            <div class="settings-sched-field">
+                                <label for="digestAuto">Send every day</label>
+                                <select id="digestAuto" name="auto">
+                                    <option value="0" {{ 'selected' if not digest_settings.auto }}>Off</option>
+                                    <option value="1" {{ 'selected' if digest_settings.auto }}>On</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="settings-row">
+                            <button type="submit" class="settings-chip settings-chip-accent">Save</button>
+                            <button type="submit" class="settings-chip" formaction="{{ url_for('admin.digest_send') }}">Send one now</button>
+                        </div>
+                    </form>
+                    {% endif %}
                     <details class="settings-restore" id="restoreBox">
                         <summary>Restore from a backup</summary>
                         <p class="settings-note settings-warn"><strong>This replaces the current data</strong> with the backup
@@ -1064,7 +1098,7 @@
     {% if session.role == 'Admin' %}
     {% set m_tabs = [
         ('Home', 'admin.dashboard', ('admin.dashboard',), 'M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'),
-        ('Stock', 'admin.low_stock', ('admin.low_stock', 'admin.movement_logs', 'admin.discrepancies'), 'M3.5 8 12 4l8.5 4v8L12 20l-8.5-4zM3.5 8 12 12m8.5-4L12 12m0 8v-8'),
+        ('Stock', 'admin.low_stock', ('admin.low_stock', 'admin.movement_logs', 'admin.discrepancies', 'admin.stock_count'), 'M3.5 8 12 4l8.5 4v8L12 20l-8.5-4zM3.5 8 12 12m8.5-4L12 12m0 8v-8'),
         ('Sell', 'admin.record_sale', ('admin.record_sale',), 'M4 5h2l2 10h9l2-7H7M10 19.5h.01M17 19.5h.01'),
         ('Products', 'admin.products', ('admin.products',), 'M9 3h6v3l1.5 2v11a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V8L9 6z'),
     ] %}

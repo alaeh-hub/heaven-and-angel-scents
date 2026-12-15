@@ -5,7 +5,7 @@ from heaven_angel.db import TransactionAborted, query, transaction
 from heaven_angel.decorators import branch_required
 from heaven_angel.services.receipts import build_sale_receipt_pdf
 from heaven_angel.services.sales_import import build_sales_import_template, import_sales_rows, parse_sales_import_workbook
-from heaven_angel.services.sale_stock import void_sale
+from heaven_angel.services.sale_stock import settle_credit_for_buyer, void_sale
 from heaven_angel.services.audit import log_action
 from heaven_angel.sockets import notify_admin_and_branch
 from heaven_angel.utils import (
@@ -14,6 +14,8 @@ from heaven_angel.utils import (
 )
 
 from heaven_angel.services import sale_entry
+from heaven_angel.services.list_filters import read_filters
+from heaven_angel.services.sale_filters import SALE_FILTER_CHOICES, apply_sale_filters, sale_filter_choices
 from heaven_angel.routes.branch._common import _branch_id, bp
 
 
@@ -197,13 +199,14 @@ def import_sales():
 @branch_required
 def sales_history():
     bid = _branch_id()
-    sales = query(
-        # voidable: branch staff can void only what was recorded today.
-        """SELECT s.*, p.item_name, p.variant, p.unit, DATE(s.recorded_at) = CURDATE() AS voidable
-           FROM sales s JOIN sale_catalog p ON s.sku = p.sku
-           WHERE s.branch_id = %s ORDER BY s.sold_at DESC LIMIT 200""",
-        (bid,),
-    )
+    filters = read_filters(request.args, SALE_FILTER_CHOICES)
+    # voidable: branch staff can void only what was recorded today.
+    sql = """SELECT s.*, p.item_name, p.variant, p.unit, DATE(s.recorded_at) = CURDATE() AS voidable
+             FROM sales s JOIN sale_catalog p ON s.sku = p.sku
+             WHERE s.branch_id = %s"""
+    sql, params = apply_sale_filters(sql, [bid], filters)
+    sql += f" ORDER BY s.sold_at DESC LIMIT {1000 if filters['active'] else 200}"
+    sales = query(sql, tuple(params))
     sale_entry.annotate_receipts(sales)
     totals = query(
         """SELECT COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN s.qty_sold ELSE 0 END),0) AS units,
@@ -212,7 +215,8 @@ def sales_history():
            FROM sales s JOIN sale_catalog p ON p.sku = s.sku WHERE s.branch_id = %s""",
         (bid,), fetchone=True,
     )
-    return render_template("branch/sales_history.html", sales=sales, totals=totals)
+    return render_template("branch/sales_history.html", sales=sales, totals=totals,
+                           filters=filters, filter_choices=sale_filter_choices())
 
 
 # ---------------------------------------------------------------- customers
@@ -274,19 +278,23 @@ def credit_purchases():
     page's "Mark as paid") drops off here once cleared.
     """
     bid = _branch_id()
+    sort = request.args.get("sort", "amount")
+    order = "oldest_at ASC" if sort == "oldest" else "total_amount DESC"
     rows = query(
         """SELECT COALESCE(s.buyer_name, bu.username) AS buyer_name,
                   COUNT(*) AS transaction_count,
                   COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN s.qty_sold ELSE 0 END), 0) AS total_units,
                   COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN s.qty_sold ELSE 0 END), 0) AS total_bulk_ml,
                   COALESCE(SUM(s.qty_sold * s.unit_price), 0) AS total_amount,
-                  MAX(s.sold_at) AS last_taken_at
+                  MAX(s.sold_at) AS last_taken_at,
+                  MIN(s.sold_at) AS oldest_at,
+                  DATEDIFF(NOW(), MIN(s.sold_at)) AS days_owed
            FROM sales s
            JOIN sale_catalog p ON p.sku = s.sku
            LEFT JOIN users bu ON s.buyer_user_id = bu.user_id
            WHERE s.branch_id = %s AND s.payment_method = 'Credit' AND s.credit_settled_at IS NULL
            GROUP BY COALESCE(s.buyer_name, bu.username)
-           ORDER BY total_amount DESC""",
+           ORDER BY {order}""".replace("{order}", order),
         (bid,),
     )
     totals = query(
@@ -295,7 +303,34 @@ def credit_purchases():
            FROM sales WHERE branch_id = %s AND payment_method = 'Credit' AND credit_settled_at IS NULL""",
         (bid,), fetchone=True,
     )
-    return render_template("branch/credit_purchases.html", rows=rows, totals=totals)
+    return render_template("branch/credit_purchases.html", rows=rows, totals=totals, sort=sort)
+
+
+@bp.route("/credit-purchases/settle", methods=["POST"])
+@branch_required
+def settle_credit_buyer():
+    """Mark everything one buyer owes at this branch as paid (one click, no receipt scan)."""
+    bid = _branch_id()
+    back = redirect(url_for("branch.credit_purchases", sort=request.form.get("return_sort") or None))
+    buyer = (request.form.get("buyer") or "").strip()[:120]
+    try:
+        with transaction() as conn:
+            cur = conn.cursor(dictionary=True)
+            count, amount = settle_credit_for_buyer(
+                cur, branch_id=bid, buyer_name=buyer, username=session.get("username"))
+            cur.close()
+    except TransactionAborted as err:
+        flash(str(err), "error")
+        return back
+    except Exception:
+        current_app.logger.exception("branch settle credit for %r failed", buyer)
+        flash("Couldn't mark that credit as paid — please try again.", "error")
+        return back
+    notify_admin_and_branch(bid, ["sales"])
+    log_action("settle_credit", target=f"{buyer or 'No name'} — {count} sale(s)",
+               details=f"{session.get('branch_name', 'branch')} · Credit Purchases page · ₱{amount:,.2f}"[:255])
+    flash(f"Marked {count} credit sale(s) of {buyer or 'No name'} as paid (₱{amount:,.2f}).", "success")
+    return back
 
 
 # ---------------------------------------------------------------- void a sale

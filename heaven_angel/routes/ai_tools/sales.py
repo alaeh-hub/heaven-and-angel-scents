@@ -2,6 +2,7 @@
 from heaven_angel.db import query
 from heaven_angel.services.finance import PACKAGE_DATE_SQL, cogs_sold
 from heaven_angel.services.reports import DISCREPANCY_ITEM_JOIN, DISCREPANCY_UNITS_SQL
+from heaven_angel.utils import business_today
 
 from heaven_angel.routes.ai_tools._common import MAX_ROWS, _branch_filter, _resolve_branch_ids
 
@@ -137,11 +138,12 @@ def get_credit_purchases(args, ctx):
     rows = query(
         "SELECT b.branch_name, COALESCE(s.buyer_name, bu.username) AS buyer_name, "
         f"COUNT(*) AS transactions, {_UNITS_SQL}, {_BULK_ML_SQL}, "
-        "COALESCE(SUM(s.qty_sold*s.unit_price),0) AS amount, MAX(s.sold_at) AS last_taken_at "
+        "COALESCE(SUM(s.qty_sold*s.unit_price),0) AS amount, MAX(s.sold_at) AS last_taken_at, "
+        "MIN(s.sold_at) AS oldest_at "
         "FROM sales s JOIN branches b ON s.branch_id = b.branch_id "
         "JOIN sale_catalog p ON s.sku = p.sku "
         "LEFT JOIN users bu ON s.buyer_user_id = bu.user_id "
-        "WHERE s.payment_method = 'Credit'" + frag +
+        "WHERE s.payment_method = 'Credit' AND s.credit_settled_at IS NULL" + frag +
         " GROUP BY b.branch_name, COALESCE(s.buyer_name, bu.username) "
         "ORDER BY amount DESC LIMIT %s",
         tuple(params + [MAX_ROWS]),
@@ -150,10 +152,12 @@ def get_credit_purchases(args, ctx):
         "results": [
             {"branch": r["branch_name"], "buyer": r["buyer_name"] or "(unnamed)",
              "transactions": r["transactions"], "units": r["units"], "bulk_ml": r["bulk_ml"],
-             "amount": float(r["amount"]), "last_taken_at": r["last_taken_at"].isoformat()}
+             "amount": float(r["amount"]), "last_taken_at": r["last_taken_at"].isoformat(),
+             "owed_since": r["oldest_at"].isoformat(),
+             "days_owed": max((business_today() - r["oldest_at"].date()).days, 0)}
             for r in rows
         ],
-        "note": "All-time totals of Credit-payment sales per buyer. The system doesn't record repayments.",
+        "note": "Credit sales not yet marked as paid, per buyer (same as the Credit Purchases page). Paid credit is left out.",
     }
 
 

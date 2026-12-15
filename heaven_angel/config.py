@@ -90,6 +90,8 @@ class Config:
 
     # Backup email recipient (falls back to the inquiry inbox); max attachment size in MB.
     BACKUP_NOTIFY_EMAIL = os.environ.get("BACKUP_NOTIFY_EMAIL", "")
+    # Daily summary email recipient (falls back to the backup inbox, then the inquiry inbox).
+    DIGEST_NOTIFY_EMAIL = os.environ.get("DIGEST_NOTIFY_EMAIL", "")
     BACKUP_EMAIL_MAX_MB = float(os.environ.get("BACKUP_EMAIL_MAX_MB", 18))
     # Passphrase for the encrypted .enc backup; never emailed; without it no backup is sent.
     BACKUP_ZIP_PASSWORD = os.environ.get("BACKUP_ZIP_PASSWORD", "")

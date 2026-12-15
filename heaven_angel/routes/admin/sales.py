@@ -1,22 +1,26 @@
 
+import re
+
 from flask import (
     abort, current_app, flash, redirect, render_template,
     request, send_file, session, url_for,
 )
 
-from heaven_angel.db import TransactionAborted, query, transaction
+from heaven_angel.db import TransactionAborted, execute, query, transaction
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
 from heaven_angel.services.receipts import build_sale_receipt_pdf
 from heaven_angel.services.sales_import import build_sales_import_template, import_sales_rows, parse_sales_import_workbook
-from heaven_angel.services.sale_stock import void_sale
+from heaven_angel.services.sale_stock import settle_credit_for_buyer, void_sale
 from heaven_angel.sockets import notify_admin, notify_admin_and_branch
 from heaven_angel.utils import (
-    ValidationError,
-    consume_form_token, issue_form_token,
+    ValidationError, business_today, consume_form_token, issue_form_token,
+    parse_optional_text, parse_required_text,
 )
 
 from heaven_angel.services import sale_entry
+from heaven_angel.services.list_filters import read_filters
+from heaven_angel.services.sale_filters import SALE_FILTER_CHOICES, apply_sale_filters, sale_filter_choices
 from heaven_angel.routes.admin._common import HQ_BRANCH_ID, bp
 
 
@@ -188,6 +192,17 @@ def import_sales():
 
 
 # ---------------------------------------------------------------- customer directory (company-wide)
+def ensure_customer_contacts():
+    """Create the contacts table if a restored older backup left it out (schema.sql section 61)."""
+    execute(
+        """CREATE TABLE IF NOT EXISTS customer_contacts (
+               customer_name VARCHAR(120) NOT NULL PRIMARY KEY,
+               phone VARCHAR(40) NULL,
+               notes VARCHAR(255) NULL,
+               updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+           ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci""")
+
+
 @bp.route("/customers")
 @admin_required
 def customers():
@@ -231,6 +246,23 @@ def customers():
     _seen_names = set()
     rows = [r for r in rows if not (r["name"] in _seen_names or _seen_names.add(r["name"]))]
 
+    ensure_customer_contacts()
+    contacts = {c["customer_name"].lower(): c
+                for c in query("SELECT customer_name, phone, notes FROM customer_contacts")}
+    today = business_today()
+    for r in rows:
+        c = contacts.get(r["name"].lower()) or {}
+        r["phone"] = c.get("phone")
+        r["notes"] = c.get("notes")
+        r["days_since"] = max((today - r["last_purchase_at"].date()).days, 0)
+
+    # "Not back in N days" — the people worth a follow-up message.
+    lapsed_raw = request.args.get("lapsed", "")
+    lapsed_days = int(lapsed_raw) if lapsed_raw.isdigit() and 0 < int(lapsed_raw) <= 3650 else None
+    all_count = len(rows)
+    if lapsed_days:
+        rows = [r for r in rows if r["days_since"] >= lapsed_days]
+
     totals = query(
         """SELECT COUNT(DISTINCT customer_name) AS customer_count,
                   COALESCE(SUM(qty_sold * unit_price), 0) AS total_named_revenue
@@ -240,8 +272,36 @@ def customers():
 
     return render_template(
         "admin/customers.html", rows=rows, totals=totals,
-        multi_branch_count=multi_branch_count,
+        multi_branch_count=multi_branch_count, lapsed_days=lapsed_days, all_count=all_count,
     )
+
+
+@bp.route("/customers/contact", methods=["POST"])
+@admin_required
+def save_customer_contact():
+    """Save a customer's phone and note (blank both removes the entry)."""
+    back = redirect(url_for("admin.customers", lapsed=request.form.get("return_lapsed") or None))
+    try:
+        name = parse_required_text(request.form.get("customer_name"), "Customer name", 120)
+        phone = parse_optional_text(request.form.get("phone"), "Phone", 40)
+        notes = parse_optional_text(request.form.get("notes"), "Note", 255)
+        if phone and not re.fullmatch(r"[0-9+()\-.\s]{5,40}", phone):
+            raise ValidationError("Phone can only have digits, spaces, + ( ) - and .")
+    except ValidationError as err:
+        flash(str(err), "error")
+        return back
+    ensure_customer_contacts()
+    if not phone and not notes:
+        execute("DELETE FROM customer_contacts WHERE customer_name = %s", (name,))
+    else:
+        execute(
+            """INSERT INTO customer_contacts (customer_name, phone, notes) VALUES (%s, %s, %s)
+               ON DUPLICATE KEY UPDATE phone = VALUES(phone), notes = VALUES(notes)""",
+            (name, phone, notes))
+    notify_admin(["sales"])
+    log_action("edit_customer_contact", target=name, details=f"phone {'set' if phone else 'cleared'}")
+    flash(f"Saved contact details for {name}.", "success")
+    return back
 
 
 # ---------------------------------------------------------------- credit purchases
@@ -261,7 +321,9 @@ def credit_purchases():
                     COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN s.qty_sold ELSE 0 END), 0) AS total_units,
                     COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN s.qty_sold ELSE 0 END), 0) AS total_bulk_ml,
                     COALESCE(SUM(s.qty_sold * s.unit_price), 0) AS total_amount,
-                    MAX(s.sold_at) AS last_taken_at
+                    MAX(s.sold_at) AS last_taken_at,
+                    MIN(s.sold_at) AS oldest_at,
+                    DATEDIFF(NOW(), MIN(s.sold_at)) AS days_owed
              FROM sales s
              JOIN sale_catalog p ON p.sku = s.sku
              JOIN branches b ON b.branch_id = s.branch_id
@@ -271,8 +333,10 @@ def credit_purchases():
     if branch_filter.isdigit():
         sql += " AND s.branch_id = %s"
         params.append(int(branch_filter))
-    sql += """ GROUP BY s.branch_id, b.branch_name, COALESCE(s.buyer_name, bu.username)
-               ORDER BY total_amount DESC"""
+    sort = request.args.get("sort", "amount")
+    order = "oldest_at ASC" if sort == "oldest" else "total_amount DESC"
+    sql += f""" GROUP BY s.branch_id, b.branch_name, COALESCE(s.buyer_name, bu.username)
+               ORDER BY {order}"""
     rows = query(sql, tuple(params))
 
     totals_sql = """SELECT COUNT(*) AS transaction_count,
@@ -286,8 +350,39 @@ def credit_purchases():
 
     return render_template(
         "admin/credit_purchases.html", rows=rows, totals=totals,
-        branches=branches, branch_filter=branch_filter,
+        branches=branches, branch_filter=branch_filter, sort=sort,
     )
+
+
+@bp.route("/credit-purchases/settle", methods=["POST"])
+@admin_required
+def settle_credit_buyer():
+    """Mark everything one buyer owes at one branch as paid (one click, no receipt scan)."""
+    back = redirect(url_for("admin.credit_purchases", branch_id=request.form.get("return_branch") or None,
+                            sort=request.form.get("return_sort") or None))
+    branch_id = request.form.get("branch_id", "")
+    buyer = (request.form.get("buyer") or "").strip()[:120]
+    if not branch_id.isdigit():
+        flash("Pick a valid branch.", "error")
+        return back
+    try:
+        with transaction() as conn:
+            cur = conn.cursor(dictionary=True)
+            count, amount = settle_credit_for_buyer(
+                cur, branch_id=int(branch_id), buyer_name=buyer, username=session.get("username"))
+            cur.close()
+    except TransactionAborted as err:
+        flash(str(err), "error")
+        return back
+    except Exception:
+        current_app.logger.exception("settle credit for %r failed", buyer)
+        flash("Couldn't mark that credit as paid — please try again.", "error")
+        return back
+    notify_admin_and_branch(int(branch_id), ["sales"])
+    log_action("settle_credit", target=f"{buyer or 'No name'} — {count} sale(s)",
+               details=f"Credit Purchases page · ₱{amount:,.2f}"[:255])
+    flash(f"Marked {count} credit sale(s) of {buyer or 'No name'} as paid (₱{amount:,.2f}).", "success")
+    return back
 
 
 # ---------------------------------------------------------------- sales history / void
@@ -297,24 +392,28 @@ def sales_history():
     """Every location's sales, newest first, where HQ voids one; recent voids listed below."""
     branch_filter = request.args.get("branch_id", "all")
     branches = query("SELECT branch_id, branch_name, is_hq FROM branches ORDER BY is_hq DESC, branch_name")
+    filters = read_filters(request.args, SALE_FILTER_CHOICES)
     sql = """SELECT s.*, b.branch_name, b.is_hq, p.item_name, p.variant, p.unit,
                     COALESCE(s.buyer_name, bu.username) AS buyer_username
              FROM sales s
              JOIN branches b ON b.branch_id = s.branch_id
              JOIN sale_catalog p ON p.sku = s.sku
-             LEFT JOIN users bu ON s.buyer_user_id = bu.user_id"""
-    params = ()
+             LEFT JOIN users bu ON s.buyer_user_id = bu.user_id
+             WHERE 1 = 1"""
+    params = []
     if branch_filter.isdigit():
-        sql += " WHERE s.branch_id = %s"
-        params = (int(branch_filter),)
-    sql += " ORDER BY s.sold_at DESC, s.sale_id DESC LIMIT 300"
-    sales = sale_entry.annotate_receipts(query(sql, params))
+        sql += " AND s.branch_id = %s"
+        params.append(int(branch_filter))
+    sql, params = apply_sale_filters(sql, params, filters)
+    sql += f" ORDER BY s.sold_at DESC, s.sale_id DESC LIMIT {1000 if filters['active'] else 300}"
+    sales = sale_entry.annotate_receipts(query(sql, tuple(params)))
     voids = query(
         """SELECT v.*, b.branch_name FROM sale_voids v JOIN branches b ON b.branch_id = v.branch_id
            ORDER BY v.voided_at DESC LIMIT 50"""
     )
     return render_template("admin/sales_history.html", sales=sales, voids=voids,
-                           branches=branches, branch_filter=branch_filter)
+                           branches=branches, branch_filter=branch_filter, filters=filters,
+                           filter_choices=sale_filter_choices())
 
 
 @bp.route("/sales/<int:sale_id>/void", methods=["POST"])

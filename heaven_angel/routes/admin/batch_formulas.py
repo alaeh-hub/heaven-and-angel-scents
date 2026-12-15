@@ -54,6 +54,7 @@ def ensure_cost_columns():
         ("bulk_formula_settings", "labor_per_bottle", "DECIMAL(10, 2) NOT NULL DEFAULT 5.00"),
         ("bulk_batches", "chemist_cost", "DECIMAL(12, 2) NOT NULL DEFAULT 0.00"),
         ("bulk_batches", "labor_cost", "DECIMAL(12, 2) NOT NULL DEFAULT 0.00"),
+        ("raw_materials", "reorder_level", "DECIMAL(10, 3) NOT NULL DEFAULT 0.000"),
     )
     try:
         for table, column, definition in wanted:

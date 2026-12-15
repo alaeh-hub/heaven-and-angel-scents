@@ -1,4 +1,5 @@
-{% extends "base.html" %}
+{% extends "base.html" %}
+
 {# Branch: request stock from HQ #}
 {% import "_empty.html" as empty %}
 {% import "_macros.html" as m %}
@@ -7,6 +8,7 @@
 
 {% block head %}
 <style>
+  .rq-quick { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-bottom: var(--space-sm); }
   /* Hallmark · checked: 2026-10-29 · shape: app screen · genre: modern-minimal (inferred) · built: the project · redesign: full · v2.0.0 */
   /* The request is a ledger being filled: pick a line, add it, read the
      running total, send. One card holds it; the cart is rows on hairlines,
@@ -359,6 +361,17 @@
     Add products, then send one request to Main Branch.
   </p>
 
+    {% if low_items or last_items %}
+    <div class="rq-quick">
+      {% if low_items %}
+      <button type="button" class="btn btn-ghost btn-sm" id="fillLowBtn" data-items='{{ low_items | tojson }}'>Fill from low stock ({{ low_items|length }})</button>
+      {% endif %}
+      {% if last_items %}
+      <button type="button" class="btn btn-ghost btn-sm" id="repeatLastBtn" data-items='{{ last_items | tojson }}'>Repeat last request ({{ last_delivery_number }})</button>
+      {% endif %}
+    </div>
+    {% endif %}
+
     <div class="cart-add-row">
       <div class="field field-product">
         <label for="productName">Product</label>
@@ -707,6 +720,32 @@
         }
       }
     })();
+
+    // ---- One-click fills: low stock and the branch's last request ----
+    function addItems(items) {
+      var bySku = {};
+      products.forEach(function (row) { bySku[row.sku] = row; });
+      items.forEach(function (it) {
+        var row = bySku[it.sku];
+        if (!row) return;
+        var qty = parseInt(it.qty, 10) || 1;
+        if (cart[it.sku]) {
+          cart[it.sku].qty = Math.max(cart[it.sku].qty, qty);
+        } else {
+          cart[it.sku] = { item_name: row.item_name, unit: row.unit, price: row.price, qty: qty };
+        }
+      });
+      renderCart();
+    }
+    ['fillLowBtn', 'repeatLastBtn'].forEach(function (id) {
+      var btn = document.getElementById(id);
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        var items = [];
+        try { items = JSON.parse(btn.dataset.items || '[]'); } catch (e) { items = []; }
+        addItems(items);
+      });
+    });
 
     renderCart();
   })();

@@ -2,6 +2,7 @@
 {# Inventory movement log #}
 {% import "_empty.html" as empty %}
 {% import "_macros.html" as m %}
+{% import "_filters.html" as flt %}
 {% block title %}Inventory Log{% endblock %}
 {% block heading %}Inventory Log{% endblock %}
 
@@ -43,6 +44,7 @@
     Production, Sale and Refill activity. Deliveries are on <a href="{{ url_for('admin.requests_list') }}">Stock
     Requests</a>.
   </p>
+  {{ flt.filter_bar(url_for('admin.movement_logs'), filters, filter_choices, {'branch_id': branch_filter if branch_filter != 'all' else ''}, 'Item, SKU or note', ', up to 1,000 entries') }}
   {% if logs %}
   <div data-smart-table data-page-size="15">
     <div class="table-toolbar">
@@ -85,6 +87,8 @@
       <button type="button" class="btn btn-ghost btn-sm" data-page-next>Next</button>
     </div>
   </div>
+  {% elif filters.active %}
+  {{ empty.state('No entries match', 'Try a wider date range or clear the filters.', icon='clock') }}
   {% else %}
   {{ empty.state('No ledger entries yet', 'Every production run, sale and refill is written to the ledger as it happens.', icon='clock') }}
   {% endif %}
