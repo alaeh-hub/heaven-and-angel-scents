@@ -398,17 +398,21 @@ def backup_email_configured(cfg):
     return bool(cfg.get("MAIL_SERVER") and cfg.get("MAIL_DEFAULT_SENDER") and backup_recipient(cfg))
 
 
-def send_plain_email(to, subject, body):
-    """Send a short plain-text email through the same SMTP settings. Returns (True, None)
+def send_plain_email(to, subject, body, html=None):
+    """Send a short email through the same SMTP settings: plain text, plus an HTML
+    version when `html` is given. `to` is one address or a list. Returns (True, None)
     or (False, reason). Never raises."""
     cfg = current_app.config
-    if not (cfg.get("MAIL_SERVER") and cfg.get("MAIL_DEFAULT_SENDER") and to):
+    recipients = [to] if isinstance(to, str) else [a for a in (to or []) if a]
+    if not (cfg.get("MAIL_SERVER") and cfg.get("MAIL_DEFAULT_SENDER") and recipients and all(recipients)):
         return False, "Email isn't set up (MAIL_SERVER, MAIL_DEFAULT_SENDER and a recipient are required)."
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = cfg["MAIL_DEFAULT_SENDER"]
-    msg["To"] = to
+    msg["To"] = ", ".join(recipients)
     msg.set_content(body)
+    if html:
+        msg.add_alternative(html, subtype="html")
     last_error = None
     for attempt in range(1, _SEND_ATTEMPTS + 1):
         try:
@@ -418,7 +422,7 @@ def send_plain_email(to, subject, body):
                 if cfg.get("MAIL_USERNAME") and cfg.get("MAIL_PASSWORD"):
                     smtp.login(cfg["MAIL_USERNAME"], cfg["MAIL_PASSWORD"])
                 refused = smtp.send_message(msg)
-            if refused:
+            if refused and len(refused) >= len(recipients):
                 return False, "The mail server refused the recipient address."
             return True, None
         except smtplib.SMTPAuthenticationError:

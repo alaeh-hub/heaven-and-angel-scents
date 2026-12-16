@@ -275,3 +275,144 @@ def test_daily_summary_settings_round_trip(client, sql):
     _admin(client, sql)
     client.post("/admin/digest/save", data={"hour": "9", "auto": "0", "next": "/admin/"})
     assert "Daily summary" in client.get("/admin/").get_data(as_text=True)
+
+
+# ---------------------------------------------------------------- summary email content
+def _fake_digest(is_hq=True):
+    """A digest dict like build_digest() returns, so the wording can be tested without a database."""
+    import datetime
+    day = datetime.date(2026, 12, 15)
+    d = {
+        "kind": "daily", "label": "Yesterday", "title": "Tuesday, Dec 15, 2026", "day": day, "start": day,
+        "end": day + datetime.timedelta(days=1), "branch_id": None if is_hq else 2,
+        "branch_name": None if is_hq else "Balayan Branch", "is_hq": is_hq,
+        "revenue": 12450.0, "receipts": 31,
+        "compare": [{"label": "the day before", "revenue": 10000.0, "receipts": 20},
+                    {"label": "last Tuesday", "revenue": 0.0, "receipts": 0}],
+        "top_products": [{"item_name": "Oud <Royal>", "unit": "50ML", "qty": 9, "revenue": 4500}],
+        "slow_products": [{"item_name": "Musk", "unit": "10ML", "sold_qty": 0, "in_stock": 12}],
+        "low_items": [{"branch_name": "Balayan Branch", "item_name": "Rose", "unit": "50ML",
+                       "stock_qty": 2, "reorder_level": 10}],
+        "low_stock": 4, "credit_owed": 900.0, "credit_buyers": 1,
+        "credit_oldest": datetime.datetime(2026, 12, 1, 10, 0),
+        "top_debtors": [{"buyer": "Ana", "owed": 900, "oldest": datetime.datetime(2026, 12, 1, 10, 0)}],
+        "longest_debtors": [{"buyer": "Ana", "owed": 900, "oldest": datetime.datetime(2026, 12, 1, 10, 0)}],
+        "voids": 1, "void_amount": 150.0, "discrepancy_deliveries": 1, "discrepancy_units": 3,
+        "stock_counts": 2, "pending_requests": 2, "by_branch": [], "cogs": None, "profit": None,
+        "low_materials": 0, "new_inquiries": 0, "last_backup": None,
+        "branch_cards": [], "branch_cards_note": None,
+    }
+    if is_hq:
+        d.update(cogs=5000.0, profit=7450.0, low_materials=1, new_inquiries=2,
+                 branch_cards=[{"name": "Balayan Branch", "revenue": 12450.0, "receipts": 31, "before": 10000.0,
+                                "low": 4, "credit": 900.0, "voids": 1}])
+    return d
+
+
+def test_summary_subject_has_the_key_number():
+    """Summary subject has the key number."""
+    d = _fake_digest()
+    assert daily_digest.subject_for(d) == "Yesterday: PHP 12,450 from 31 receipts"
+    assert daily_digest.subject_for(_fake_digest(False)) == "Balayan Branch, yesterday: PHP 12,450 from 31 receipts"
+
+
+def test_summary_period_windows():
+    """Summary period windows."""
+    import datetime
+    mon = datetime.date(2026, 12, 14)
+    week = daily_digest.period_for("weekly", mon)
+    assert (week["start"], week["end"]) == (datetime.date(2026, 12, 7), mon)
+    month = daily_digest.period_for("monthly", datetime.date(2027, 1, 1))
+    assert (month["start"], month["end"]) == (datetime.date(2026, 12, 1), datetime.date(2027, 1, 1))
+    day = daily_digest.period_for("daily", datetime.date(2026, 12, 16))
+    assert day["start"] == datetime.date(2026, 12, 15) and len(day["compare"]) == 2
+
+
+def test_summary_html_and_text_show_the_sections():
+    """Summary html and text show the sections."""
+    d = _fake_digest()
+    html = daily_digest.render_html(d, base="https://app.example.com")
+    text = daily_digest.render_text(d, base="https://app.example.com")
+    for needle in ("12,450.00", "Gross profit", "Rose", "Ana", "Each branch"):
+        assert needle in html and needle in text
+    assert "Oud &lt;Royal&gt;" in html and "<Royal>" not in html            # names are escaped
+    assert "https://app.example.com/admin/credit-purchases" in html
+    assert "https://app.example.com/admin/credit-purchases" in text
+    assert "▲ 25%" in html and "▲ up 25%" in text
+
+
+def test_summary_sections_can_be_switched_off():
+    """Summary sections can be switched off."""
+    d = _fake_digest()
+    text = daily_digest.render_text(d, sections=[])
+    for gone in ("Gross profit", "Top sellers", "Low stock", "Credit owed", "vs the day before", "Each branch"):
+        assert gone not in text
+    assert "Sales: PHP 12,450.00" in text and "Needs attention" in text
+
+
+def test_branch_copy_never_shows_hq_only_numbers():
+    """Branch copy never shows HQ only numbers."""
+    d = _fake_digest(is_hq=False)
+    for out in (daily_digest.render_html(d, base="https://x.test"), daily_digest.render_text(d, base="https://x.test")):
+        assert "Gross profit" not in out and "Each branch" not in out
+        assert "/admin/" not in out and "partner inquir" not in out and "raw material" not in out
+        assert "backup" not in out.lower()
+    assert "/branch/" in daily_digest.render_text(d, base="https://x.test")
+
+
+def test_summary_without_link_base_has_no_buttons():
+    """Summary without link base has no buttons."""
+    assert "<a href" not in daily_digest.render_html(_fake_digest())
+
+
+def test_quiet_day_has_nothing_to_report():
+    """Quiet day has nothing to report."""
+    d = _fake_digest()
+    d.update(revenue=0, receipts=0, voids=0, discrepancy_deliveries=0, stock_counts=0, pending_requests=0,
+             low_stock=0, low_materials=0, new_inquiries=0, credit_owed=0, last_backup=daily_digest.business_now())
+    assert not daily_digest.has_activity(d)
+    d["pending_requests"] = 1
+    assert daily_digest.has_activity(d)
+
+
+def test_summary_address_helpers():
+    """Summary address helpers."""
+    good, bad = daily_digest.split_emails("a@x.com, b@y.org; a@x.com nonsense")
+    assert good == ["a@x.com", "b@y.org"] and bad == ["nonsense"]
+    assert daily_digest.recipient_hint({"DIGEST_NOTIFY_EMAIL": "owner@x.com"}, {"extra_to": ["boss@y.org"]}) \
+        == "o****@x.com, b***@y.org"
+
+
+def test_summary_digest_builds_for_hq_and_a_branch(app, sql):
+    """Summary digest builds for HQ and a branch, with the same shape and no HQ-only numbers on the branch copy."""
+    branch_id = make_branch(sql)
+    sku = make_product(sql, price="50.00")
+    make_inventory(sql, branch_id, sku, stock_qty=1, reorder_level=5)
+    with app.app_context():
+        hq = daily_digest.build_digest()
+        mine = daily_digest.build_digest(branch_id=branch_id)
+        weekly = daily_digest.build_digest(kind="weekly")
+        monthly = daily_digest.build_digest(kind="monthly", branch_id=branch_id)
+    assert hq["profit"] is not None and mine["profit"] is None and mine["by_branch"] == []
+    assert mine["new_inquiries"] == 0 and mine["last_backup"] is None
+    assert any(r["item_name"] for r in mine["low_items"]) and mine["low_stock"] >= 1
+    assert weekly["label"] == "Last week" and monthly["label"] == "Last month"
+    with app.app_context():
+        assert "Low stock" in daily_digest.render_text(mine)
+        assert daily_digest.render_html(hq).startswith("<!DOCTYPE html>")
+
+
+def test_summary_settings_save_sections_and_addresses(client, sql):
+    """Summary settings save sections and addresses."""
+    _admin(client, sql)
+    branch_id = make_branch(sql)
+    client.post("/admin/digest/save", data={
+        "hour": "8", "auto": "0", "sections_present": "1", "sections": ["compare", "profit"],
+        "skip_quiet": "1", "weekly": "1", "extra_to": "boss@example.com", f"branch_to_{branch_id}": "mgr@example.com",
+        "next": "/admin/"})
+    saved = daily_digest.get_settings()
+    assert saved["sections"] == ["compare", "profit"] and saved["weekly"] and not saved["monthly"]
+    assert saved["extra_to"] == ["boss@example.com"]
+    assert [b["email"] for b in saved["branches"] if b["branch_id"] == branch_id] == ["mgr@example.com"]
+    client.post("/admin/digest/save", data={"hour": "8", "auto": "0", "extra_to": "not-an-email", "next": "/admin/"})
+    assert daily_digest.get_settings()["extra_to"] == ["boss@example.com"]          # a bad address saves nothing

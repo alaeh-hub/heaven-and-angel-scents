@@ -1,4 +1,4 @@
-"""Settings -> Backup -> Daily summary: turn the morning email on or off, or send one now."""
+"""Settings -> Backup -> Daily summary: turn the emails on or off, pick the sections, add recipients, send one now."""
 import time
 
 from flask import current_app, flash, redirect, request, session, url_for
@@ -30,8 +30,9 @@ def inject_digest_settings():
     if now - _cache["at"] > 30 or _cache["value"] is None:
         try:
             value = dict(daily_digest.get_settings(),
-                         configured=daily_digest.digest_configured(current_app.config),
-                         to=daily_digest.recipient_hint(current_app.config))
+                         configured=daily_digest.digest_configured(current_app.config))
+            value["to"] = daily_digest.recipient_hint(current_app.config, value)
+            value["main"] = daily_digest.recipient_hint(current_app.config)
         except Exception:
             return {}
         _cache.update(at=now, value=value)
@@ -53,7 +54,26 @@ def digest_save():
     if auto and not daily_digest.digest_configured(current_app.config):
         flash("Email isn't set up yet, so the daily summary can't be turned on.", "error")
         return _back()
-    daily_digest.save_settings(auto, hour)
+    extra, bad = daily_digest.split_emails(request.form.get("extra_to", ""))
+    if bad:
+        flash("These addresses don't look right: " + ", ".join(bad[:3]), "error")
+        return _back()
+    if len(extra) > daily_digest.MAX_EXTRA_RECIPIENTS or len(", ".join(extra)) > 255:
+        flash(f"Add at most {daily_digest.MAX_EXTRA_RECIPIENTS} more addresses.", "error")
+        return _back()
+    branch_to = {}
+    for branch in daily_digest.branch_rows():
+        raw = (request.form.get(f"branch_to_{branch['branch_id']}") or "").strip()
+        if raw and not daily_digest.valid_email(raw):
+            flash(f"{branch['branch_name']}: that address doesn't look right.", "error")
+            return _back()
+        branch_to[branch["branch_id"]] = raw
+    sections = None
+    if request.form.get("sections_present"):
+        sections = [k for k in request.form.getlist("sections") if k in daily_digest.SECTION_KEYS]
+    daily_digest.save_settings(
+        auto, hour, weekly=request.form.get("weekly") == "1", monthly=request.form.get("monthly") == "1",
+        sections=sections, skip_quiet=request.form.get("skip_quiet") == "1", extra_to=extra, branch_to=branch_to)
     _cache["at"] = 0.0
     log_action("DIGEST_SCHEDULE", "daily summary", f"{'on at %02d:00' % hour if auto else 'off'}")
     flash(f"Daily summary {'will be emailed at %d:00' % hour if auto else 'is off'}.", "success")
@@ -67,7 +87,9 @@ def digest_send():
     ok, reason = daily_digest.send_digest(force=True)
     if ok:
         log_action("DIGEST_SENT", "daily summary", "sent by hand")
-        flash("Summary sent. Check your inbox.", "success")
+        flash(f"Summary sent to {daily_digest.sent_to_text(current_app.config)}. Check your inbox.", "success")
+        if reason:
+            flash(reason, "error")
     else:
         flash(reason or "Couldn't send the summary.", "error")
     return _back()

@@ -139,9 +139,14 @@ the movement log is. Every correction is also appended to `docs/private/stock_co
 Same dev workflow as above.
 
 ### Daily summary email
-Settings > Backup > Daily summary turns on one plain-text email a day (yesterday's sales and what needs
-attention). It uses the same mail settings as the backup email; `DIGEST_NOTIFY_EMAIL` in `.env` picks the
-inbox (else the backup address, else the inquiry address). Set `DIGEST_SCHEDULER=0` to stop its thread in a process.
+Settings > Backup > Daily summary turns on one email a day (HTML with a plain-text copy): yesterday's sales,
+comparisons, top and slowest products, low-stock items by name, credit by name, gross profit (HQ only),
+voids, discrepancies, stock counts and open items. It uses the same mail settings as the backup email;
+`DIGEST_NOTIFY_EMAIL` in `.env` picks the inbox (else the backup address, else the inquiry address).
+Settings also holds the section toggles, extra HQ addresses, a copy per branch manager (that branch's
+numbers only), the Monday weekly and 1st-of-month monthly summaries, and "skip quiet days" (on by default;
+"Send one now" always sends). `DIGEST_LINK_BASE` (else `https://DOMAIN`) is where the buttons point; with
+neither set, the email has no buttons. Set `DIGEST_SCHEDULER=0` to stop its thread in a process.
 
 ### After a restore
 A restore signs every user out (the admin who restored too); everyone signs in again. The deploy installs the exact commit CI tested.

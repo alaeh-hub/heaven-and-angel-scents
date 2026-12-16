@@ -92,6 +92,9 @@ class Config:
     BACKUP_NOTIFY_EMAIL = os.environ.get("BACKUP_NOTIFY_EMAIL", "")
     # Daily summary email recipient (falls back to the backup inbox, then the inquiry inbox).
     DIGEST_NOTIFY_EMAIL = os.environ.get("DIGEST_NOTIFY_EMAIL", "")
+    # Site address the summary's buttons open (e.g. https://app.example.com); falls back to DOMAIN.
+    DIGEST_LINK_BASE = (os.environ.get("DIGEST_LINK_BASE")
+                        or (f"https://{os.environ['DOMAIN']}" if os.environ.get("DOMAIN") else ""))
     BACKUP_EMAIL_MAX_MB = float(os.environ.get("BACKUP_EMAIL_MAX_MB", 18))
     # Passphrase for the encrypted .enc backup; never emailed; without it no backup is sent.
     BACKUP_ZIP_PASSWORD = os.environ.get("BACKUP_ZIP_PASSWORD", "")

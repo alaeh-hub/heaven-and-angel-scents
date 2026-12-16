@@ -996,3 +996,46 @@ html[data-style="pixel"]:not([data-theme="dark"]) { --avatar-bg: var(--accent-so
   .settings-progress.is-indeterminate > span { animation: none; width: 100%; opacity: 0.5; }
   html.vt-style::view-transition-old(root), html.vt-style::view-transition-new(root) { animation: none; }
 }
+/* ---- Daily summary: what is in it, who gets it ---- */
+.digest-panel { margin-top: var(--space-xs); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.digest-panel > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-md); cursor: pointer; list-style: none; font-size: 0.84rem; font-weight: 600; color: var(--ink);
+}
+.digest-panel > summary::-webkit-details-marker { display: none; }
+.digest-panel > summary::after { content: "\203A"; flex: none; font-size: 1.1rem; color: var(--ink-faint); transition: transform 0.2s var(--ease-out); }
+.digest-panel[open] > summary::after { transform: rotate(90deg); }
+.digest-panel-title { flex: 1 1 auto; }
+.digest-panel-count { padding: 0.1rem 0.5rem; border-radius: var(--radius-pill); background: var(--field); font-size: 0.7rem; font-weight: 600; color: var(--ink-soft); }
+.digest-panel[open] { padding-bottom: var(--space-sm); }
+.digest-panel > :not(summary) { margin-left: var(--space-md); margin-right: var(--space-md); }
+.digest-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--space-xs); }
+.digest-tile {
+  position: relative; display: flex; align-items: flex-start; gap: var(--space-xs); padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.digest-tile:hover { border-color: var(--border-strong); }
+.digest-tile:has(input:checked) { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 8%, var(--surface)); }
+.digest-tile input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.digest-tile-box {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.05rem; height: 1.05rem; margin-top: 0.1rem;
+  border: 2px solid var(--border-strong); border-radius: 0.3rem; font-size: 0.7rem; font-weight: 800; line-height: 1; color: transparent;
+}
+.digest-tile input:checked + .digest-tile-box { border-color: var(--accent); background: var(--accent); color: var(--gold-contrast); }
+.digest-tile input:checked + .digest-tile-box::before { content: "\2713"; }
+.digest-tile input:focus-visible + .digest-tile-box { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.digest-tile-text { display: grid; gap: 0.1rem; min-width: 0; }
+.digest-tile-text strong { font-size: 0.8rem; color: var(--ink); }
+.digest-tile-text small { font-size: 0.72rem; line-height: 1.35; color: var(--ink-faint); }
+.digest-subhead { margin: var(--space-sm) var(--space-md) var(--space-xs); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
+.digest-who { margin-top: var(--space-xs); padding: var(--space-xs) var(--space-sm); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.digest-who-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs); margin-bottom: var(--space-xs); }
+.digest-who-head strong { font-size: 0.82rem; color: var(--ink); }
+.digest-who-head small { font-size: 0.72rem; color: var(--ink-faint); }
+.digest-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-xs); font-size: 0.78rem; color: var(--ink-soft); }
+.digest-main code { padding: 0.1rem 0.45rem; border-radius: var(--radius-sm); background: var(--field); font-size: 0.74rem; color: var(--ink); }
+.digest-field { display: block; margin-bottom: var(--space-xs); font-size: 0.76rem; font-weight: 600; color: var(--ink-soft); }
+.digest-field:last-child { margin-bottom: 0; }
+.digest-field input { display: block; width: 100%; margin-top: var(--space-2xs); }
+.settings-digest .settings-row { margin-top: var(--space-md); padding-top: var(--space-sm); border-top: 1px solid var(--border); gap: var(--space-xs); }

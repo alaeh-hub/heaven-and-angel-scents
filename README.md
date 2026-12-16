@@ -26,7 +26,7 @@ This repository is an active operational application. The system currently inclu
 - A **Stock Count** page (HQ) to set a wrong stock number to the physical count: bottles, materials, scent oils and bulk batches, stock only, logged
 - Date, payment, type and text filters (kept in the link) on Sales History, the Inventory Log and the Admin Log; the top-bar search (Ctrl K) also finds products, customers and receipt numbers
 - Customer phone numbers and notes, and a "not back in 30/60/90 days" list for follow-ups
-- An optional **daily summary email** (Settings > Backup): yesterday's sales and what needs attention
+- An optional **daily summary email** (Settings > Backup): an HTML email with yesterday's sales, comparisons, top and slowest products, low-stock items and credit by name, gross profit (HQ only), voids and open items with buttons; section toggles, extra recipients, a branch-only copy per branch manager, and optional Monday (last week) and 1st-of-month (last month) versions
 - Light and dark mode in 15 interface styles, checked for readability at desktop, tablet and phone widths
 - In-app database backup, restore, reminders, and optional scheduled email
   delivery, with an optional scheduled off-host copy
@@ -87,7 +87,7 @@ The app is a single Flask application with several route blueprints, a shared da
 | `heaven_angel/services/backup_jobs.py` | Backup reminders, schedule tracking, and optional automatic email backups |
 | `heaven_angel/services/list_filters.py`, `sale_filters.py`, `movement_filters.py` | URL filters shared by the long list pages (`templates/_filters.html` draws the bar) |
 | `heaven_angel/services/stock_count.py`, `routes/admin/stock_count.py` | The Stock Count page: set one stock number to the counted value (stock only, never money) |
-| `heaven_angel/services/daily_digest.py`, `routes/admin/digest.py` | The daily summary email: content, scheduler thread, and the Settings controls |
+| `heaven_angel/services/daily_digest.py`, `routes/admin/digest.py` | The daily, weekly and monthly summary emails (HTML + text, per-branch copies): content, scheduler thread, and the Settings controls |
 | `heaven_angel/routes/quick_search.py` | Record search behind the top-bar search: products, customers, receipt numbers (scoped by role and branch) |
 | `heaven_angel/services/receipts.py` | PDF sale receipt generation, including the signed QR verification code. An order of several scents is printed as one page per slip, 10 products to a slip, each page as tall as its content |
 | `heaven_angel/services/brand_assets.py` | Shared reportlab-drawn brand mark used in generated PDFs (reports, receipts) |
@@ -343,7 +343,7 @@ The app reads configuration from environment variables and a local `.env` file w
 - `PARTNER_PORTAL_SLUG` = stable public portal slug for partner access. There is no built-in default: set a long random value (`python -c "import secrets; print(secrets.token_urlsafe(16))"`). If unset, a random one is generated per process and the shared link breaks on every restart, so always set it in production
 - `GEMINI_API_KEY` and `GEMINI_MODEL` for the AI assistant, plus `AI_CHAT_RATE_LIMIT`
 - `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER`, `PARTNER_INQUIRY_NOTIFY_EMAIL`
-- `DIGEST_NOTIFY_EMAIL` (daily summary recipient; defaults to the backup address, then the inquiry address) and `DIGEST_SCHEDULER` (set 0 to stop the daily summary thread in a process)
+- `DIGEST_NOTIFY_EMAIL` (daily summary recipient; defaults to the backup address, then the inquiry address), `DIGEST_LINK_BASE` (site address for the summary's buttons; defaults to `https://DOMAIN`) and `DIGEST_SCHEDULER` (set 0 to stop the daily summary thread in a process)
 - `BACKUP_NOTIFY_EMAIL` (defaults to the partner-inquiry notification address), `BACKUP_EMAIL_MAX_MB` (attachment limit), and `BACKUP_SCHEDULER` (disable scheduled backup checks in a process)
 - `BACKUP_ZIP_PASSWORD` = passphrase (12+ characters) that encrypts the emailed backup; required for backup emails to be sent
 - `PORTAL_CONTACT_PHONE`, `PORTAL_CONTACT_EMAIL`, `PORTAL_CONTACT_VIBER`, `PORTAL_CONTACT_MESSENGER_URL`, `PORTAL_REPLY_TIME` — optional contact details shown on the public portal

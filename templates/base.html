@@ -955,7 +955,7 @@
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="next" value="{{ request.path }}">
                         <p class="settings-label">Daily summary</p>
-                        <p class="settings-note">A short email each morning: yesterday's sales and what needs attention{% if digest_settings.to %} (to {{ digest_settings.to }}){% endif %}.</p>
+                        <p class="settings-note">An email each morning: yesterday's sales and what needs attention{% if digest_settings.to %} (to {{ digest_settings.to }}){% endif %}.</p>
                         <div class="settings-sched-row">
                             <div class="settings-sched-field">
                                 <label for="digestHour">Send at</label>
@@ -971,6 +971,63 @@
                                 </select>
                             </div>
                         </div>
+                        <details class="digest-panel">
+                            <summary>
+                                <span class="digest-panel-title">What is in the email</span>
+                                <span class="digest-panel-count">{{ digest_settings.sections | length }} of {{ digest_settings.section_choices | length }} on</span>
+                            </summary>
+                            <input type="hidden" name="sections_present" value="1">
+                            <div class="digest-tiles">
+                                {% for key, label, hint in digest_settings.section_choices %}
+                                <label class="digest-tile">
+                                    <input type="checkbox" name="sections" value="{{ key }}" {{ 'checked' if key in digest_settings.sections }}>
+                                    <span class="digest-tile-box" aria-hidden="true"></span>
+                                    <span class="digest-tile-text"><strong>{{ label }}</strong><small>{{ hint }}</small></span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                            <p class="digest-subhead">When to send</p>
+                            <div class="digest-tiles">
+                                <label class="digest-tile">
+                                    <input type="checkbox" name="skip_quiet" value="1" {{ 'checked' if digest_settings.skip_quiet }}>
+                                    <span class="digest-tile-box" aria-hidden="true"></span>
+                                    <span class="digest-tile-text"><strong>Skip quiet days</strong><small>No sales and nothing open: no email</small></span>
+                                </label>
+                                <label class="digest-tile">
+                                    <input type="checkbox" name="weekly" value="1" {{ 'checked' if digest_settings.weekly }}>
+                                    <span class="digest-tile-box" aria-hidden="true"></span>
+                                    <span class="digest-tile-text"><strong>Weekly, on Monday</strong><small>Also sends last week's summary</small></span>
+                                </label>
+                                <label class="digest-tile">
+                                    <input type="checkbox" name="monthly" value="1" {{ 'checked' if digest_settings.monthly }}>
+                                    <span class="digest-tile-box" aria-hidden="true"></span>
+                                    <span class="digest-tile-text"><strong>Monthly, on the 1st</strong><small>Also sends last month's summary</small></span>
+                                </label>
+                            </div>
+                        </details>
+                        <details class="digest-panel">
+                            <summary>
+                                <span class="digest-panel-title">Who gets it</span>
+                                <span class="digest-panel-count">{{ 1 + digest_settings.extra_to | length }} HQ · {{ digest_settings.branches | selectattr('email') | list | length }} branch</span>
+                            </summary>
+                            <div class="digest-who">
+                                <div class="digest-who-head"><strong>HQ copy</strong><small>Everything, including profit</small></div>
+                                <p class="digest-main"><span>Main inbox</span><code>{{ digest_settings.main or 'not set in .env' }}</code></p>
+                                <label class="digest-field">More HQ addresses
+                                    <input type="text" name="extra_to" maxlength="255" value="{{ digest_settings.extra_to | join(', ') }}" placeholder="name@example.com, name2@example.com" autocomplete="off">
+                                </label>
+                            </div>
+                            {% if digest_settings.branches %}
+                            <div class="digest-who">
+                                <div class="digest-who-head"><strong>Branch managers</strong><small>Their own branch only. No profit.</small></div>
+                                {% for b in digest_settings.branches %}
+                                <label class="digest-field">{{ b.branch_name }}
+                                    <input type="email" name="branch_to_{{ b.branch_id }}" maxlength="120" value="{{ b.email }}" placeholder="Leave empty for no copy" autocomplete="off">
+                                </label>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </details>
                         <div class="settings-row">
                             <button type="submit" class="settings-chip settings-chip-accent">Save</button>
                             <button type="submit" class="settings-chip" formaction="{{ url_for('admin.digest_send') }}">Send one now</button>
