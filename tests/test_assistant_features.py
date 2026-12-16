@@ -309,6 +309,7 @@ def _fake_digest(is_hq=True):
     return d
 
 
+@pytest.mark.no_db
 def test_summary_subject_has_the_key_number():
     """Summary subject has the key number."""
     d = _fake_digest()
@@ -316,6 +317,7 @@ def test_summary_subject_has_the_key_number():
     assert daily_digest.subject_for(_fake_digest(False)) == "Balayan Branch, yesterday: PHP 12,450 from 31 receipts"
 
 
+@pytest.mark.no_db
 def test_summary_period_windows():
     """Summary period windows."""
     import datetime
@@ -328,6 +330,7 @@ def test_summary_period_windows():
     assert day["start"] == datetime.date(2026, 12, 15) and len(day["compare"]) == 2
 
 
+@pytest.mark.no_db
 def test_summary_html_and_text_show_the_sections():
     """Summary html and text show the sections."""
     d = _fake_digest()
@@ -341,6 +344,7 @@ def test_summary_html_and_text_show_the_sections():
     assert "▲ 25%" in html and "▲ up 25%" in text
 
 
+@pytest.mark.no_db
 def test_summary_sections_can_be_switched_off():
     """Summary sections can be switched off."""
     d = _fake_digest()
@@ -350,6 +354,7 @@ def test_summary_sections_can_be_switched_off():
     assert "Sales: PHP 12,450.00" in text and "Needs attention" in text
 
 
+@pytest.mark.no_db
 def test_branch_copy_never_shows_hq_only_numbers():
     """Branch copy never shows HQ only numbers."""
     d = _fake_digest(is_hq=False)
@@ -360,11 +365,13 @@ def test_branch_copy_never_shows_hq_only_numbers():
     assert "/branch/" in daily_digest.render_text(d, base="https://x.test")
 
 
+@pytest.mark.no_db
 def test_summary_without_link_base_has_no_buttons():
     """Summary without link base has no buttons."""
     assert "<a href" not in daily_digest.render_html(_fake_digest())
 
 
+@pytest.mark.no_db
 def test_quiet_day_has_nothing_to_report():
     """Quiet day has nothing to report."""
     d = _fake_digest()
@@ -375,6 +382,7 @@ def test_quiet_day_has_nothing_to_report():
     assert daily_digest.has_activity(d)
 
 
+@pytest.mark.no_db
 def test_summary_address_helpers():
     """Summary address helpers."""
     good, bad = daily_digest.split_emails("a@x.com, b@y.org; a@x.com nonsense")
@@ -402,7 +410,7 @@ def test_summary_digest_builds_for_hq_and_a_branch(app, sql):
         assert daily_digest.render_html(hq).startswith("<!DOCTYPE html>")
 
 
-def test_summary_settings_save_sections_and_addresses(client, sql):
+def test_summary_settings_save_sections_and_addresses(app, client, sql):
     """Summary settings save sections and addresses."""
     _admin(client, sql)
     branch_id = make_branch(sql)
@@ -410,9 +418,11 @@ def test_summary_settings_save_sections_and_addresses(client, sql):
         "hour": "8", "auto": "0", "sections_present": "1", "sections": ["compare", "profit"],
         "skip_quiet": "1", "weekly": "1", "extra_to": "boss@example.com", f"branch_to_{branch_id}": "mgr@example.com",
         "next": "/admin/"})
-    saved = daily_digest.get_settings()
+    with app.app_context():                 # services read the database, so they need an app context
+        saved = daily_digest.get_settings()
     assert saved["sections"] == ["compare", "profit"] and saved["weekly"] and not saved["monthly"]
     assert saved["extra_to"] == ["boss@example.com"]
     assert [b["email"] for b in saved["branches"] if b["branch_id"] == branch_id] == ["mgr@example.com"]
     client.post("/admin/digest/save", data={"hour": "8", "auto": "0", "extra_to": "not-an-email", "next": "/admin/"})
-    assert daily_digest.get_settings()["extra_to"] == ["boss@example.com"]          # a bad address saves nothing
+    with app.app_context():
+        assert daily_digest.get_settings()["extra_to"] == ["boss@example.com"]      # a bad address saves nothing

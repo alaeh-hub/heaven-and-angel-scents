@@ -142,6 +142,8 @@ jobs:
       MYSQL_PASSWORD: ""
       MYSQL_DB: heaven_and_angel_scents
       GEMINI_API_KEY: ""
+      # A missing database must fail the run, never skip the tests quietly.
+      REQUIRE_DB_TESTS: "1"
 
     steps:
       - name: Check out repository

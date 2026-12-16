@@ -106,6 +106,7 @@ The app is a single Flask application with several route blueprints, a shared da
 | `heaven_angel/sockets.py` | Socket.IO room membership and role/branch-scoped realtime event broadcasting |
 | `scripts/create_admin.py` | Create or reset an Admin/Branch login (dev and server) |
 | `scripts/demo_data.py` | Fills a freshly seeded local database with about 80 days of demo data for every part of the system (logins, branches, material purchases, bulk batches, production, deliveries, sales, voids, partners, packages, inquiries, logs). It refuses to run when records already exist; `--sales N` sets how many sales to make |
+| `scripts/check.py` | The pre-push check: ruff plus the full test suite (database tests required); `--quick` skips the database tests |
 | `scripts/stock_count_correction.py` | Interactive console (run in dev): fixes a stock count that differs from the physical count. Changes the stock number only, never costs or capital |
 | `scripts/move_records_month.py` | Re-dates a month's late-entered production, costs and sales to the last day of that month (run in dev, report first, `--apply` to change) |
 | `scripts/move_production_month.py`, `move_production_december.py` | Re-date late-logged production runs only (December 2026 version is ready-made) |
@@ -421,6 +422,8 @@ pip install -r requirements-dev.txt   # pytest + ruff (not in the production ima
 pytest
 ```
 
+Before pushing, run `python scripts/check.py`. It runs ruff and the whole suite and **fails** if the database tests cannot run, instead of skipping them quietly (`--quick` runs ruff and only the tests that need no database). The tests read the MySQL login (`MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`) from `.env` and use a throwaway database, never the real one. If the `mysql` command is not found, set `MYSQL_CLIENT` to its path (a MySQL Server or XAMPP install is found automatically). CI sets `REQUIRE_DB_TESTS=1` for the same reason. To run the check before every push: `git config core.hooksPath .githooks`.
+
 The public site's product imagery is checked in as optimized WebP files
 under `static/img/scents/` (including the `-s` and `-m` thumbnail copies the
 site loads), with the H1 and A3 hero label textures under
@@ -440,7 +443,7 @@ source renders are kept outside the repository.
 │   ├── app.py, config.py, extensions.py, db.py, decorators.py, utils.py, sockets.py
 │   ├── routes/           # blueprints (admin, auth, branch, portal, ai, ai_tools, scan)
 │   └── services/         # business logic: reports, receipts, backup, mailer, material prices, ...
-├── scripts/              # create_admin.py, demo_data.py, stock_count_correction.py, move_records_month.py and other one-off data tools
+├── scripts/              # create_admin.py, demo_data.py, check.py, stock_count_correction.py, move_records_month.py and other one-off data tools
 ├── schema.sql
 ├── requirements.txt
 ├── README.md

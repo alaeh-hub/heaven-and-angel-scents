@@ -37,7 +37,8 @@ It answers from tools, and its instructions describe the system. Both go stale.
 - `.github/workflows/ci.yml` — lint (ruff), public-site build, audits, docker smoke test, pytest against MySQL.
 - New dependency, new env variable, new build step, new script, new service → CI must install/set/run it.
 - If CI needs a new `.env` value, add it to the throwaway `.env` in the docker job and the pytest job.
-- Run `python -m ruff check .` locally before pushing. DB tests only run in CI (MySQL), so read tests you touch carefully.
+- Run `python scripts/check.py` before pushing: it runs ruff and the whole suite, and **fails** if the database tests cannot run (CI sets `REQUIRE_DB_TESTS=1` the same way). A run that says "skipped" or "DATABASE TESTS DID NOT RUN" has tested nothing.
+- Optional: `git config core.hooksPath .githooks` runs that check before every push.
 
 ## 4. Deploy workflow and server notes
 - `.github/workflows/deploy.yml`, `docs/PRODUCTION.md`, `Dockerfile`, `docker-compose.yml`, `Caddyfile`.
@@ -91,6 +92,10 @@ Every new table, column, file or setting must survive a backup, an emailed copy 
 - `tests/test_ui_copy_and_mobile.py` enforces: no visible text block over 130 characters in any template, centred empty states, mobile layouts. Keep helper text short.
 - `tests/conftest.py` and `tests/factories.py` — add factories for new tables.
 - Update tests that assert old numbers/names instead of deleting the check.
+- **Run the tests you wrote.** Never push a test that has not run. `python scripts/check.py` needs MySQL (the login is read from `.env`; set `MYSQL_CLIENT` if the `mysql` binary is not found). If MySQL truly is not available, say so plainly in the final message and list the tests that were not run.
+- Services read the database, so a test that calls one directly (not through `client`) must wrap it in `with app.app_context():` (take the `app` fixture). Calling it bare fails with "Working outside of application context".
+- Put `@pytest.mark.no_db` on a test that never touches the database (pure wording, maths, rendering); those also run with `python scripts/check.py --quick`.
+- A new test file or fixture: keep it working with the skip rules in `tests/conftest.py`; do not add another `pytest.skip` for a missing database.
 
 ## 12. Security and config
 - Secrets only in `.env` (never in code, docs, tests or logs). Update `.env.example` with a placeholder only.
@@ -112,8 +117,8 @@ This system is live on a real server. Also read `docs/PRODUCTION.md`: if a chang
 
 ## Before you say "done"
 1. Walk sections 1–12 and note which ones applied.
-2. `python -m ruff check .`
-3. Run the tests that can run locally; list the ones only CI can run.
+2. `python scripts/check.py` (ruff + the full test suite, database tests required). If it cannot run here, say exactly why.
+3. List any test you wrote or changed and whether it actually ran. Do not call a skipped test a pass.
 4. If `public-site/` changed: `npm run build`.
 5. In your final message, say which of the places above you updated and which you checked and left alone.
 6. End with the "Do this on the server" block from `docs/PRODUCTION.md` (or "No server action needed").
