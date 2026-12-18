@@ -76,7 +76,7 @@ _READ_ONLY_DECLARATIONS += [
     },
     {
         "name": "get_customers",
-        "description": "Named walk-in customers ranked by total spent, same as the Customers page: address (from their first sale), visit count, bottle units, bulk_ml (mL), last visit, last branch and branches shopped. Optionally search by name.",
+        "description": "Named walk-in customers ranked by total spent, same as the Customers page: address (from their first sale), visit count, bottle units, bulk_ml (mL), last visit, last branch and branches shopped. Admins also get the saved phone and note. Optionally search by name.",
         "parameters": {
             "type": "object",
             "properties": {

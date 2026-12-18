@@ -26,13 +26,13 @@
   <p class="bnd-note">A report with nothing for the period is left out and listed on the contents page.</p>
 </section>
 <style>
-  .bnd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-md) var(--space-lg); padding: var(--space-lg); margin-top: var(--space-lg); border-left: 4px solid var(--accent); }
+  .bnd { display: grid; grid-template-columns: 16rem minmax(0, 1fr); align-items: center; gap: var(--space-md) var(--space-xl); padding: var(--space-lg); margin-top: var(--space-lg); border-left: 4px solid var(--accent); }
   .bnd-intro h2 { margin: 0; font-size: var(--text-md); }
   .bnd-intro p { margin: var(--space-3xs) 0 0; font-size: 0.875rem; color: var(--ink-faint); }
   .bnd-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-md); }
   .bnd-field { display: flex; flex-direction: column; gap: var(--space-2xs); }
   .bnd-field > label, .bnd-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-faint); }
-  .bnd-field .cs-select { width: 12rem; max-width: 100%; }
+  .bnd-field .cs-select { width: 16rem; max-width: 100%; }
   .bnd-seg { display: inline-flex; padding: var(--space-3xs); gap: var(--space-3xs); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface-2); }
   .bnd-seg label { display: block; cursor: pointer; }
   .bnd-seg input { position: absolute; opacity: 0; pointer-events: none; }
@@ -41,8 +41,8 @@
   .bnd-seg input:focus-visible + span { outline: 2px solid var(--color-focus); outline-offset: 1px; }
   .bnd-go { min-height: 2.5rem; display: inline-flex; align-items: center; gap: var(--space-xs); white-space: nowrap; }
   .bnd-go svg { width: 1rem; height: 1rem; flex: none; }
-  .bnd-note { grid-column: 1 / -1; margin: 0; font-size: 0.8125rem; color: var(--ink-faint); }
-  @media (max-width: 900px) { .bnd { grid-template-columns: 1fr; } }
+  .bnd-note { grid-column: 2; margin: calc(-1 * var(--space-xs)) 0 0; font-size: 0.8125rem; color: var(--ink-faint); }
+  @media (max-width: 820px) { .bnd { grid-template-columns: 1fr; } .bnd-note { grid-column: 1; margin-top: 0; } }
   @media (max-width: 560px) {
     .bnd { padding: var(--space-md); }
     .bnd-form, .bnd-field { width: 100%; }

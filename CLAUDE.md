@@ -8,6 +8,13 @@ skip it, but decide that on purpose.
 
 The notes that must stay accurate live in `docs/` (`PRODUCTION.md`, `BUSINESS_RULES.md`, `ARCHITECTURE.md`, `DECISIONS.md`); read the ones that apply before changing the related area.
 
+## How this list is enforced (not optional)
+- **Same change, not later.** Reports, Halo, docs, backup rules and tests are updated in the same change as the feature. "I will do it next" is how they went stale before.
+- **Follow every new field.** For each new or changed number, column, table or setting, ask where else it shows: the page, the Excel and PDF report (HQ view **and** branch view), the Halo tool and prompt, the daily summary email, backup/restore, Clear data, the docs. If the field is HQ-only, keep it out of branch pages, branch reports and Halo answers for branch users, and test that.
+- **Guard tests fail on purpose.** `tests/test_table_decisions.py` fails when `schema.sql` gets a table nobody decided on (backup, restore, Clear data). `test_reports_alignment.py` and `test_ai_tools_alignment.py` fail when a report or tool breaks. Do not silence them: make the decision, then record it.
+- **Say it in the final message.** End every feature with a "Sync check" list: for each section 1–12, either `updated: <files>` or `checked, left alone: <reason>`. A section with no line means it was skipped.
+- **Past miss (Dec 2026):** customer phone and note were added to the Customers page and to the docs, but not to the Customers report or Halo's `get_customers`. Both now read them through `services/customer_contacts.py`. Reuse a shared service like this so the page, report and Halo cannot disagree.
+
 Rule of thumb: **search the repo for the old name/number/behaviour** (`grep -rn`) and for the
 sibling features that already do the same kind of thing. Wherever a sibling is listed, the new
 feature probably belongs there too.
@@ -31,7 +38,7 @@ It answers from tools, and its instructions describe the system. Both go stale.
 - `heaven_angel/routes/ai_tools/declarations.py` (tool schemas), `registry.py` (registration), and the tool modules `sales.py`, `stock.py`, `catalog.py`, `insights.py`.
 - A new feature that changes money, stock, batches, products or sales should be readable by a tool, and existing tools must still return the right numbers (cost, COGS, totals).
 - Tool results must respect role/branch limits (a Branch user must never see HQ-only data).
-- Test: `tests/test_ai_tools_alignment.py`.
+- Test: `tests/test_ai_tools_alignment.py`. Add an assertion there for every new field a tool returns, including that a Branch user does not get HQ-only fields.
 
 ## 3. CI workflow
 - `.github/workflows/ci.yml` — lint (ruff), public-site build, audits, docker smoke test, pytest against MySQL.
@@ -77,6 +84,7 @@ Every new table, column, file or setting must survive a backup, an emailed copy 
 - `templates/base.html` navigation and the role it shows for (Admin / Branch). Admin-only pages need `@admin_required`; check `tests/test_rbac.py`, `tests/test_branch_isolation.py`.
 - Live refresh: `static/js/app/realtime.js` `ROUTE_SCOPES` + `notify_all([...])` in the route that changes data (`heaven_angel/sockets.py`). The soft refresh only compares the `.content` HTML, so numbers that matter must be rendered inside `.content`.
 - `templates/admin/process_flow.html` — the Process Flow tab describes how a bottle is made and costed; update it when batches, formulas, costs or steps change.
+- Daily summary email: `services/daily_digest.py` and `routes/admin/digest.py` repeat sales, stock, credit and profit numbers. A changed rule there changes the email too.
 - Audit trail: new money/stock/user actions should call `log_action(...)` (`services/audit.py`).
 - Branch vs Admin: does the branch version of the page/report need the same change?
 - Other places that quietly repeat a number or rule: the Tools calculator (`routes/admin/tools.py`), Base Cost of Goods (`routes/admin/formulas.py`, `batch_formulas.py`), sale receipts and the sales import (`services/receipts.py`, `sales_import.py`), the dashboard and trends, and the Halo help/draft pages (`templates/ai/`).
@@ -111,12 +119,13 @@ This system is live on a real server. Also read `docs/PRODUCTION.md`: if a chang
 ## Project conventions
 - Business time is Philippine time (UTC+8, `BUSINESS_TIMEZONE_OFFSET`). Do not change it.
 - Do **not** commit or push unless the user says so. When they do: **no `Co-Authored-By` line**, never.
+- Commit messages are always **semi-detailed**: a short subject line, then a few lines or bullets on what changed and why. Not a one-liner, not a full essay.
 - After every push, and whenever the owner asks to read `docs/DAILY_REPORT.md`, write today's report in it by the instructions at the top of that file: 5 sentences of exactly 10 words, third person, no code, file or function names; the same day is combined into one entry (see `docs/DECISIONS.md`). The file is git-ignored.
 - Stock units: bottles are counted in pieces; bulk is in mL. Alcohol:water mix is 1000:200; one gallon is 3200 mL; chemist and labor are flat charges per bottle on formula batches.
 - Local helpers outside the repo are not part of the project; do not reference them in committed files.
 
 ## Before you say "done"
-1. Walk sections 1–12 and note which ones applied.
+1. Walk sections 1–12 and note which ones applied (this becomes the "Sync check" list in your final message).
 2. `python scripts/check.py` (ruff + the full test suite, database tests required). If it cannot run here, say exactly why.
 3. List any test you wrote or changed and whether it actually ran. Do not call a skipped test a pass.
 4. If `public-site/` changed: `npm run build`.

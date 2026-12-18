@@ -2,6 +2,7 @@
 bottle / bulk-mL split, HQ naming, bulk-request guard and COGS maths match the system.
 """
 from heaven_angel.routes import ai_tools
+from heaven_angel.services.reports import get_report, parse_report_filters
 from factories import make_branch, make_product, make_scent, unique_suffix
 
 
@@ -87,6 +88,29 @@ def test_sales_tools_keep_bulk_ml_apart_and_customer_address(app, sql):
     assert (row["units"], row["bulk_ml"]) == (2, 100)
     assert row["address"] == "First Street"
     assert {r["qty_unit"] for r in recent["results"]} == {"bottles", "mL"}
+
+
+def test_customer_phone_and_note_are_admin_only(app, sql):
+    """Customer phone and note reach Halo and the report for HQ only."""
+    branch_id = make_branch(sql)
+    bottle, _ = make_scent(sql)
+    customer = f"AI Contact {unique_suffix()}"
+    _add_sale(sql, branch_id, bottle, 1, "500.00", customer, "Main St")
+    cur = sql.cursor()
+    cur.execute("INSERT INTO customer_contacts (customer_name, phone, notes) VALUES (%s, %s, %s)",
+                (customer, "0917 123 4567", "Likes oud"))
+    sql.commit()
+    cur.close()
+    with app.test_request_context():
+        admin = ai_tools.dispatch("get_customers", {"name": customer}, _admin_ctx())["results"][0]
+        branch = ai_tools.dispatch("get_customers", {"name": customer}, _branch_ctx(branch_id))["results"][0]
+        hq_report = get_report("customers", parse_report_filters({"search": customer}), branch_scope=None)
+        br_report = get_report("customers", parse_report_filters({"search": customer}), branch_scope=branch_id)
+    assert (admin["phone"], admin["note"]) == ("0917 123 4567", "Likes oud")
+    assert "phone" not in branch and "note" not in branch
+    assert hq_report["rows"][0]["phone"] == "0917 123 4567"
+    assert hq_report["rows"][0]["notes"] == "Likes oud"
+    assert "phone" not in {c[0] for c in br_report["columns"]}
 
 
 def test_branch_check_stock_hides_bulk_and_propose_rejects_bulk(app, sql):

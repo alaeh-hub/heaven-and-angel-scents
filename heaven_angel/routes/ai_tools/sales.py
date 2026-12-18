@@ -1,5 +1,6 @@
 
 from heaven_angel.db import query
+from heaven_angel.services.customer_contacts import load_contacts
 from heaven_angel.services.finance import PACKAGE_DATE_SQL, cogs_sold
 from heaven_angel.services.reports import DISCREPANCY_ITEM_JOIN, DISCREPANCY_UNITS_SQL
 from heaven_angel.utils import business_today
@@ -203,15 +204,21 @@ def get_customers(args, ctx):
         "FROM (" + inner + ") agg ORDER BY agg.spent DESC LIMIT %s",
         tuple(params),
     )
-    return {
-        "results": [
-            {"customer": r["customer_name"], "address": r["address"] or None,
-             "transactions": r["transactions"], "units": r["units"], "bulk_ml": r["bulk_ml"],
-             "spent": float(r["spent"]), "last_visit": r["last_visit"].isoformat(),
-             "last_branch": r["last_branch"], "branches": r["branches"]}
-            for r in rows
-        ]
-    }
+    # Phone and note are HQ-only: a Branch user never gets them.
+    is_admin = ctx["role"] == "Admin"
+    contacts = load_contacts() if is_admin else {}
+    results = []
+    for r in rows:
+        item = {"customer": r["customer_name"], "address": r["address"] or None,
+                "transactions": r["transactions"], "units": r["units"], "bulk_ml": r["bulk_ml"],
+                "spent": float(r["spent"]), "last_visit": r["last_visit"].isoformat(),
+                "last_branch": r["last_branch"], "branches": r["branches"]}
+        if is_admin:
+            c = contacts.get(r["customer_name"].lower()) or {}
+            item["phone"] = c.get("phone")
+            item["note"] = c.get("notes")
+        results.append(item)
+    return {"results": results}
 
 
 # ---------------------------------------------------------------------------

@@ -25,7 +25,7 @@ This repository is an active operational application. The system currently inclu
 - One-click helpers: **Mark paid** on Credit Purchases (with how long each buyer has owed), **Fill from low stock** and **Repeat last request** on Request Stock, **Repeat** on a formula batch, and a low-stock alert level for raw materials
 - A **Stock Count** page (HQ) to set a wrong stock number to the physical count: bottles, materials, scent oils and bulk batches, stock only, logged
 - Date, payment, type and text filters (kept in the link) on Sales History, the Inventory Log and the Admin Log; the top-bar search (Ctrl K) also finds products, customers and receipt numbers
-- Customer phone numbers and notes, and a "not back in 30/60/90 days" list for follow-ups
+- Customer phone numbers and notes (HQ only; also in the Customers report and Halo for admins), and a "not back in 30/60/90 days" list for follow-ups
 - An optional **daily summary email** (Settings > Backup): an HTML email with yesterday's sales, comparisons, top and slowest products, low-stock items and credit by name, gross profit (HQ only), voids and open items with buttons; section toggles, extra recipients, a branch-only copy per branch manager, and optional Monday (last week) and 1st-of-month (last month) versions
 - Light and dark mode in 15 interface styles, checked for readability at desktop, tablet and phone widths
 - In-app database backup, restore, reminders, and optional scheduled email

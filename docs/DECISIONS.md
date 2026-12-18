@@ -31,4 +31,5 @@ a future reader could mistake for a bug. Newest last.
 | **Mark paid settles all of one buyer's unpaid credit at that branch.** | Collecting from a person is one action, not one per receipt. | Scan Receipt still settles one receipt. |
 | **Summary emails: profit is HQ only, and counts register sales only.** A branch manager's copy holds only that branch's numbers. | Cost of goods is an HQ number, and package orders are not branch sales. | The summary's gross profit can differ from the Financial Summary, which adds Closed package orders. Quiet days are skipped unless switched off; "Send one now" always sends. |
 | **A missing database fails the test run, it does not skip it** (`REQUIRE_DB_TESTS=1` in CI and `scripts/check.py`). | A silent skip let a broken test reach CI. | Locally, plain `pytest` still skips with a loud banner; use `python scripts/check.py` before pushing. |
-
+| **Customer phone and note are HQ-only**, read through `services/customer_contacts.py`. | Branch staff never had them; the report and Halo must follow the page. | The Customers report adds Phone and Note for HQ only; Halo's customers tool returns them to admins only. |
+| **`tests/test_table_decisions.py` fails when a table has no backup/Clear data decision.** | New tables kept missing the CLAUDE.md section 7 and 8 steps. | Do not just add the name to `DECIDED_PLAIN`: decide first. |

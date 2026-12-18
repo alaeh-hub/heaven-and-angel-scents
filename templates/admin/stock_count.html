@@ -7,6 +7,10 @@
 {% block head %}
 <style>
   .sc-note { margin: 0; padding: 0 var(--space-lg) var(--space-md); max-width: 60rem; font-size: var(--text-xs); color: var(--ink-faint); }
+  /* Branch tabs inside the card: inset from the card edge, with the normal tab track
+     (the old inline padding removed it and left bare tabs on a dark strip). */
+  .sc-locations { padding: 0 var(--space-lg); }
+  .sc-locations .tabs { margin-bottom: var(--space-md); }
   .tnum { font-variant-numeric: tabular-nums; }
   .sc-help { font-size: var(--text-xs); color: var(--ink-faint); margin: var(--space-3xs) 0 0; }
 </style>
@@ -26,11 +30,13 @@
   </div>
   <p class="sc-note">Changes the stock number only. Costs, prices and capital stay as they are. Every change is logged.</p>
   {% if kind == 'bottle' %}
-  <div class="tabs" style="padding:0 var(--space-lg);">
-    <a class="tab {{ 'active' if not branch_filter }}" href="{{ url_for('admin.stock_count', kind='bottle') }}">All locations</a>
-    {% for b in branches %}
-    <a class="tab {{ 'active' if branch_filter == b.branch_id|string }}" href="{{ url_for('admin.stock_count', kind='bottle', branch_id=b.branch_id) }}">{{ b.branch_name }}{{ ' (HQ)' if b.is_hq }}</a>
-    {% endfor %}
+  <div class="sc-locations">
+    <div class="tabs">
+      <a class="tab {{ 'active' if not branch_filter }}" href="{{ url_for('admin.stock_count', kind='bottle') }}">All locations</a>
+      {% for b in branches %}
+      <a class="tab {{ 'active' if branch_filter == b.branch_id|string }}" href="{{ url_for('admin.stock_count', kind='bottle', branch_id=b.branch_id) }}">{{ b.branch_name }}{{ ' (HQ)' if b.is_hq }}</a>
+      {% endfor %}
+    </div>
   </div>
   {% endif %}
   {% if rows %}

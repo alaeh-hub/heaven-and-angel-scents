@@ -8,6 +8,7 @@ from heaven_angel.services.reports.filters import _month_bounds, describe_window
 
 from heaven_angel.services.finance import PACKAGE_COGS_SQL, PACKAGE_DATE_SQL, SALE_COST_EXPR, SALES_COGS_SQL, SALES_WITH_COST_SQL, UNIT_COST_SQL
 from heaven_angel.db import query
+from heaven_angel.services.customer_contacts import load_contacts
 from heaven_angel.utils import business_today
 
 
@@ -355,7 +356,12 @@ def report_customers(filters, branch_scope):
             ORDER BY agg.total_spent DESC LIMIT {MAX_ROWS}""",
         tuple(scope_params + scope_params + scope_params + search_params),
     )
+    # Phone and note are HQ-only (the branch Customers page has neither).
+    contacts = load_contacts() if branch_scope is None else {}
     for r in rows:
+        c = contacts.get(r["name"].lower()) or {}
+        r["phone"] = c.get("phone") or "—"
+        r["notes"] = c.get("notes") or "—"
         r["address"] = r["address"] or "—"
         r["total_units"] = int(r["total_units"])
         r["total_bulk_ml"] = int(r["total_bulk_ml"])
@@ -363,7 +369,7 @@ def report_customers(filters, branch_scope):
 
     columns = [("name", "Customer", "str"), ("address", "Address", "str")]
     if branch_scope is None:
-        columns.append(("branches", "Branches Shopped", "str"))
+        columns += [("phone", "Phone", "str"), ("notes", "Note", "str"), ("branches", "Branches Shopped", "str")]
     columns += [
         ("purchase_count", "Purchases", "int"),
         ("total_units", "Bottles Bought", "int"),

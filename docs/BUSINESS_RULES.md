@@ -53,7 +53,7 @@ A Branch user must never see another branch's data or HQ-only data (reports, AI 
 
 ## Credit and customers
 - Credit stays owed until marked paid: **Mark paid** on Credit Purchases settles every unpaid credit sale of that buyer at that branch; Scan Receipt settles one receipt. Paid credit leaves the list.
-- A customer's phone and note are kept by name (`customer_contacts`); sales never change.
+- A customer's phone and note are kept by name (`customer_contacts`); sales never change. They are HQ-only: the admin Customers page, the Customers report (HQ view) and Halo's customers tool (admins) show them; branch accounts never do.
 
 ## Stock counts
 - The Stock Count page (HQ only) sets a stock number to what was counted: bottles, materials, scent oils, bulk batches. It changes stock only, never costs or capital. A bottle count writes an ADJUSTMENT to the Inventory Log dated now.

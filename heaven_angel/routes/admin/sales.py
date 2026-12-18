@@ -9,6 +9,7 @@ from flask import (
 from heaven_angel.db import TransactionAborted, execute, query, transaction
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
+from heaven_angel.services.customer_contacts import ensure_customer_contacts, load_contacts
 from heaven_angel.services.receipts import build_sale_receipt_pdf
 from heaven_angel.services.sales_import import build_sales_import_template, import_sales_rows, parse_sales_import_workbook
 from heaven_angel.services.sale_stock import settle_credit_for_buyer, void_sale
@@ -192,17 +193,6 @@ def import_sales():
 
 
 # ---------------------------------------------------------------- customer directory (company-wide)
-def ensure_customer_contacts():
-    """Create the contacts table if a restored older backup left it out (schema.sql section 61)."""
-    execute(
-        """CREATE TABLE IF NOT EXISTS customer_contacts (
-               customer_name VARCHAR(120) NOT NULL PRIMARY KEY,
-               phone VARCHAR(40) NULL,
-               notes VARCHAR(255) NULL,
-               updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-           ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci""")
-
-
 @bp.route("/customers")
 @admin_required
 def customers():
@@ -246,9 +236,7 @@ def customers():
     _seen_names = set()
     rows = [r for r in rows if not (r["name"] in _seen_names or _seen_names.add(r["name"]))]
 
-    ensure_customer_contacts()
-    contacts = {c["customer_name"].lower(): c
-                for c in query("SELECT customer_name, phone, notes FROM customer_contacts")}
+    contacts = load_contacts()
     today = business_today()
     for r in rows:
         c = contacts.get(r["name"].lower()) or {}
