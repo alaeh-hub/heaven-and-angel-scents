@@ -5,6 +5,7 @@ from flask import (
     request, url_for,
 )
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import get_db, query
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
@@ -95,8 +96,7 @@ def clear_data():
             "products", "inventory", "sales", "requests", "movement_logs", "production", "materials",
             "partners", "partner_inquiries", "users", "branches", "ai_drafts",
         ])
-        flash(f"Cleared {total_rows} rows and {removed_images} photos. Accounts, branches and prices were kept.",
-              "success")
+        flash_done(f"Cleared {total_rows} rows and {removed_images} photos. Accounts, branches and prices were kept.", title="Data cleared")
         # The Settings dialog posts from any page; only same-site paths are honoured.
         back = request.form.get("next", "")
         if back.startswith("/") and not back.startswith(("//", "/\\")):

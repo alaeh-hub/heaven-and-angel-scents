@@ -370,6 +370,7 @@
                 if (data.ok) {
                     promptEl.remove();
                     setActionFeedback(true, data.message);
+                    if (window.showDoneDialog) window.showDoneDialog({ title: "Sale voided", message: data.message });
                     disableActionButtons();
                 } else {
                     setActionFeedback(false, data.message || "Couldn’t void that sale.");
@@ -392,6 +393,7 @@
                 if (data.ok) {
                     sale.credit_settled = true;
                     setActionFeedback(true, data.message);
+                    if (window.showDoneDialog) window.showDoneDialog({ title: "Credit paid", message: data.message });
                     btn.remove();
                 } else {
                     btn.disabled = false;

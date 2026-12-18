@@ -388,6 +388,7 @@ function initSettings() {
                         } else {
                             idle(d);
                             ui.say('Backup sent ' + d.last_ok.at + ' (' + d.last_ok.details + ').', 'ok');
+                            if (window.showDoneDialog) window.showDoneDialog({ title: 'Backup sent', message: 'Your backup was emailed (' + d.last_ok.details + ').' });
                             clearReminder();
                             syncSchedule(d);
                         }

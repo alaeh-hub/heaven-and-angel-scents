@@ -9,6 +9,7 @@ import math
 
 from flask import current_app, flash, redirect, request, url_for
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import execute, query, transaction
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
@@ -410,5 +411,5 @@ def save_formula_materials():
         cur.close()
     notify_admin(["production"])
     log_action("save_formula_materials", target="Bulk batch formulas")
-    flash("Formula materials saved.", "success")
+    flash_done("Formula materials saved.", title="Formula saved")
     return redirect(url_for("admin.bulk_batches"))

@@ -2,6 +2,7 @@ import uuid
 
 from flask import abort, current_app, flash, redirect, render_template, request, send_file, session, url_for
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import TransactionAborted, query, transaction
 from heaven_angel.decorators import branch_required
 from heaven_angel.services.receipts import build_receipt_pdf
@@ -135,8 +136,8 @@ def request_stock():
                 f"({len(line_qty)} {item_word}).",
                 room="admin",
             )
-            flash(
-                f"Delivery {delivery_number} sent to HQ ({len(line_qty)} {item_word}).", "success")
+            flash_done(
+                f"Delivery {delivery_number} sent to HQ ({len(line_qty)} {item_word}).", title="Request sent")
         except Exception:
             current_app.logger.exception(
                 "request_stock failed for branch_id=%s", bid)
@@ -426,7 +427,7 @@ def receive_stock():
         else:
             notify_bell(f"{branch_label} received delivery {delivery_number}.",
                         room="admin", level="success")
-            flash(f"Shipment #{shipment_id} for {delivery_number} confirmed and inventory updated.", "success")
+            flash_done(f"Shipment #{shipment_id} for {delivery_number} confirmed and inventory updated.", title="Delivery received")
         return redirect(url_for("branch.receive_stock"))
 
     return render_template("branch/receive_stock.html", in_transit=_in_transit_shipments(bid))

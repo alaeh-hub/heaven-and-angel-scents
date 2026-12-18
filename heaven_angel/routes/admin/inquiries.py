@@ -4,6 +4,7 @@ from flask import (
     request, session, url_for,
 )
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import TransactionAborted, execute, query, transaction
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
@@ -123,12 +124,12 @@ def update_inquiry_status(inquiry_id):
     if stock_returned:
         notify_admin(["partner_inquiries", "inventory", "movement_logs"])
         details = f"{new_status} — fulfilled stock returned to HQ"
-        flash(f"Marked {company_name}'s inquiry as {new_status} and returned "
-              "its items to HQ stock.", "success")
+        flash_done(f"Marked {company_name}'s inquiry as {new_status} and returned "
+              "its items to HQ stock.", title="Inquiry updated")
     else:
         notify_admin(["partner_inquiries"])
         details = new_status
-        flash(f"Marked {company_name}'s inquiry as {new_status}.", "success")
+        flash_done(f"Marked {company_name}'s inquiry as {new_status}.", title="Inquiry updated")
     log_action("update_inquiry_status", target=company_name, details=details)
     return redirect(url_for("admin.partner_inquiries", status=return_status))
 
@@ -260,8 +261,8 @@ def fulfill_inquiry(inquiry_id):
     notify_admin(["partner_inquiries", "inventory", "movement_logs"])
     log_action("fulfill_package_order", target=inq["company_name"],
                details=f"{len(items)} item(s) from HQ stock")
-    flash(f"Fulfilled {inq['company_name']}'s package order — {len(items)} item(s) taken "
-          f"out of HQ stock.", "success")
+    flash_done(f"Fulfilled {inq['company_name']}'s package order — {len(items)} item(s) taken "
+          f"out of HQ stock.", title="Order fulfilled")
     return back
 
 
@@ -293,5 +294,5 @@ def update_inquiry_remarks(inquiry_id):
         "update_inquiry_remarks", target=inquiry["company_name"],
         details=(remarks[:100] if remarks else "Remarks cleared"),
     )
-    flash(f"Remarks saved for {inquiry['company_name']}'s inquiry.", "success")
+    flash_done(f"Remarks saved for {inquiry['company_name']}'s inquiry.", title="Remarks saved")
     return redirect(url_for("admin.partner_inquiries", status=return_status))

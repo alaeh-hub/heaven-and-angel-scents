@@ -11,6 +11,7 @@ from flask import (
 from PIL import Image, UnidentifiedImageError
 from werkzeug.utils import secure_filename
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import execute, query, transaction
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
@@ -170,7 +171,7 @@ def products():
             notify_all(["products", "inventory"])
             log_action("add_product", target=sku,
                        details=f"{item_name} ({variant}, {unit}) — ₱{price:,.2f}")
-            flash(f"{item_name} — {unit} ({sku}) added to the catalog.", "success")
+            flash_done(f"{item_name} — {unit} ({sku}) added to the catalog.", title="Product added")
         except Exception as exc:
             # Only a real duplicate (MySQL 1062) is reported as one; any other
             # failure gets a generic message. The log has the real cause.
@@ -257,7 +258,7 @@ def edit_product():
     notify_all(["products", "inventory"])
     log_action("edit_product", target=sku,
                details=f"{item_name} ({variant}, {product['unit']}) — ₱{price:,.2f}")
-    flash(f"{item_name} ({sku}) updated.", "success")
+    flash_done(f"{item_name} ({sku}) updated.", title="Product updated")
     return redirect(url_for("admin.products"))
 
 
@@ -505,8 +506,8 @@ def import_products():
             "import_products",
             details=f"{created} created, {updated} updated, {len(errors)} skipped",
         )
-        flash(
-            f"Import complete — {created} added, {updated} updated.", "success")
+        flash_done(
+            f"Import complete — {created} added, {updated} updated.", title="Import complete")
     if errors:
         shown = errors[:10]
         more = f" (+{len(errors) - 10} more)" if len(errors) > 10 else ""

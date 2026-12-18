@@ -5,6 +5,7 @@ from flask import (
     request, session, url_for,
 )
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import TransactionAborted, execute, query, transaction
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
@@ -82,8 +83,8 @@ def materials():
             log_action("add_material", target=material_name,
                        details=f"{package_qty:g} {unit} for ₱{package_cost:,.2f} — ₱{cost_per_unit:,.4f}/{unit.lower()}"
                        + (f" — receipt {receipt_number}" if receipt_number else ""))
-            flash(
-                f"{material_name} added at ₱{cost_per_unit:,.4f} per {unit.lower()}.", "success")
+            flash_done(
+                f"{material_name} added at ₱{cost_per_unit:,.4f} per {unit.lower()}.", title="Material added")
         except Exception as exc:
             current_app.logger.exception(
                 "add material failed for material_name=%s", material_name)
@@ -264,8 +265,8 @@ def edit_material():
         log_action("edit_material", target=material_name,
                    details=f"{package_qty:g} {unit} for ₱{package_cost:,.2f} — ₱{cost_per_unit:,.4f}/{unit.lower()}"
                    + (f" — receipt {receipt_number}" if receipt_number else ""))
-        flash(
-            f"{material_name} updated at ₱{cost_per_unit:,.4f} per {unit.lower()}.", "success")
+        flash_done(
+            f"{material_name} updated at ₱{cost_per_unit:,.4f} per {unit.lower()}.", title="Material updated")
     except Exception as exc:
         current_app.logger.exception(
             "edit material failed for material_id=%s material_name=%s", material_id, material_name)
@@ -341,8 +342,8 @@ def restock_material():
     notify_all(["materials"])
     log_action("restock_material", target=existing["material_name"],
                details=f"+{qty:g} for ₱{cost:,.2f} — now ₱{new_cost_per_unit:,.4f}/unit avg")
-    flash(
-        f"{existing['material_name']} restocked — +{qty:g} in stock.", "success")
+    flash_done(
+        f"{existing['material_name']} restocked — +{qty:g} in stock.", title="Material restocked")
     return redirect(url_for("admin.materials"))
 
 
@@ -377,7 +378,7 @@ def edit_scent_oil():
     notify_all(["materials"])
     log_action("edit_scent_oil", target=row["scent_name"],
                details=f"₱{price:,.4f}/unit, {stock:g} in stock (was ₱{row['cost_per_unit']:,.4f}, {row['stock_qty']:g})")
-    flash(f"{row['scent_name']} oil updated.", "success")
+    flash_done(f"{row['scent_name']} oil updated.", title="Oil updated")
     return redirect(url_for(SCENT_OILS_URL))
 
 
@@ -421,7 +422,7 @@ def restock_scent_oil():
     notify_all(["materials"])
     log_action("restock_scent_oil", target=row["scent_name"],
                details=f"+{qty:g} for ₱{cost:,.2f} — now ₱{new_price:,.4f}/unit avg")
-    flash(f"{row['scent_name']} oil restocked, +{qty:g} in stock.", "success")
+    flash_done(f"{row['scent_name']} oil restocked, +{qty:g} in stock.", title="Oil restocked")
     return redirect(url_for(SCENT_OILS_URL))
 
 
@@ -481,7 +482,7 @@ def import_scent_oils():
     notify_all(["materials"])
     log_action("import_scent_oils", target="Scent oils",
                details=f"{len(rows)} scents; stock set: {'; '.join(stock_changes)[:400] or 'none'}")
-    flash(f"Updated the oil for {len(rows)} scent{'s' if len(rows) != 1 else ''}.", "success")
+    flash_done(f"Updated the oil for {len(rows)} scent{'s' if len(rows) != 1 else ''}.", title="Oils updated")
     return redirect(url_for(SCENT_OILS_URL))
 
 
@@ -521,7 +522,7 @@ def add_supplier():
         notify_all(["materials"])
         log_action("add_supplier", target=supplier_name,
                    details=contact_person or None)
-        flash(f"Supplier '{supplier_name}' added.", "success")
+        flash_done(f"Supplier '{supplier_name}' added.", title="Supplier added")
     except Exception:
         current_app.logger.exception(
             "add supplier failed for supplier_name=%s", supplier_name)
@@ -568,7 +569,7 @@ def edit_supplier():
         notify_all(["materials"])
         log_action("edit_supplier", target=supplier_name,
                    details=contact_person or None)
-        flash(f"Supplier '{supplier_name}' updated.", "success")
+        flash_done(f"Supplier '{supplier_name}' updated.", title="Supplier updated")
     except Exception:
         current_app.logger.exception(
             "edit supplier failed for supplier_id=%s supplier_name=%s", supplier_id, supplier_name)

@@ -5,6 +5,7 @@ from flask import (
     request, url_for,
 )
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import execute, query
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
@@ -126,7 +127,7 @@ def save_bulk_rate():
     execute("UPDATE bulk_rate_settings SET rate_per_ml = %s WHERE id = 1", (rate,))
     notify_all(["materials"])
     log_action("save_bulk_rate", details=f"₱{rate:.4f}/mL")
-    flash(f"Bulk/Refill rate set to ₱{rate:.4f} per mL.", "success")
+    flash_done(f"Bulk/Refill rate set to ₱{rate:.4f} per mL.", title="Rate saved")
     return redirect(url_for("admin.formulas"))
 
 
@@ -159,5 +160,5 @@ def save_unit_cogs():
     notify_all(["materials"])
     log_action("save_unit_cogs", target=unit,
                details=f"₱{base_cost:,.4f}/unit")
-    flash(f"{unit} base cost of goods set to ₱{base_cost:,.4f} per unit.", "success")
+    flash_done(f"{unit} base cost of goods set to ₱{base_cost:,.4f} per unit.", title="Base cost saved")
     return redirect(url_for("admin.formulas"))

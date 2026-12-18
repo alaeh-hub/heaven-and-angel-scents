@@ -4,6 +4,7 @@ from flask import (
     request, url_for,
 )
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import query, transaction
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
@@ -41,7 +42,7 @@ def branches():
                     cur.close()
                 notify_admin("branches")
                 log_action("add_branch", target=name, details=location or None)
-                flash(f"{name} added.", "success")
+                flash_done(f"{name} added.", title="Branch added")
             except Exception:
                 current_app.logger.exception(
                     "add branch failed for name=%s", name)

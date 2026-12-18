@@ -4,6 +4,7 @@ from flask import (
     request, url_for,
 )
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import query
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
@@ -41,7 +42,7 @@ def announcements():
             notify_bell(message, room=None, level=level)
             log_action("send_announcement", target="All branches",
                        details=message[:255])
-            flash("Announcement sent to all branches currently online.", "success")
+            flash_done("Announcement sent to all branches currently online.", title="Announcement sent")
         else:
             branch = query(
                 "SELECT branch_id, branch_name FROM branches WHERE branch_id = %s",
@@ -54,8 +55,8 @@ def announcements():
                 message, room=f"branch:{branch['branch_id']}", level=level)
             log_action("send_announcement",
                        target=branch["branch_name"], details=message[:255])
-            flash(
-                f"Announcement sent to {branch['branch_name']} (if currently online).", "success")
+            flash_done(
+                f"Announcement sent to {branch['branch_name']} (if currently online).", title="Announcement sent")
         return redirect(url_for("admin.announcements"))
 
     return render_template("admin/announcements.html", branch_list=branch_list)

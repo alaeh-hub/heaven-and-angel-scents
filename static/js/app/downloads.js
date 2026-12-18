@@ -41,10 +41,14 @@ function setGenerateProgress(fraction) {
 
 function hideGenerateOverlay() {
     if (!generateOverlayEl || generateOverlayEl.hidden) return;
+    const token = generateOverlayShownAt;
 
     const doHide = () => {
+        // A newer dialog was opened meanwhile: this stale timer must not close it.
+        if (token !== generateOverlayShownAt) return;
         generateOverlayEl.classList.add('loading-overlay-exit');
         setTimeout(() => {
+            if (token !== generateOverlayShownAt) return;
             generateOverlayEl.hidden = true;
             generateOverlayEl.classList.remove('loading-overlay-exit');
         }, LOADING_OVERLAY_EXIT_MS);
@@ -76,49 +80,63 @@ function triggerBlobDownload(blob, filename) {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    if (window.Sfx) window.Sfx.play('download');
+    // A sound failure must never count as a failed download.
+    try { if (window.Sfx) window.Sfx.play('download'); } catch (e) { /* ignore */ }
     // Revoke later: some browsers start the save asynchronously after the click.
     setTimeout(() => URL.revokeObjectURL(blobUrl), 30000);
 }
+
+// Gives up when no bytes arrive for this long, so the dialog can never hang forever.
+const GENERATE_STALL_MS = 120000;
 
 async function runFileGeneration(url) {
     if (generateInFlight) return;
     generateInFlight = true;
     showGenerateOverlay();
+    let blob = null;
+    let filename = null;
     try {
-        const res = await fetch(url, { credentials: 'same-origin' });
-        const contentType = res.headers.get('content-type') || '';
-        const isFile = /application\/pdf|application\/zip|spreadsheetml|text\/csv/i.test(contentType);
+        const ctrl = new AbortController();
+        let stall = setTimeout(() => ctrl.abort(), GENERATE_STALL_MS);
+        const bump = () => { clearTimeout(stall); stall = setTimeout(() => ctrl.abort(), GENERATE_STALL_MS); };
+        try {
+            const res = await fetch(url, { credentials: 'same-origin', signal: ctrl.signal });
+            const contentType = res.headers.get('content-type') || '';
+            const isFile = /application\/pdf|application\/zip|spreadsheetml|text\/csv/i.test(contentType);
 
-        if (!res.ok || !isFile) {
-            // Not a file (e.g. expired session redirect or a "no data" flash); res.url is where it landed.
-            window.location.href = res.url || url;
-            return;
-        }
-
-        const total = parseInt(res.headers.get('content-length') || '0', 10);
-        const chunks = [];
-        if (res.body && res.body.getReader && total) {
-            const reader = res.body.getReader();
-            let received = 0;
-            setGenerateProgress(0);
-            for (; ;) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                chunks.push(value);
-                received += value.length;
-                setGenerateProgress(received / total);
+            if (!res.ok || !isFile) {
+                // Not a file (e.g. expired session redirect or a "no data" flash); res.url is where it landed.
+                window.location.href = res.url || url;
+                return;
             }
-        } else {
-            chunks.push(new Uint8Array(await res.arrayBuffer()));
-            setGenerateProgress(1);
-        }
 
-        const blob = new Blob(chunks, { type: contentType });
-        const filename = generateFileNameFromHeader(res.headers.get('content-disposition'));
-        triggerBlobDownload(blob, filename);
+            bump();
+            const total = parseInt(res.headers.get('content-length') || '0', 10);
+            const chunks = [];
+            if (res.body && res.body.getReader && total) {
+                const reader = res.body.getReader();
+                let received = 0;
+                setGenerateProgress(0);
+                for (; ;) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    bump();
+                    chunks.push(value);
+                    received += value.length;
+                    setGenerateProgress(received / total);
+                }
+            } else {
+                chunks.push(new Uint8Array(await res.arrayBuffer()));
+                setGenerateProgress(1);
+            }
+
+            blob = new Blob(chunks, { type: contentType });
+            filename = generateFileNameFromHeader(res.headers.get('content-disposition'));
+        } finally {
+            clearTimeout(stall);
+        }
     } catch (err) {
-        // Network or unsupported-API failure: fall back to a plain navigation (no dialog).
+        // Network failure or stall while fetching: fall back to a plain navigation.
         window.location.href = url;
     } finally {
         generateInFlight = false;
@@ -130,6 +148,16 @@ async function runFileGeneration(url) {
             });
         });
         hideGenerateOverlay();
+    }
+    // Saving happens outside the fetch error handling: a save problem must not
+    // navigate to the URL again once the file is already downloaded.
+    if (blob) {
+        try {
+            triggerBlobDownload(blob, filename);
+            if (window.showDoneDialog) {
+                window.showDoneDialog({ title: 'File ready', message: (filename || 'Your file') + ' was saved to your downloads.' });
+            }
+        } catch (e) { /* the file is already built */ }
     }
 }
 

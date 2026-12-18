@@ -22,7 +22,7 @@ Browser ── nginx (TLS) ── gunicorn (1 worker, gevent-websocket) ── F
 - `heaven_angel/db.py` — pooled MySQL: `query`, `execute`, `transaction()` (all-or-nothing multi-table writes).
 - `heaven_angel/routes/` — one blueprint per audience: `admin/` (one module per feature), `branch/`, `portal/`
   (public, slug-gated JSON API plus the built React pages), `auth.py`, `scan.py`, `ai.py`, `ai_tools/`.
-- `heaven_angel/services/` — business logic shared by routes (`customer_contacts`: HQ-only customer phone and note, read by the page, the report and Halo): sales and stock (`sale_stock`, `sale_entry`,
+- `heaven_angel/services/` — business logic shared by routes (`customer_contacts`: HQ-only customer phone and note, read by the page, the report and Halo; `feedback`: `flash_done()`, the "done" dialog after a finished action, drawn by `static/js/app/done-dialog.js` with Motion and anime.js): sales and stock (`sale_stock`, `sale_entry`,
   `sales_import`), `reports/`, `receipts`, `backup*`, `mailer`, `audit`, `material_prices`, `scent_oils`,
   `list_filters` (URL filters for long lists), `stock_count`, `daily_digest`.
 - `templates/` (Jinja: `admin/`, `branch/`, `ai/`, `scan/`, shared partials) and `static/` (css, js, img,

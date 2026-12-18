@@ -7,6 +7,7 @@ from flask import (Blueprint, abort, current_app, flash, jsonify,
                    redirect, render_template, request, session, url_for)
 from flask_limiter.util import get_remote_address
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import query, execute, transaction
 from heaven_angel.decorators import login_required
 from heaven_angel.extensions import limiter
@@ -435,7 +436,7 @@ def approve_draft(draft_id):
             current_app.logger.exception(
                 "Failed to push realtime notice for approved draft")
 
-    flash(f"Draft approved as delivery {delivery_number}.", "success")
+    flash_done(f"Draft approved as delivery {delivery_number}.", title="Delivery approved")
     return redirect(url_for("ai.list_drafts"))
 
 
@@ -465,5 +466,5 @@ def reject_draft(draft_id):
             current_app.logger.exception(
                 "Failed to push realtime notice for rejected draft")
 
-    flash("Draft rejected.", "success")
+    flash_done("Draft rejected.", title="Draft rejected")
     return redirect(url_for("ai.list_drafts"))

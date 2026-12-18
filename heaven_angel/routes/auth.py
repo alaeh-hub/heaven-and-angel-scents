@@ -3,6 +3,7 @@ import secrets
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import execute, query
 from heaven_angel.decorators import (
     current_session_epoch, login_required, new_session_id, password_fingerprint, revoke_current_session,
@@ -175,7 +176,7 @@ def change_password():
             # Keep this session signed in; any other session for the account
             # now fails the fingerprint check in decorators.py.
             session["pwv"] = password_fingerprint(new_hash)
-            flash("Password updated.", "success")
+            flash_done("Password updated.", title="Password updated")
             return redirect(url_for("admin.dashboard"
                                     if session["role"] == "Admin"
                                     else "branch.dashboard"))

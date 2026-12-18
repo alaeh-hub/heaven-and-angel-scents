@@ -8,6 +8,7 @@ from flask import (
 )
 from werkzeug.security import generate_password_hash
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import execute, query
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
@@ -83,8 +84,8 @@ def users():
                 branch_detail = f", branch_id={branch_id}" if role == "Branch" else ""
                 log_action("create_account", target=username,
                            details=f"role={role}{branch_detail}")
-                flash(
-                    f"Account '{username}' created. They'll be asked to set a new password at first login.", "success")
+                flash_done(
+                    f"Account '{username}' created. They'll be asked to set a new password at first login.", title="Account created")
             except Exception as exc:
                 current_app.logger.exception(
                     "create account failed for username=%s role=%s", username, role)
@@ -135,7 +136,7 @@ def toggle_user(user_id):
         new_status = "Deactivated" if target["is_active"] else "Reactivated"
         log_action("toggle_user",
                    target=target["username"], details=new_status)
-        flash("Account status updated.", "success")
+        flash_done("Account status updated.", title="Account updated")
     return redirect(url_for("admin.users"))
 
 
@@ -159,8 +160,7 @@ def reset_user_password(user_id):
     session["temp_password_reveal"] = _stash_reveal(target["username"], temp_password)
     disconnect_user(user_id)
     log_action("reset_password", target=target["username"])
-    flash(
-        f"Password for '{target['username']}' reset. They'll choose a new one at next sign-in.",
-        "success",
+    flash_done(
+        f"Password for '{target['username']}' reset. They'll choose a new one at next sign-in.", title="Password reset",
     )
     return redirect(url_for("admin.users"))

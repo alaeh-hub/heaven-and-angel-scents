@@ -809,7 +809,11 @@
             {% if messages %}
             <div class="flashes" role="status" aria-live="polite">
                 {% for category, message in messages %}
-                <div class="flash flash-{{ category }}">{{ message }}</div>
+                {% if category == 'done' and '||' in message %}
+                <div class="flash flash-done" data-title="{{ message.split('||', 1)[0] }}">{{ message.split('||', 1)[1] }}</div>
+                {% else %}
+                <div class="flash flash-{{ 'success' if category == 'done' else category }}">{{ message }}</div>
+                {% endif %}
                 {% endfor %}
             </div>
             {% endif %}

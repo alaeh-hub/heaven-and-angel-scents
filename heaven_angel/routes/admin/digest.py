@@ -3,6 +3,7 @@ import time
 
 from flask import current_app, flash, redirect, request, session, url_for
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.decorators import admin_required
 from heaven_angel.extensions import limiter
 from heaven_angel.services import daily_digest
@@ -76,7 +77,7 @@ def digest_save():
         sections=sections, skip_quiet=request.form.get("skip_quiet") == "1", extra_to=extra, branch_to=branch_to)
     _cache["at"] = 0.0
     log_action("DIGEST_SCHEDULE", "daily summary", f"{'on at %02d:00' % hour if auto else 'off'}")
-    flash(f"Daily summary {'will be emailed at %d:00' % hour if auto else 'is off'}.", "success")
+    flash_done(f"Daily summary {'will be emailed at %d:00' % hour if auto else 'is off'}.", title="Summary schedule saved")
     return _back()
 
 
@@ -87,7 +88,7 @@ def digest_send():
     ok, reason = daily_digest.send_digest(force=True)
     if ok:
         log_action("DIGEST_SENT", "daily summary", "sent by hand")
-        flash(f"Summary sent to {daily_digest.sent_to_text(current_app.config)}. Check your inbox.", "success")
+        flash_done(f"Summary sent to {daily_digest.sent_to_text(current_app.config)}. Check your inbox.", title="Summary sent")
         if reason:
             flash(reason, "error")
     else:

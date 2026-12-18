@@ -5,6 +5,7 @@ from flask import (
     request, url_for,
 )
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import execute, query
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
@@ -56,7 +57,7 @@ def packages():
         notify_all(["packages"])
         log_action("add_package", target=name,
                    details=f"{discount}% off, {scope}")
-        flash(f"{name} created — add products to it below.", "success")
+        flash_done(f"{name} created — add products to it below.", title="Package created")
         return redirect(url_for("admin.package_detail", package_id=new_id))
 
     package_rows = query(
@@ -163,7 +164,7 @@ def edit_package(package_id):
     notify_all(["packages"])
     log_action("edit_package", target=name,
                details=f"{discount}% off, {scope}")
-    flash("Package updated.", "success")
+    flash_done("Package updated.", title="Package updated")
     return redirect(url_for("admin.packages"))
 
 
@@ -205,7 +206,7 @@ def add_package_item(package_id):
         return redirect(url_for("admin.package_detail", package_id=package_id))
 
     notify_all(["packages"])
-    flash("Product added to package.", "success")
+    flash_done("Product added to package.", title="Product added")
     return redirect(url_for("admin.package_detail", package_id=package_id))
 
 
@@ -237,10 +238,10 @@ def remove_package_item(package_id):
         notify_all(["packages"])
         log_action(
             "edit_package", target=pkg["package_name"], details="Deleted — last product removed")
-        flash(
-            f"\"{pkg['package_name']}\" had no products left, so it was deleted.", "success")
+        flash_done(
+            f"\"{pkg['package_name']}\" had no products left, so it was deleted.", title="Package deleted")
         return redirect(url_for("admin.packages"))
 
     notify_all(["packages"])
-    flash("Product removed from package.", "success")
+    flash_done("Product removed from package.", title="Product removed")
     return redirect(url_for("admin.package_detail", package_id=package_id))

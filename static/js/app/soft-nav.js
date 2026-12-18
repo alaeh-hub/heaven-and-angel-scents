@@ -158,6 +158,7 @@ function appendFreshFlashes(freshDoc) {
     const liveContainer = getFlashContainer();
     freshFlashes.forEach((el) => {
         const clone = el.cloneNode(true);
+        if (clone.classList.contains('flash-done')) { liveContainer.appendChild(clone); openDoneFlash(clone); return; }
         liveContainer.appendChild(clone);
         attachFlashDismiss(clone);
     });

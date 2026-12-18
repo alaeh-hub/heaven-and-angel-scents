@@ -4,6 +4,7 @@ from flask import (
     request, url_for,
 )
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import execute, query
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
@@ -54,7 +55,7 @@ def partners():
                 return redirect(url_for("admin.partners", type=return_type))
             notify_all(["partners"])
             log_action("add_partner", target=name, details=partner_type)
-            flash(f"{name} added as a {partner_type.lower()}.", "success")
+            flash_done(f"{name} added as a {partner_type.lower()}.", title="Partner added")
         return redirect(url_for("admin.partners", type=return_type))
 
     type_filter = request.args.get("type", "all")

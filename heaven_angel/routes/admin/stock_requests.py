@@ -4,6 +4,7 @@ from flask import (
     request, send_file, session, url_for,
 )
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import TransactionAborted, execute, query, transaction
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.receipts import build_receipt_pdf
@@ -201,8 +202,8 @@ def dispatch_request(request_id):
             req["branch_id"], ["requests", "inventory", "movement_logs"])
         notify_bell(f"Shipment #{shipment_id} for {req['delivery_number']} is on its way from HQ.",
                     room=f"branch:{req['branch_id']}", level="success")
-        flash(
-            f"{req['delivery_number']} shipment #{shipment_id} dispatched and is now in transit.", "success")
+        flash_done(
+            f"{req['delivery_number']} shipment #{shipment_id} dispatched and is now in transit.", title="Shipment dispatched")
     except TransactionAborted as err:
         flash(str(err), "error")
         return redirect(url_for("admin.review_request", request_id=request_id))
@@ -250,5 +251,5 @@ def reject_request(request_id):
     notify_admin_and_branch(req["branch_id"], "requests")
     notify_bell(f"Delivery {req['delivery_number']} was rejected by HQ.",
                 room=f"branch:{req['branch_id']}", level="warning")
-    flash(f"{req['delivery_number']} rejected.", "success")
+    flash_done(f"{req['delivery_number']} rejected.", title="Delivery rejected")
     return redirect(url_for("admin.requests_list"))

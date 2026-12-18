@@ -7,6 +7,7 @@ from flask import (
     request, session, url_for,
 )
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import TransactionAborted, query, transaction
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
@@ -271,10 +272,9 @@ def production():
             notify_admin(["production", "inventory", "movement_logs"])
             notify_all(["materials"])
             unit_label = "units"
-            flash(
+            flash_done(
                 f"Logged {run.qty} {unit_label} produced — ₱{run.total_cogs:,.2f} in cost of goods — and added to HQ warehouse stock."
-                + (" Packaging stock deducted." if packaged else ""),
-                "success",
+                + (" Packaging stock deducted." if packaged else ""), title="Production logged",
             )
         except TransactionAborted as err:
             flash(str(err), "error")
@@ -743,7 +743,7 @@ def write_off_bulk_batch(batch_id):
         details=f"{written_off_ml:g} mL — {reason}"
         + (f" ({note})" if note else "")
         + (f" — batch {batch['batch_code']}" if batch["batch_code"] else ""))
-    flash(f"Wrote off {written_off_ml:g} mL from {batch['scent_name']}.", "success")
+    flash_done(f"Wrote off {written_off_ml:g} mL from {batch['scent_name']}.", title="Batch written off")
     return redirect(url_for("admin.bulk_batches"))
 
 
@@ -848,8 +848,8 @@ def _save_batch(plan):
                    + (f", {plan.target_bottle_qty} x {plan.target_unit} packaged" if plan.target_unit else "")
                    + (f" — {plan.formula_label}" if plan.formula_label else "")
                    + (f" — batch {plan.batch_code}" if plan.batch_code else ""))
-        flash(
-            f"Batch logged — {plan.total_volume_ml:g} mL at ₱{total_cost:,.2f} total.", "success")
+        flash_done(
+            f"Batch logged — {plan.total_volume_ml:g} mL at ₱{total_cost:,.2f} total.", title="Batch logged")
     except TransactionAborted as err:
         flash(str(err), "error")
     except Exception:

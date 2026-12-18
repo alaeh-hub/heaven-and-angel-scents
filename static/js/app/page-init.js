@@ -188,6 +188,7 @@ document.addEventListener('DOMContentLoaded', () => {
     safeInit(initFillBars, 'fillBars');
     safeInit(initMascots, 'mascots');
 
+    safeInit(initDoneFlashes, 'doneFlashes');
     safeInit(() => document.querySelectorAll('.flash').forEach(attachFlashDismiss), 'flashDismiss');
 
     safeInit(initConfirmDialogs, 'confirmDialogs');

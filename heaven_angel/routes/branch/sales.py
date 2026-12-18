@@ -1,6 +1,7 @@
 
 from flask import abort, current_app, flash, redirect, render_template, request, send_file, session, url_for
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import TransactionAborted, query, transaction
 from heaven_angel.decorators import branch_required
 from heaven_angel.services.receipts import build_sale_receipt_pdf
@@ -83,7 +84,7 @@ def record_sale():
             sale_entry.record_sale_order(sales, branch_id=bid, user_id=session.get("user_id"))
             notify_admin_and_branch(
                 bid, ["inventory", "sales", "movement_logs"])
-            flash(_recorded_message(sales), "success")
+            flash_done(_recorded_message(sales), title="Sale recorded")
         except TransactionAborted as err:
             flash(str(err), "error")
         except Exception:
@@ -179,9 +180,9 @@ def import_sales():
         raw_rows = parse_sales_import_workbook(upload)
         inserted, receipts = import_sales_rows(bid, raw_rows, session.get("user_id"))
         notify_admin_and_branch(bid, ["inventory", "sales", "movement_logs"])
-        flash(
+        flash_done(
             f"Imported {inserted} sale{'s' if inserted != 1 else ''} from the file"
-            + (f", on {receipts} receipt{'s' if receipts != 1 else ''}." if receipts != inserted else "."), "success")
+            + (f", on {receipts} receipt{'s' if receipts != 1 else ''}." if receipts != inserted else "."), title="Import complete")
     except (ValidationError, TransactionAborted) as err:
         for line in str(err).split("\n"):
             if line.strip():
@@ -329,7 +330,7 @@ def settle_credit_buyer():
     notify_admin_and_branch(bid, ["sales"])
     log_action("settle_credit", target=f"{buyer or 'No name'} — {count} sale(s)",
                details=f"{session.get('branch_name', 'branch')} · Credit Purchases page · ₱{amount:,.2f}"[:255])
-    flash(f"Marked {count} credit sale(s) of {buyer or 'No name'} as paid (₱{amount:,.2f}).", "success")
+    flash_done(f"Marked {count} credit sale(s) of {buyer or 'No name'} as paid (₱{amount:,.2f}).", title="Credit paid")
     return back
 
 
@@ -362,5 +363,5 @@ def void_sale_route(sale_id):
     notify_admin_and_branch(bid, ["inventory", "sales", "movement_logs"])
     log_action("void_sale", target=f"sale #{sale_id} — {sale['item_name']}",
                details=f"{session.get('branch_name', 'branch')} · {sale['sale_type']} × {sale['qty_sold']} · {reason}"[:255])
-    flash(f"Voided the {sale['sale_type'].lower()} of {sale['item_name']} — its stock was returned.", "success")
+    flash_done(f"Voided the {sale['sale_type'].lower()} of {sale['item_name']} — its stock was returned.", title="Sale voided")
     return back

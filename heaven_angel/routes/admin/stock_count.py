@@ -1,6 +1,7 @@
 """Stock Count: fix a stock number when it differs from the physical count (HQ only)."""
 from flask import current_app, flash, redirect, render_template, request, session, url_for
 
+from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import TransactionAborted, query, transaction
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
@@ -86,5 +87,5 @@ def stock_count_adjust():
         return back
     notify_all(["inventory", "movement_logs", "materials", "production"])
     log_action("stock_count", target=label[:120], details=f"{before:g} -> {after:g} {unit} · {reason}"[:255])
-    flash(f"{label}: stock set from {before:g} to {after:g} {unit}.", "success")
+    flash_done(f"{label}: stock set from {before:g} to {after:g} {unit}.", title="Stock count saved")
     return back
