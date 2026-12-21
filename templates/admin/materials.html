@@ -1,4 +1,5 @@
-{% extends "base.html" %}
+{% extends "base.html" %}
+
 {# Admin: raw materials, scent oils and suppliers #}
 {% import "_empty.html" as empty %}
 {% import "_macros.html" as m %}
@@ -111,6 +112,19 @@
   .mat-table td.mat-col-actions .btn {
     padding: var(--space-2xs) var(--space-sm);
     font-size: 11.5px;
+  }
+
+  /* Icon buttons sit side by side instead of stacked. */
+  .sup-table td.sup-col-actions .inline-form:has(> .btn-icon),
+  .mat-table td.mat-col-actions .inline-form:has(> .btn-icon) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sup-table td.sup-col-actions .btn.btn-icon,
+  .mat-table td.mat-col-actions .btn.btn-icon {
+    padding: 0;
   }
 
   /* Phones: the stacked action pair beside the name made the card's first
@@ -252,6 +266,9 @@
     #priceTrends[data-state="loading"] .pt-skeleton { animation: none; opacity: 0.6; }
     button.pt-mover { transition: none; }
   }
+  /* Scent oils show their whole page of rows: no inner scroll box cutting the last row. */
+  #scentOils .table-wrap { max-height: none; overflow: visible; }
+  #scentOils .table-wrap thead th { position: static; }
 </style>
 {% endblock %}
 
@@ -345,7 +362,7 @@
             </td>
             <td data-label="" class="mat-col-actions mobile-inline-action">
               <div class="inline-form">
-                <button type="button" class="btn btn-ghost btn-sm" data-call="openScentOils">Scents</button>
+                <button type="button" class="btn btn-ghost btn-sm btn-icon" data-tip="Scents" aria-label="Scents" data-call="openScentOils">{{ m.row_icon('scents') }}<span class="btn-icon-label">Scents</span></button>
               </div>
             </td>
             {% else %}
@@ -356,16 +373,16 @@
               {% if mat.reorder_level > 0 and mat.stock_qty <= mat.reorder_level %}<div class="item-sub danger">Low: alert at {{ mat.reorder_level|round(3)|string|replace('.000','') }}</div>{% endif %}</td>
             <td data-label="" class="mat-col-actions mobile-inline-action">
               <div class="inline-form">
-                <button type="button" class="btn btn-ghost btn-sm" data-call="openRestockMaterial"
+                <button type="button" class="btn btn-ghost btn-sm btn-icon" data-tip="Restock" aria-label="Restock" data-call="openRestockMaterial"
                   data-material-id="{{ mat.material_id }}" data-material-name="{{ mat.material_name }}"
-                  data-unit="{{ mat.unit }}" data-stock-qty="{{ mat.stock_qty }}">Restock</button>
-                <button type="button" class="btn btn-ghost btn-sm" data-call="openEditMaterial"
+                  data-unit="{{ mat.unit }}" data-stock-qty="{{ mat.stock_qty }}">{{ m.row_icon('restock') }}<span class="btn-icon-label">Restock</span></button>
+                <button type="button" class="btn btn-ghost btn-sm btn-icon" data-tip="Edit" aria-label="Edit" data-call="openEditMaterial" data-row-primary
                   data-material-id="{{ mat.material_id }}" data-material-name="{{ mat.material_name }}"
                   data-purchase-mode="{{ mat.purchase_mode }}" data-package-qty="{{ mat.package_qty }}"
                   data-unit="{{ mat.unit }}" data-package-cost="{{ mat.package_cost }}"
                   data-receipt-number="{{ mat.receipt_number or '' }}"
                   data-reorder-level="{{ mat.reorder_level|round(3)|string|replace('.000','') if mat.reorder_level else '' }}"
-                  data-supplier-id="{{ mat.supplier_id or '' }}">Edit</button>
+                  data-supplier-id="{{ mat.supplier_id or '' }}">{{ m.row_icon('edit') }}<span class="btn-icon-label">Edit</span></button>
               </div>
             </td>
             {% endif %}
@@ -391,12 +408,16 @@
 
 {% if scent_oils %}
 {% set ou = oil_unit.lower() %}
-<details class="card mt-24" id="scentOils">
-  <summary class="card-header" style="cursor:pointer;">
+<div class="card mt-24" id="scentOils">
+  <div class="card-header">
     <h2>Scent oils</h2>
-    <span class="hint" id="scentOilsCount">{{ scent_oils|length }} scents</span>
-  </summary>
-  <div data-smart-table data-page-size="10" data-count-target="scentOilsCount" data-count-label="scent">
+    <div class="pg-head-tools">
+      <span class="hint" id="scentOilsCount">{{ scent_oils|length }} scents</span>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.scent_oil_template') }}">Export CSV</a>
+      <button type="button" class="btn btn-ghost btn-sm" id="openScentOilImportBtn">Import CSV</button>
+    </div>
+  </div>
+  <div data-smart-table data-page-size="10" data-count-target="scentOilsCount" data-count-label="scent" data-no-export>
     <div class="table-toolbar">
       <div class="table-search">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -404,10 +425,6 @@
           <path d="m21 21-4.3-4.3" />
         </svg>
         <input type="text" class="smart-search-input" placeholder="Search by scent or code…" autocomplete="off">
-      </div>
-      <div class="pg-head-tools">
-        <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.scent_oil_template') }}">Download CSV</a>
-        <button type="button" class="btn btn-ghost btn-sm" id="openScentOilImportBtn">Import CSV</button>
       </div>
     </div>
     <div class="table-wrap table-airy">
@@ -432,11 +449,11 @@
               so.stock_qty|round(3)|string|replace('.000','') }} {{ ou }}</td>
             <td data-label="" class="mat-col-actions mobile-inline-action">
               <div class="inline-form">
-                <button type="button" class="btn btn-ghost btn-sm" data-call="openScentOilRestock"
-                  data-code="{{ so.base_code }}" data-name="{{ so.scent_name }}" data-stock="{{ so.stock_qty }}">Restock</button>
-                <button type="button" class="btn btn-ghost btn-sm" data-call="openScentOilEdit"
+                <button type="button" class="btn btn-ghost btn-sm btn-icon" data-tip="Restock" aria-label="Restock" data-call="openScentOilRestock"
+                  data-code="{{ so.base_code }}" data-name="{{ so.scent_name }}" data-stock="{{ so.stock_qty }}">{{ m.row_icon('restock') }}<span class="btn-icon-label">Restock</span></button>
+                <button type="button" class="btn btn-ghost btn-sm btn-icon" data-tip="Edit" aria-label="Edit" data-call="openScentOilEdit" data-row-primary
                   data-code="{{ so.base_code }}" data-name="{{ so.scent_name }}"
-                  data-price="{{ so.cost_per_unit }}" data-stock="{{ so.stock_qty }}">Edit</button>
+                  data-price="{{ so.cost_per_unit }}" data-stock="{{ so.stock_qty }}">{{ m.row_icon('edit') }}<span class="btn-icon-label">Edit</span></button>
               </div>
             </td>
           </tr>
@@ -454,7 +471,7 @@
   <div class="pg-foot">
     <p>A <a href="{{ url_for('admin.bulk_batches') }}">bulk batch</a> uses its scent's own oil price and stock.</p>
   </div>
-</details>
+</div>
 {% endif %}
 
 {% if not materials %}
@@ -600,14 +617,14 @@
               s.last_purchase_at else 'None' }}</td>
             <td data-label="" class="sup-col-actions mobile-inline-action">
               <div class="inline-form">
-                <button type="button" class="btn btn-ghost btn-sm" data-call="openSupplyHistory"
+                <button type="button" class="btn btn-ghost btn-sm btn-icon" data-tip="History" aria-label="History" data-call="openSupplyHistory"
                   data-supplier-name="{{ s.supplier_name }}"
-                  data-materials='{{ s.materials_supplied | tojson }}'>History</button>
-                <button type="button" class="btn btn-ghost btn-sm" data-call="openEditSupplier"
+                  data-materials='{{ s.materials_supplied | tojson }}'>{{ m.row_icon('history') }}<span class="btn-icon-label">History</span></button>
+                <button type="button" class="btn btn-ghost btn-sm btn-icon" data-tip="Edit" aria-label="Edit" data-call="openEditSupplier" data-row-primary
                   data-supplier-id="{{ s.supplier_id }}" data-supplier-name="{{ s.supplier_name }}"
                   data-contact-person="{{ s.contact_person or '' }}" data-phone="{{ s.phone or '' }}"
                   data-email="{{ s.email or '' }}" data-address="{{ s.address or '' }}"
-                  data-notes="{{ s.notes or '' }}">Edit</button>
+                  data-notes="{{ s.notes or '' }}">{{ m.row_icon('edit') }}<span class="btn-icon-label">Edit</span></button>
               </div>
             </td>
           </tr>
@@ -632,7 +649,7 @@
 
 <div id="addMaterialOverlay"
   class="pg-overlay">
-  <div class="card card-pad" style="max-width:640px; width:100%;">
+  <div class="card card-pad dlg-w-640">
     <h2 class="pg-h">Add a material</h2>
     <p class="text-faint pg-note">
       Enter it as you buy it, e.g. 140 grams for ₱490.
@@ -707,7 +724,7 @@
 
 <div id="editMaterialOverlay"
   class="pg-overlay">
-  <div class="card card-pad" style="max-width:640px; width:100%;">
+  <div class="card card-pad dlg-w-640">
     <h2 class="pg-h">Edit material</h2>
     <p class="text-faint pg-note">
       The unit can’t change after creation.
@@ -785,7 +802,7 @@
 <!-- Restock material -->
 <div id="restockMaterialOverlay"
   class="pg-overlay">
-  <div class="card card-pad" style="max-width:400px; width:100%;">
+  <div class="card card-pad dlg-w-400">
     <h2 class="pg-h">Restock <span id="restockMaterialName"></span></h2>
     <p class="text-faint pg-note" id="restockCurrentStock"></p>
     <form method="POST" action="{{ url_for('admin.restock_material') }}" id="restockMaterialForm">
@@ -815,7 +832,7 @@
 {% if scent_oils %}
 <!-- Scent oil: edit, restock, import -->
 <div id="scentOilEditOverlay" class="pg-overlay">
-  <div class="card card-pad" style="max-width:400px; width:100%;">
+  <div class="card card-pad dlg-w-400">
     <h2 class="pg-h">Edit <span id="scentOilEditName"></span> oil</h2>
     <p class="text-faint pg-note">Set the price and the stock count. To record a purchase, use Restock.</p>
     <form method="POST" action="{{ url_for('admin.edit_scent_oil') }}">
@@ -838,7 +855,7 @@
 </div>
 
 <div id="scentOilRestockOverlay" class="pg-overlay">
-  <div class="card card-pad" style="max-width:400px; width:100%;">
+  <div class="card card-pad dlg-w-400">
     <h2 class="pg-h">Restock <span id="scentOilRestockName"></span> oil</h2>
     <p class="text-faint pg-note" id="scentOilRestockStock"></p>
     <form method="POST" action="{{ url_for('admin.restock_scent_oil') }}">
@@ -865,7 +882,7 @@
 </div>
 
 <div id="scentOilImportOverlay" class="pg-overlay">
-  <div class="card card-pad" style="max-width:440px; width:100%;">
+  <div class="card card-pad dlg-w-440">
     <h2 class="pg-h">Import scent oils</h2>
     <p class="text-faint pg-note">Download the CSV, fill in price_per_unit and stock for each scent, then upload it. A blank cell keeps the current value.</p>
     <form method="POST" action="{{ url_for('admin.import_scent_oils') }}" enctype="multipart/form-data">
@@ -886,7 +903,7 @@
 <!-- Add supplier -->
 <div id="addSupplierOverlay"
   class="pg-overlay">
-  <div class="card card-pad" style="max-width:640px; width:100%;">
+  <div class="card card-pad dlg-w-640">
     <h2 class="pg-h">Add a supplier</h2>
     <p class="text-faint pg-note">
       Only the name is required.
@@ -941,7 +958,7 @@
 <!-- Edit supplier -->
 <div id="editSupplierOverlay"
   class="pg-overlay">
-  <div class="card card-pad" style="max-width:640px; width:100%;">
+  <div class="card card-pad dlg-w-640">
     <h2 class="pg-h">Edit supplier</h2>
     <p class="text-faint pg-note">
       Changes apply to every linked material.
@@ -1027,18 +1044,9 @@
     function byId(id) { return document.getElementById(id); }
     function show(id) { openOverlay(byId(id)); }
     var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // Open the section, glide to it, and fade its contents in once it is on screen.
+    // Glide to the section (it is always open now).
     window.openScentOils = function () {
-      var wasOpen = section.open;
-      section.open = true;
       section.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
-      if (reduceMotion || wasOpen) return;
-      Array.prototype.forEach.call(section.children, function (child) {
-        if (child.tagName === 'SUMMARY') return;
-        child.animate(
-          [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }],
-          { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-      });
     };
     window.openScentOilEdit = function (btn) {
       byId('scentOilEditCode').value = btn.dataset.code;

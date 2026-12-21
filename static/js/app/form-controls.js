@@ -24,14 +24,39 @@ function enhanceDatalistInput(input) {
     panel.className = 'cs-panel';
     panel.setAttribute('role', 'listbox');
     wrap.appendChild(panel);
+    // Floats over the page while open (see enhanceSelect): never clipped by the card around it.
+    panel.classList.add('cs-panel-floating');
 
     let items = [];
     let active = -1;
 
+    const place = () => {
+        const r = input.getBoundingClientRect();
+        const below = window.innerHeight - r.bottom - 12;
+        const above = r.top - 12;
+        const w = Math.min(Math.max(r.width, 176), window.innerWidth - 16);
+        panel.style.width = w + 'px';
+        panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+        panel.style.right = 'auto';
+        if (panel.scrollHeight > below && above > below) {
+            panel.style.top = 'auto';
+            panel.style.bottom = (window.innerHeight - r.top + 6) + 'px';
+            panel.style.maxHeight = Math.min(320, above) + 'px';
+        } else {
+            panel.style.bottom = 'auto';
+            panel.style.top = (r.bottom + 6) + 'px';
+            panel.style.maxHeight = Math.min(320, below) + 'px';
+        }
+    };
     const close = () => {
         wrap.classList.remove('cs-open');
+        panel.classList.remove('cs-panel-open');
         active = -1;
     };
+    window.addEventListener('scroll', (e) => {
+        if (!wrap.isConnected) { panel.remove(); return; }
+        if (wrap.classList.contains('cs-open') && !panel.contains(e.target)) close();
+    }, true);
     const mark = () => {
         Array.from(panel.children).forEach((el, i) => el.classList.toggle('cs-active', i === active));
         const el = panel.children[active];
@@ -72,8 +97,12 @@ function enhanceDatalistInput(input) {
             panel.appendChild(el);
         });
         active = -1;
-        if (items.length) wrap.classList.add('cs-open');
-        else close();
+        if (items.length) {
+            if (panel.parentNode !== document.body) document.body.appendChild(panel);
+            wrap.classList.add('cs-open');
+            panel.classList.add('cs-panel-open');
+            place();
+        } else close();
     };
 
     input.addEventListener('focus', render);
@@ -125,10 +154,12 @@ function enhanceSelect(select) {
     panel.className = 'cs-panel';
     panel.setAttribute('role', 'listbox');
     wrap.appendChild(panel);
-    // The status picker's panel moves to <body> while open: a transformed ancestor would
-    // re-anchor position:fixed to itself.
-    const floating = wrap.classList.contains('cs-variant-status');
-    if (floating) panel.classList.add('cs-panel-floating');
+    // Every list moves to <body> while open and is fixed to the viewport, so no card, dialog or
+    // scrolling table around the field can clip it (a transformed ancestor would also re-anchor
+    // position:fixed to itself). Do not turn this off: lists used to be cut at the card's edge.
+    const floating = true;
+    panel.classList.add('cs-panel-floating');
+    const isStatus = wrap.classList.contains('cs-variant-status');
 
     const labelEl = trigger.querySelector('.cs-trigger-label');
     let triggerDot = null;
@@ -142,7 +173,7 @@ function enhanceSelect(select) {
     let query = '';
 
     function isSearchable() {
-        if (floating || select.dataset.csNosearch !== undefined || !window.SmartMatch) return false;
+        if (isStatus || select.dataset.csNosearch !== undefined || !window.SmartMatch) return false;
         return select.dataset.csSearch !== undefined || select.options.length >= 7;
     }
 
@@ -244,8 +275,11 @@ function enhanceSelect(select) {
     // (and closed if the page scrolls).
     function positionFixed() {
         const r = trigger.getBoundingClientRect();
-        const w = Math.min(272, window.innerWidth - 16);
+        const compact = !!wrap.closest('.dp-parts');
+        panel.classList.toggle('cs-panel-compact', compact);
+        const w = Math.min(isStatus ? 272 : Math.max(r.width, 176), window.innerWidth - 16);
         const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+        const cap = compact ? 208 : 320;
         const below = window.innerHeight - r.bottom - 12;
         const above = r.top - 12;
         panel.style.width = w + 'px';
@@ -255,55 +289,17 @@ function enhanceSelect(select) {
             wrap.classList.add('cs-open-up');
             panel.style.top = 'auto';
             panel.style.bottom = (window.innerHeight - r.top + 6) + 'px';
-            panel.style.maxHeight = Math.min(320, above) + 'px';
+            panel.style.maxHeight = Math.min(cap, above) + 'px';
         } else {
             wrap.classList.remove('cs-open-up');
             panel.style.bottom = 'auto';
             panel.style.top = (r.bottom + 6) + 'px';
-            panel.style.maxHeight = Math.min(320, below) + 'px';
+            panel.style.maxHeight = Math.min(cap, below) + 'px';
         }
     }
 
     function position() {
-        if (wrap.classList.contains('cs-variant-status')) {
-            positionFixed();
-            return;
-        }
-        // Flip the panel above the trigger when there's no room below. "Room" is the smaller
-        // of the viewport edge and the bottom/top of the enclosing card or modal, so a long
-        // list never overhangs the next section; it scrolls internally for the rest.
-        wrap.classList.remove('cs-open-up');
-        panel.style.maxHeight = '';
-        const rect = trigger.getBoundingClientRect();
-        const host = wrap.closest('.card, .modal, [role="dialog"]');
-        const hostRect = host ? host.getBoundingClientRect() : null;
-        const margin = 12;
-
-        const viewportBelow = window.innerHeight - rect.bottom;
-        const spaceBelow = hostRect
-            ? Math.max(0, Math.min(viewportBelow, hostRect.bottom - rect.bottom - margin))
-            : viewportBelow;
-
-        const viewportAbove = rect.top;
-        const spaceAbove = hostRect
-            ? Math.max(0, Math.min(viewportAbove, rect.top - Math.max(0, hostRect.top) - margin))
-            : viewportAbove;
-
-        const defaultMax = parseFloat(getComputedStyle(panel).maxHeight) || 280;
-        const panelHeight = panel.scrollHeight || defaultMax;
-
-        if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
-            wrap.classList.add('cs-open-up');
-            panel.style.maxHeight = Math.max(120, Math.min(defaultMax, spaceAbove)) + 'px';
-        } else {
-            panel.style.maxHeight = Math.max(120, Math.min(defaultMax, spaceBelow)) + 'px';
-        }
-
-        // A narrow trigger's wider panel is anchored to its right edge when it would spill.
-        wrap.classList.remove('cs-align-right');
-        if (panel.getBoundingClientRect().right > document.documentElement.clientWidth - 8) {
-            wrap.classList.add('cs-align-right');
-        }
+        positionFixed();
     }
 
     function open() {
@@ -558,7 +554,7 @@ function enhanceSelect(select) {
     }
     document.addEventListener('click', onDocumentClick);
     window.addEventListener('resize', onWindowResize);
-    if (wrap.classList.contains('cs-variant-status')) window.addEventListener('scroll', onAnyScroll, true);
+    window.addEventListener('scroll', onAnyScroll, true);
 
     rebuildPanel();
     sync();

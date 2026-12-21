@@ -106,15 +106,19 @@
         return true; // .temp-overlay exists only while it is showing
     }
 
+    // Short-lived overlays (loading, done, sign-out) also freeze the page behind them.
+    const LOCKERS = SHEETS + ', .done-overlay, .loading-overlay, .signout-overlay';
+
     function syncSheets() {
         const open = Array.prototype.some.call(document.querySelectorAll(SHEETS), sheetOpen);
         root.classList.toggle('m-sheet-open', open);
+        root.classList.toggle('scroll-locked', open || !!document.querySelector('.done-overlay, .loading-overlay, .signout-overlay'));
     }
 
     function touchesSheet(record) {
-        if (record.type === 'attributes') return record.target.matches && record.target.matches(SHEETS);
+        if (record.type === 'attributes') return record.target.matches && record.target.matches(LOCKERS);
         const nodes = Array.prototype.slice.call(record.addedNodes).concat(Array.prototype.slice.call(record.removedNodes));
-        return nodes.some((n) => n.nodeType === 1 && (n.matches(SHEETS) || n.querySelector(SHEETS)));
+        return nodes.some((n) => n.nodeType === 1 && (n.matches(LOCKERS) || n.querySelector(LOCKERS)));
     }
 
     new MutationObserver((records) => {

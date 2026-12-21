@@ -190,7 +190,7 @@
     {% else %}<span></span>{% endif %}
     {% if has_next %}
     <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.login_activity_log', outcome=outcome_filter if outcome_filter != 'all' else none, page=page + 1) }}">Older</a>
-    {% endif %}
+    {% else %}<span></span>{% endif %}
   </div>
   {% endif %}
   {% else %}

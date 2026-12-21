@@ -27,6 +27,8 @@ Browser ── nginx (TLS) ── gunicorn (1 worker, gevent-websocket) ── F
   `list_filters` (URL filters for long lists), `stock_count`, `daily_digest`.
 - `templates/` (Jinja: `admin/`, `branch/`, `ai/`, `scan/`, shared partials) and `static/` (css, js, img,
   `sw.js`, `manifest.webmanifest`).
+- `static/js/app/tooltips.js` — the one shared tooltip: `data-tip`, plain `title`, icon-only `aria-label` and cut-off (`…`) text all show the same floating bubble. Add `data-tip="Words"` to any control; `data-no-tip` opts out.
+- `static/js/app/fx.js` — `window.HAFx`: the shared table, menu, toast and bulk-bar animations (Motion for single enter/exit, anime.js for staggers and number counts). Already-loaded libraries (`static/js/motion.js`, `static/js/anime.js`); nothing new to install. Skipped under reduced motion.
 - `public-site/` (React + Vite + `motion/react`) builds into `static/public-site/` (git-ignored, rebuilt on every deploy).
 - `schema.sql` — the whole schema plus guarded, re-runnable migrations; the deploy applies it every release.
 - `scripts/` — admin creation, demo data, one-off corrections, backup decrypt tool.

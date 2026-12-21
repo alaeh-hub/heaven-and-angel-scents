@@ -652,7 +652,7 @@
                         {% if backup_reminder %}<span class="sr-only">(a backup is due)</span>{% endif %}
                     </button>
                     {# Logout is a POST so it goes through CSRF protection. #}
-                    <form method="POST" action="{{ url_for('auth.logout') }}" style="margin:0;" data-no-soft-submit data-confirm-dialog="Sign out?" data-confirm-detail="You will need to sign in again to get back to your workspace." data-confirm-ok="Sign out">
+                    <form method="POST" action="{{ url_for('auth.logout') }}" class="m-0" data-no-soft-submit data-confirm-dialog="Sign out?" data-confirm-detail="You will need to sign in again to get back to your workspace." data-confirm-ok="Sign out">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         {# Button styled to match the footer links; see .footer-action-btn. #}
                         <button type="submit" class="footer-action footer-action-danger footer-action-btn">

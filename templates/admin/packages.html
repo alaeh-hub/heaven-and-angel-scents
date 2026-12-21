@@ -1,4 +1,5 @@
-{% extends "base.html" %}
+{% extends "base.html" %}
+
 {# Admin: partner packages list #}
 {% import "_empty.html" as empty %}
 {% import "_macros.html" as m %}
@@ -152,7 +153,7 @@
               <span class="badge badge-{{ 'active' if pkg.is_active else 'inactive' }}">{{ 'Active' if pkg.is_active else 'Retired' }}</span>
             </td>
             <td data-label="" class="mobile-inline-action">
-              <a href="{{ url_for('admin.package_detail', package_id=pkg.package_id) }}" class="btn btn-ghost btn-sm">Manage</a>
+              <a href="{{ url_for('admin.package_detail', package_id=pkg.package_id) }}" class="btn btn-ghost btn-sm btn-icon" data-row-primary data-tip="Manage" aria-label="Manage">{{ m.row_icon('manage') }}<span class="btn-icon-label">Manage</span></a>
             </td>
             {# Mobile-only: .row-toggle-btn expands the cells hidden in the card layout. #}
             <td data-label="" class="mobile-toggle-row">

@@ -93,7 +93,7 @@
     {% else %}<span></span>{% endif %}
     {% if has_next %}
     <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.audit_log', page=page + 1, **filter_args) }}">Older</a>
-    {% endif %}
+    {% else %}<span></span>{% endif %}
   </div>
   {% endif %}
   {% elif filters.active %}

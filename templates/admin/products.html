@@ -1,4 +1,5 @@
-{% extends "base.html" %}
+{% extends "base.html" %}
+
 {# Admin: products and sizes #}
 {% import "_empty.html" as empty %}
 {% import "_macros.html" as m %}
@@ -125,11 +126,15 @@
       {% set page_size = 10 %}
       {% set sku_total = initial_rows|map(attribute='base_code')|unique|list|length %}
       {% set page_count = ((initial_rows|length / page_size)|round(0, 'ceil'))|int %}
-      <span class="hint" id="catalogCount">{{ sku_total }} SKU{{ 's' if sku_total != 1 }}</span>
+      <div class="pg-head-tools">
+        <span class="hint" id="catalogCount">{{ sku_total }} SKU{{ 's' if sku_total != 1 }}</span>
+        <a href="{{ url_for('admin.export_products') }}" class="btn btn-ghost btn-sm" target="_blank" data-generate-file>Export Excel</a>
+        <button type="button" class="btn btn-ghost btn-sm" id="openProductImportBtn">Import CSV</button>
+      </div>
     </div>
     {% if catalog %}
     <div data-smart-table data-fit-to=".pg-aside > .card" data-page-size="{{ page_size }}" data-count-target="catalogCount" data-count-label="SKU"
-      data-count-distinct>
+      data-count-distinct data-no-export>
       <div class="table-toolbar">
         <div class="table-search">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -176,7 +181,7 @@
                   {{ m.product_thumb(p.image_path, p.item_name) }}
                   <div>
                     <div class="item-name">{{ p.item_name }}</div>
-                    <div class="item-sub mono"><span>{{ p.sku }}</span><span class="item-sub-unit">{{ p.unit }}</span></div>
+                    <div class="item-sub mono"><span>{{ p.sku }}</span>{{ m.copy_btn(p.sku, "SKU") }}<span class="item-sub-unit">{{ p.unit }}</span></div>
                     <div class="item-sub item-sub-badge">
                       {{ m.variant_badge(p.variant) }}
                     </div>
@@ -184,14 +189,14 @@
                 </div>
               </td>
               <td class="mobile-fold" data-label="Variant">{{ m.variant_badge(p.variant) }}</td>
-              <td class="mono text-soft mobile-fold" data-label="Unit" style="white-space:nowrap;">{{ p.unit }}</td>
+              <td class="mono text-soft mobile-fold" data-label="Unit" data-nowrap>{{ p.unit }}</td>
               <td class="num mono" data-label="Price">{{ p.price|peso }}</td>
               <td class="num mono" data-label="Total stock">{{ p.total_stock }}</td>
               <td data-label="" class="mobile-inline-action">
-                <button type="button" class="btn btn-ghost btn-sm" data-call="openEditProduct"
+                <button type="button" class="btn btn-ghost btn-sm btn-icon" data-tip="Edit" aria-label="Edit" data-call="openEditProduct" data-row-primary
                   data-sku="{{ p.sku }}" data-item-name="{{ p.item_name }}" data-variant="{{ p.variant }}"
                   data-unit="{{ p.unit }}" data-price="{{ p.price }}"
-                  data-image-url="{{ url_for('static', filename=p.image_path) if p.image_path else '' }}">Edit</button>
+                  data-image-url="{{ url_for('static', filename=p.image_path) if p.image_path else '' }}">{{ m.row_icon('edit') }}<span class="btn-icon-label">Edit</span></button>
               </td>
             </tr>
             {% endfor %}
@@ -277,33 +282,25 @@
         <button type="submit" class="btn btn-accent btn-cta">Add to catalog</button>
       </form>
     </div>
+  </div>
+</div>
 
-    {# Bulk CSV import/export; same columns as the single-product form. #}
-    <details class="card card-pad pg-disclosure">
-      <summary>
-        <span>Bulk import / export (CSV)</span>
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6" /></svg>
-      </summary>
-      <div class="pg-body">
-        <p class="pg-note">
-          Export the catalog, edit it in a spreadsheet, then import it back.
-        </p>
-        <div class="form-row">
-          <div class="field">
-            <label for="csvFile">CSV file</label>
-            <input type="file" id="csvFile" name="csv_file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" form="importProductsForm" required>
-          </div>
-          <div class="field csv-actions">
-            <button type="submit" form="importProductsForm" class="btn btn-accent">Upload CSV</button>
-            <a href="{{ url_for('admin.export_products') }}" class="btn btn-ghost" target="_blank" data-generate-file>Download Excel</a>
-          </div>
-        </div>
+<div id="importProductsOverlay" class="pg-overlay">
+  <div class="card card-pad dlg-w-440">
+    <h2>Import products</h2>
+    <p class="pg-note">Export the catalog, edit it in a spreadsheet, then upload it here.</p>
+    <form method="POST" action="{{ url_for('admin.import_products') }}" enctype="multipart/form-data" id="importProductsForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label for="csvFile">CSV or Excel file</label>
+        <input type="file" id="csvFile" name="csv_file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
         <div class="help">Columns: base_code, item_name, variant, unit, price.</div>
-        <form method="POST" action="{{ url_for('admin.import_products') }}" enctype="multipart/form-data" id="importProductsForm">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        </form>
       </div>
-    </details>
+      <div class="pg-actions">
+        <button type="button" class="btn btn-ghost" data-close-overlay>Cancel</button>
+        <button type="submit" class="btn btn-accent">Upload</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -608,6 +605,15 @@
 
       openOverlay(overlay);
     };
+
+    var importOverlay = document.getElementById('importProductsOverlay');
+    document.getElementById('openProductImportBtn').addEventListener('click', function () { openOverlay(importOverlay); });
+    importOverlay.addEventListener('click', function (e) {
+      if (e.target === importOverlay || (e.target.closest && e.target.closest('[data-close-overlay]'))) closeOverlay(importOverlay);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && importOverlay.style.display !== 'none') closeOverlay(importOverlay);
+    });
 
     cancelBtn.addEventListener('click', function () { closeOverlay(overlay); });
     overlay.addEventListener('click', function (e) {

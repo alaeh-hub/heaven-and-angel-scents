@@ -1,4 +1,5 @@
-{% extends "base.html" %}
+{% extends "base.html" %}
+
 {# Sales history #}
 {% import "_empty.html" as empty %}
 {% import "_macros.html" as m %}
@@ -87,9 +88,9 @@
             <td data-label="" class="mobile-detail">
               <div class="sh-actions">
                 {{ m.receipt_button(s, 'admin.sale_receipt') }}
-                <button type="button" class="btn btn-ghost btn-sm void-sale-btn"
+                <button type="button" class="btn btn-ghost btn-sm btn-icon void-sale-btn" data-tip="Void" aria-label="Void"
                   data-url="{{ url_for('admin.void_sale_route', sale_id=s.sale_id) }}"
-                  data-label="{{ s.sale_type }} of {{ s.qty_sold }}{{ ' mL' if s.unit == 'BULK' }} × {{ s.item_name }} ({{ s.branch_name }}, {{ s.sold_at.strftime('%b %d') }})">Void</button>
+                  data-label="{{ s.sale_type }} of {{ s.qty_sold }}{{ ' mL' if s.unit == 'BULK' }} × {{ s.item_name }} ({{ s.branch_name }}, {{ s.sold_at.strftime('%b %d') }})">{{ m.row_icon('void') }}<span class="btn-icon-label">Void</span></button>
               </div>
             </td>
             <td data-label="" class="mobile-toggle-row">

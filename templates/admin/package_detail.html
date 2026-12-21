@@ -1,4 +1,5 @@
-{% extends "base.html" %}
+{% extends "base.html" %}
+
 {# Admin: one package and its items #}
 {% import "_empty.html" as empty %}
 {% import "_macros.html" as m %}
@@ -88,10 +89,11 @@
             {# form[data-confirm] gets a confirm() prompt from main.js. #}
             <form method="POST" action="{{ url_for('admin.remove_package_item', package_id=pkg.package_id) }}"
               data-preserve-scroll
-              data-confirm="{{ ('This is the last product in \"' ~ pkg.package_name ~ '\". Removing it will delete the whole package. Are you sure?') if items|length == 1 else ('Remove ' ~ item.item_name ~ ' from this package?') }}">
+              {% if items|length == 1 %}data-confirm="{{ 'This is the last product in \"' ~ pkg.package_name ~ '\". Removing it will delete the whole package. Are you sure?' }}"
+              {% else %}data-undo="Removed {{ item.item_name }} from the package"{% endif %}>
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="package_item_id" value="{{ item.package_item_id }}">
-              <button type="submit" class="btn btn-ghost btn-sm">Remove</button>
+              <button type="submit" class="btn btn-ghost btn-sm btn-icon" data-tip="Remove" aria-label="Remove">{{ m.row_icon('trash') }}<span class="btn-icon-label">Remove</span></button>
             </form>
           </td>
         </tr>

@@ -65,7 +65,7 @@
     <a class="tab {{ 'active' if sort == 'oldest' }}" href="{{ url_for('admin.credit_purchases', branch_id=branch_filter if branch_filter != 'all' else None, sort='oldest') }}">Oldest first</a>
   </div>
   {% if rows %}
-  <div data-smart-table data-page-size="10">
+  <div data-smart-table data-page-size="10" data-bulk data-bulk-action="Mark paid">
     <div class="table-toolbar">
       <div class="table-search">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
@@ -101,7 +101,7 @@
             <td class="num" data-label="Total owed">{{ r.total_amount|peso }}</td>
             <td class="tnum text-soft" data-label="Owed since">{{ r.oldest_at.strftime('%b %d, %Y') }}<br><span class="text-faint" style="font-size:var(--text-xs);">{{ 'today' if r.days_owed == 0 else r.days_owed ~ ' days' }}</span></td>
             <td class="num" data-label="Action">
-              <form method="POST" action="{{ url_for('admin.settle_credit_buyer') }}" style="margin:0;" data-no-soft-submit
+              <form method="POST" action="{{ url_for('admin.settle_credit_buyer') }}" class="m-0" data-no-soft-submit data-bulk-form
                 data-confirm-dialog="Mark as paid?" data-confirm-detail="{{ (r.buyer_name or 'No name') }} paid {{ r.total_amount|peso }} at {{ r.branch_name }}." data-confirm-ok="Mark paid">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="branch_id" value="{{ r.branch_id }}">

@@ -1,6 +1,8 @@
-{% extends "base.html" %}
+{% extends "base.html" %}
+
 {# Admin: users and roles #}
 {% import "_empty.html" as empty %}
+{% import "_macros.html" as m %}
 {% block title %}Accounts{% endblock %}
 {% block heading %}Accounts{% endblock %}
 
@@ -90,11 +92,11 @@
                   <form method="POST" action="{{ url_for('admin.reset_user_password', user_id=a.user_id) }}"
                         data-confirm="Reset this account's password? A new temporary password will be generated and shown once.">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button class="btn btn-ghost btn-sm" type="submit">Reset password</button>
+                    <button class="btn btn-ghost btn-sm btn-icon" data-tip="Reset password" aria-label="Reset password" type="submit">{{ m.row_icon('key') }}<span class="btn-icon-label">Reset password</span></button>
                   </form>
                   <form method="POST" action="{{ url_for('admin.toggle_user', user_id=a.user_id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button class="btn btn-ghost btn-sm" type="submit">{{ 'Deactivate' if a.is_active else 'Reactivate' }}</button>
+                    {% set tg = 'Deactivate' if a.is_active else 'Reactivate' %}<button class="btn btn-ghost btn-sm btn-icon" data-tip="{{ tg }}" aria-label="{{ tg }}" type="submit">{{ m.row_icon('power') }}<span class="btn-icon-label">{{ tg }}</span></button>
                   </form>
                 </div>
               </td>
