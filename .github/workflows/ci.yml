@@ -67,7 +67,9 @@ jobs:
           python-version: "3.12"
 
       - name: pip-audit
-        run: python -m pip install pip-audit && pip-audit -r requirements.txt
+        # CVE-2026-137940: Pillow ImageMath divide/modulo crash; no fixed release yet and
+        # the app never uses ImageMath (docs/DECISIONS.md). Remove once Pillow ships a fix.
+        run: python -m pip install pip-audit && pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
