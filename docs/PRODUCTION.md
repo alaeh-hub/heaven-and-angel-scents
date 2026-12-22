@@ -24,6 +24,7 @@ notice. If nothing is needed, say "No server action needed."
 Every push to `main` that passes CI triggers `.github/workflows/deploy.yml`, which on the server:
 `git pull` → pre-deploy database dump (`backups/pre_deploy_*.sql.gz`) → `pip install -r requirements.txt`
 → `npm ci && npm run build` for `public-site/` → `mysql < schema.sql` → `systemctl restart` → health check.
+If any step after the code update fails (including the health check), the deploy puts the previous code back, reinstalls its packages, restarts and checks health again. The database is **not** restored automatically (the schema step only adds things, so the old code still runs); restore the pre-deploy dump by hand if data is damaged.
 
 So these need **no manual step**: Python/template/JS code changes, new pip packages, public-site changes,
 additive and re-runnable `schema.sql` changes (new tables, new columns, seed rows with safe `INSERT IGNORE`).
@@ -46,7 +47,8 @@ The restart in the deploy also reloads code.
 | affects **backups or restore** (new table/file, format change, new password) | remind them to take a manual "Email backup now" first, and to keep `BACKUP_ZIP_PASSWORD` unchanged unless they accept old `.enc` files will not open. |
 | changes the **login/session/security settings** (SECRET_KEY, cookie flags, session hours) | warn that changing `SECRET_KEY` logs everyone out, then restart. |
 | changes **CSP, TLS, domain or the partner-portal slug** | give the nginx/`.env` changes and the new public URL to check. |
-| is **risky to roll back** (data format changes) | say how to roll back: the pre-deploy dump in `backups/`, and re-run the Deploy workflow on an earlier commit from the Actions tab. |
+| is **risky to roll back** (data format changes) | say how to roll back: the pre-deploy dump in `backups/`, and re-run the Deploy workflow on an earlier commit from the Actions tab. A failed deploy already returns the code to the previous release by itself. |
+| sets **`ERROR_ALERT_EMAIL`** (optional) | add it to `.env` and restart. Without it, server-error alerts go to the backup inbox, then the inquiry inbox. Needs the `MAIL_*` settings. |
 
 ## Things that look like server work but are NOT
 - Editing `.env.example`, README or docs: no server action.

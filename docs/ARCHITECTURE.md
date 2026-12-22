@@ -19,6 +19,7 @@ Browser ── nginx (TLS) ── gunicorn (1 worker, gevent-websocket) ── F
 - `wsgi.py` (production) and `app.py` (local) start `heaven_angel/app.py`, the app factory: config, security
   headers (Talisman/CSP), CSRF, rate limits, blueprints, background workers.
 - `heaven_angel/config.py` — settings from `.env`; `ProductionConfig` forces unsafe/test options off.
+- `heaven_angel/template_helpers.py` — the error pages: HTML with a reference code for people, JSON for fetch/API calls, one friendly page for every other HTTP error. An unexpected 500 also calls `services/error_alerts.py` (throttled email to the admin, no form data in it).
 - `heaven_angel/db.py` — pooled MySQL: `query`, `execute`, `transaction()` (all-or-nothing multi-table writes).
 - `heaven_angel/routes/` — one blueprint per audience: `admin/` (one module per feature), `branch/`, `portal/`
   (public, slug-gated JSON API plus the built React pages), `auth.py`, `scan.py`, `ai.py`, `ai_tools/`.

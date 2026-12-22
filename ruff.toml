@@ -1,5 +1,15 @@
 target-version = "py312"
 
 [lint]
-select = ["E", "F", "W"]
-ignore = ["E501"]
+# E/F/W: style and real errors. B: likely bugs. S: security smells.
+select = ["E", "F", "W", "B", "S"]
+ignore = [
+    "E501",
+    "B905",  # zip() without strict= is intended here
+    "S101",  # assert is fine in tests and guards
+    "S608",  # SQL is built from fixed fragments; values are always parameters
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["S", "B904"]
+"scripts/*" = ["S"]

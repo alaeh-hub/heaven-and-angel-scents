@@ -219,7 +219,7 @@ def parse_sales_import_workbook(file_storage):
         wb = load_workbook(file_storage, data_only=True, read_only=True)
     except Exception:
         raise ValidationError(
-            "That doesn't look like a valid .xlsx file — download the template and fill that in.")
+            "That doesn't look like a valid .xlsx file — download the template and fill that in.") from None
 
     ws = wb[SHEET_NAME] if SHEET_NAME in wb.sheetnames else wb.worksheets[0]
     rows = []
@@ -257,7 +257,7 @@ def _parse_import_date(raw):
                 picked = datetime.datetime.strptime(raw, "%Y-%m-%d").date()
             except ValueError:
                 raise ValidationError(
-                    "Sale Date must be YYYY-MM-DD, or blank for today.")
+                    "Sale Date must be YYYY-MM-DD, or blank for today.") from None
     if picked > today:
         raise ValidationError("Sale Date can't be in the future.")
     return datetime.datetime.combine(picked, now.time())
@@ -367,7 +367,7 @@ def import_sales_rows(branch_id, raw_rows, user_id):
     for item in parsed:
         if item["receipt"]:
             groups.setdefault(item["receipt"], []).append(item)
-    for label, members in groups.items():
+    for _label, members in groups.items():
         first = members[0]
         if len(members) > MAX_ORDER_LINES:
             errors.append(f"Receipt '{first['receipt_label']}' has {len(members)} rows; "

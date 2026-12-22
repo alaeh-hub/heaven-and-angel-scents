@@ -345,6 +345,7 @@ The app reads configuration from environment variables and a local `.env` file w
 - `GEMINI_API_KEY` and `GEMINI_MODEL` for the AI assistant, plus `AI_CHAT_RATE_LIMIT`
 - `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_DEFAULT_SENDER`, `PARTNER_INQUIRY_NOTIFY_EMAIL`
 - `DIGEST_NOTIFY_EMAIL` (daily summary recipient; defaults to the backup address, then the inquiry address), `DIGEST_LINK_BASE` (site address for the summary's buttons; defaults to `https://DOMAIN`) and `DIGEST_SCHEDULER` (set 0 to stop the daily summary thread in a process)
+- `ERROR_ALERT_EMAIL` (who is emailed about unexpected server errors; defaults to the backup address, then the inquiry address) and `ERROR_ALERT_MIN_INTERVAL_SECONDS` (the same error is mailed at most once per this many seconds, default 600)
 - `BACKUP_NOTIFY_EMAIL` (defaults to the partner-inquiry notification address), `BACKUP_EMAIL_MAX_MB` (attachment limit), and `BACKUP_SCHEDULER` (disable scheduled backup checks in a process)
 - `BACKUP_ZIP_PASSWORD` = passphrase (12+ characters) that encrypts the emailed backup; required for backup emails to be sent
 - `PORTAL_CONTACT_PHONE`, `PORTAL_CONTACT_EMAIL`, `PORTAL_CONTACT_VIBER`, `PORTAL_CONTACT_MESSENGER_URL`, `PORTAL_REPLY_TIME` — optional contact details shown on the public portal

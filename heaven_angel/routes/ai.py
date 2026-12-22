@@ -1,6 +1,7 @@
 import datetime
 import decimal
 import json
+import time
 
 import requests
 from flask import (Blueprint, abort, current_app, flash, jsonify,
@@ -35,6 +36,10 @@ GEMINI_URL_TMPL = "https://generativelanguage.googleapis.com/v1beta/models/{mode
 
 # Cap on tool rounds: stops a runaway tool loop (and API cost).
 MAX_TOOL_ROUNDS = 6
+# A rate-limit or server blip gets one more try after a short wait (2 x 20s timeout stays under the worker limit).
+GEMINI_ATTEMPTS = 2
+GEMINI_RETRY_STATUSES = (429, 500, 502, 503, 504)
+GEMINI_RETRY_DELAY = 1.5
 
 SYSTEM_PROMPT = """You are "Halo", a helper built into the internal inventory \
 system for Heaven & Angel Scents, a perfume brand with an HQ warehouse and retail branches.
@@ -156,19 +161,32 @@ def _call_gemini_raw(payload):
     try:
         # Serialize with _json_default (Decimal/date); json= can't take default=.
         body = json.dumps(payload, default=_json_default)
-        resp = requests.post(
-            GEMINI_URL_TMPL.format(model=model),
-            headers={"Content-Type": "application/json",
-                     "x-goog-api-key": api_key},
-            data=body,
-            timeout=20,
-        )
-        resp.raise_for_status()
-        return resp.json(), None
-    except requests.RequestException:
-        return None, "Couldn't reach the AI service. Please try again in a moment."
-    except ValueError:
+    except (TypeError, ValueError):
         return None, "The AI service returned an unexpected response."
+    for attempt in range(1, GEMINI_ATTEMPTS + 1):
+        try:
+            resp = requests.post(
+                GEMINI_URL_TMPL.format(model=model),
+                headers={"Content-Type": "application/json",
+                         "x-goog-api-key": api_key},
+                data=body,
+                timeout=20,
+            )
+            if resp.status_code in GEMINI_RETRY_STATUSES and attempt < GEMINI_ATTEMPTS:
+                time.sleep(GEMINI_RETRY_DELAY * attempt)
+                continue
+            resp.raise_for_status()
+            return resp.json(), None
+        except (requests.ConnectionError, requests.Timeout):
+            if attempt < GEMINI_ATTEMPTS:
+                time.sleep(GEMINI_RETRY_DELAY * attempt)
+                continue
+            return None, "Couldn't reach the AI service. Please try again in a moment."
+        except requests.RequestException:
+            return None, "Couldn't reach the AI service. Please try again in a moment."
+        except ValueError:
+            return None, "The AI service returned an unexpected response."
+    return None, "Couldn't reach the AI service. Please try again in a moment."
 
 
 def _run_agent(system_instruction, contents, tools, ctx):

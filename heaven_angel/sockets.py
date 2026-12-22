@@ -26,6 +26,8 @@ Scopes in use (kept intentionally coarse):
   branches       a branch was added
   users          a login account was added/toggled/reset
 """
+import logging
+
 from flask import request, session
 from flask_socketio import join_room
 
@@ -55,8 +57,8 @@ def _kick(table, key):
     for socket_sid in list(table.get(key, ())):
         try:
             socketio.server.disconnect(socket_sid, namespace="/")
-        except Exception:
-            pass
+        except Exception:  # already gone: nothing to disconnect
+            logging.getLogger(__name__).debug("Socket %s was already disconnected", socket_sid)
     table.pop(key, None)
 
 

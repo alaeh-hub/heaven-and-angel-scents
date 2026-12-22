@@ -74,7 +74,7 @@ def _save_product_image(file_storage):
             img.load()
             actual_format = img.format
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
-        raise ValidationError("That file isn't a valid image.")
+        raise ValidationError("That file isn't a valid image.") from None
     finally:
         stream.seek(0)
 

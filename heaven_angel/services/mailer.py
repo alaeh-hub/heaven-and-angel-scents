@@ -451,7 +451,7 @@ def size_text(num_bytes):
     return f"{num_bytes / 1024 / 1024:.1f} MB"
 
 
-BACKUP_PASSWORD_HELP = ("BACKUP_ZIP_PASSWORD isn't set (12+ characters), so no backup is emailed: the backup holds "
+BACKUP_PASSWORD_HELP = ("BACKUP_ZIP_PASSWORD isn't set (12+ characters), so no backup is emailed: the backup holds "  # noqa: S105
                         "password hashes and customer data and is only sent encrypted. Add it to .env and restart.")
 
 

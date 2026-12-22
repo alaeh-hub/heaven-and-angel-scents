@@ -142,7 +142,7 @@ def business_now():
             total_minutes = -total_minutes
         business_timezone = timezone(timedelta(minutes=total_minutes))
     except (TypeError, ValueError):
-        raise ValueError("BUSINESS_TIMEZONE_OFFSET must use the ±HH:MM format.")
+        raise ValueError("BUSINESS_TIMEZONE_OFFSET must use the ±HH:MM format.") from None
     return datetime.now(business_timezone).replace(tzinfo=None)
 
 
@@ -156,7 +156,7 @@ def parse_positive_int(raw, field_label="Value"):
     try:
         value = int(str(raw).strip())
     except (TypeError, ValueError):
-        raise ValidationError(f"{field_label} must be a whole number.")
+        raise ValidationError(f"{field_label} must be a whole number.") from None
     if value <= 0:
         raise ValidationError(f"{field_label} must be greater than zero.")
     return value
@@ -167,7 +167,7 @@ def parse_non_negative_int(raw, field_label="Value"):
     try:
         value = int(str(raw).strip())
     except (TypeError, ValueError):
-        raise ValidationError(f"{field_label} must be a whole number.")
+        raise ValidationError(f"{field_label} must be a whole number.") from None
     if value < 0:
         raise ValidationError(f"{field_label} can't be negative.")
     return value
@@ -193,7 +193,7 @@ def parse_non_negative_decimal(raw, field_label="Value"):
     try:
         value = decimal.Decimal(str(raw).strip())
     except (TypeError, ValueError, decimal.InvalidOperation):
-        raise ValidationError(f"{field_label} must be a valid number.")
+        raise ValidationError(f"{field_label} must be a valid number.") from None
     if not value.is_finite():
         raise ValidationError(f"{field_label} must be a valid number.")
     if value < 0:
@@ -210,7 +210,7 @@ def parse_positive_decimal(raw, field_label="Value"):
     try:
         value = decimal.Decimal(str(raw).strip())
     except (TypeError, ValueError, decimal.InvalidOperation):
-        raise ValidationError(f"{field_label} must be a valid number.")
+        raise ValidationError(f"{field_label} must be a valid number.") from None
     if not value.is_finite():
         raise ValidationError(f"{field_label} must be a valid number.")
     if value <= 0:
@@ -279,7 +279,7 @@ def parse_optional_id(raw, field_label="Value"):
     try:
         value = int(raw)
     except (TypeError, ValueError):
-        raise ValidationError(f"{field_label} is invalid.")
+        raise ValidationError(f"{field_label} is invalid.") from None
     if value <= 0:
         raise ValidationError(f"{field_label} is invalid.")
     return value
@@ -361,7 +361,7 @@ def parse_past_date(raw, field_label="Date"):
         try:
             picked = datetime.strptime(raw, "%Y-%m-%d").date()
         except ValueError:
-            raise ValidationError(f"{field_label} isn't a valid date.")
+            raise ValidationError(f"{field_label} isn't a valid date.") from None
         if picked > today:
             raise ValidationError(f"{field_label} can't be in the future.")
     return datetime.combine(picked, now.time())

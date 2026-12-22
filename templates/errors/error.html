@@ -57,6 +57,7 @@
   <main class="error-shell">
     <div class="code">{{ code }}</div>
     <h2>{{ message }}</h2>
+    {% if request_id %}<p class="muted">Reference: <code>{{ request_id }}</code></p>{% endif %}
     <a class="btn btn-primary" href="{{ url_for('auth.index') }}">Back to home</a>
   </main>
 </body>

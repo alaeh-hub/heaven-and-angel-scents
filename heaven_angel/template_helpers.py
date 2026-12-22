@@ -1,10 +1,20 @@
 """Jinja filters/globals and the shared error pages."""
 import decimal
 
-from flask import render_template
+from flask import g, has_request_context, jsonify, render_template, request
 from mysql.connector.errors import PoolError
+from werkzeug.exceptions import HTTPException
 
 from heaven_angel import utils
+from heaven_angel.services import error_alerts
+
+_HTTP_MESSAGES = {
+    405: "That action isn't allowed on this page.",
+    408: "The request took too long. Please try again.",
+    413: "That upload is too large.",
+    415: "That file type isn't supported.",
+    503: "The system is busy right now. Please try again in a moment.",
+}
 
 
 def peso(value):
@@ -38,10 +48,27 @@ def register_template_helpers(app):
     app.jinja_env.globals["product_avatar"] = utils.product_avatar
 
 
+def _wants_json():
+    """True for fetch/API callers, which cannot show an HTML error page."""
+    path = request.path
+    if "/api/" in path or path.startswith(("/ai/chat", "/ai/drafts", "/quick-search", "/scan/")):
+        return True
+    if request.is_json:
+        return True
+    best = request.accept_mimetypes.best_match(["text/html", "application/json"])
+    return best == "application/json" and request.accept_mimetypes[best] > request.accept_mimetypes["text/html"]
+
+
 def register_error_handlers(app):
-    """Register the error pages."""
+    """Register the error pages (HTML for people, JSON for fetch/API calls)."""
     def _error_page(code, message, headers=None):
-        response = render_template("errors/error.html", code=code, message=message), code
+        request_id = g.get("request_id", "") if has_request_context() else ""
+        if has_request_context() and _wants_json():
+            body = jsonify(error=message, message=message, request_id=request_id)
+            response = (body, code)
+        else:
+            response = (render_template("errors/error.html", code=code, message=message,
+                                        request_id=request_id), code)
         return response + (headers,) if headers else response
 
     @app.errorhandler(400)
@@ -63,9 +90,23 @@ def register_error_handlers(app):
     @app.errorhandler(PoolError)
     def pool_exhausted(e):
         app.logger.error("Database connection pool exhausted: %s", e)
+        error_alerts.notify_server_error(e)
         return _error_page(503, "The system is busy right now. Please try again in a moment.",
                            {"Retry-After": "5"})
 
+    @app.errorhandler(HTTPException)
+    def other_http_error(e):
+        """405, 413, 408 and the rest: a friendly page; redirects pass through."""
+        code = e.code or 500
+        if code < 400:
+            return e
+        if code in _HTTP_MESSAGES:
+            return _error_page(code, _HTTP_MESSAGES[code])
+        return _error_page(code, "That request couldn't be completed.")
+
     @app.errorhandler(500)
     def server_error(e):
+        # Flask already logged the traceback (with the request ID). Never show it.
+        original = getattr(e, "original_exception", None) or e
+        error_alerts.notify_server_error(original)
         return _error_page(500, "Something went wrong on our end.")

@@ -89,8 +89,35 @@ jobs:
           else echo "No virtualenv (venv or .venv) in $APP_DIR" >&2; exit 1; fi
 
           # Deploy exactly the commit CI tested, not whatever main is now.
+          PREV="$(git rev-parse HEAD)"
           git fetch origin
           git merge --ff-only "$SHA"
+
+          # From here on, any failure (including the health check below) puts the
+          # previous code back and restarts it. The database is NOT restored: the
+          # schema step only adds things, so the old code runs on it. If data is
+          # damaged, restore the pre-deploy dump by hand (docs/PRODUCTION.md).
+          roll_back() {
+            status=$?
+            [ "$status" -eq 0 ] && return 0
+            trap - EXIT
+            set +e
+            echo "Deploy failed (exit $status); putting the previous release back: $PREV" >&2
+            git reset --hard "$PREV"
+            "$VENV/bin/pip" install -q -r requirements.txt
+            (cd public-site && npm ci --no-audit --no-fund && npm run build)
+            sudo systemctl restart "$SERVICE"
+            for i in $(seq 1 30); do
+              if [ "$(curl -fsS --max-time 5 "$HEALTH_URL" 2>/dev/null)" = "ok" ]; then
+                echo "previous release is running again; the new release was NOT deployed" >&2
+                exit "$status"
+              fi
+              sleep 2
+            done
+            echo "previous release did not come back either: check the server now" >&2
+            exit "$status"
+          }
+          trap roll_back EXIT
 
           # Pre-deploy DB dump; the size check rejects an empty failed dump.
           mkdir -p backups

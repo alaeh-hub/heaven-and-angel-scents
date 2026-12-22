@@ -307,7 +307,7 @@ def read_backup_sql(path):
             info = zf.getinfo("database.sql")
         except KeyError:
             zf.close()
-            raise RestoreError("That zip has no database.sql in it - it doesn't look like a backup made here.")
+            raise RestoreError("That zip has no database.sql in it - it doesn't look like a backup made here.") from None
         if info.file_size > _MAX_SQL_BYTES:
             zf.close()
             raise RestoreError("That backup is larger than the restore limit.")
@@ -319,7 +319,7 @@ def read_backup_sql(path):
     try:
         return head.decode("utf-8"), None
     except UnicodeDecodeError:
-        raise RestoreError("That file isn't a backup (it isn't a zip or a UTF-8 SQL file).")
+        raise RestoreError("That file isn't a backup (it isn't a zip or a UTF-8 SQL file).") from None
 
 
 def prepare_restore(path):

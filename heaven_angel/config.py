@@ -9,7 +9,7 @@ load_dotenv()
 basedir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Local development only; app.py refuses to boot with it outside DEBUG.
-INSECURE_DEFAULT_SECRET_KEY = "dev-secret-key-change-me"
+INSECURE_DEFAULT_SECRET_KEY = "dev-secret-key-change-me"  # noqa: S105 (refused outside DEBUG)
 
 
 
@@ -90,6 +90,10 @@ class Config:
 
     # Backup email recipient (falls back to the inquiry inbox); max attachment size in MB.
     BACKUP_NOTIFY_EMAIL = os.environ.get("BACKUP_NOTIFY_EMAIL", "")
+    # Unexpected server errors are emailed here (falls back to the backup inbox, then the inquiry inbox).
+    ERROR_ALERT_EMAIL = os.environ.get("ERROR_ALERT_EMAIL", "")
+    # The same kind of error is mailed at most once per this many seconds.
+    ERROR_ALERT_MIN_INTERVAL_SECONDS = float(os.environ.get("ERROR_ALERT_MIN_INTERVAL_SECONDS", 600))
     # Daily summary email recipient (falls back to the backup inbox, then the inquiry inbox).
     DIGEST_NOTIFY_EMAIL = os.environ.get("DIGEST_NOTIFY_EMAIL", "")
     # Site address the summary's buttons open (e.g. https://app.example.com); falls back to DOMAIN.
