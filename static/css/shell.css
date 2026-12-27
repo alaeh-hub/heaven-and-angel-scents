@@ -25,7 +25,7 @@
         height: 38px;
         border: var(--border-width-strong) solid var(--border-strong);
         background: var(--surface);
-        border-radius: 999px;
+        border-radius: var(--radius);
         cursor: pointer;
         color: var(--ink-faint);
         box-shadow: var(--shadow-sm);
@@ -118,7 +118,7 @@
         justify-content: space-between;
         padding: var(--space-sm) var(--space-md);
         border-bottom: 1px solid var(--border);
-        font-size: 12.5px;
+        font-size: var(--text-xs);
         font-weight: 700;
         color: var(--ink);
     }
@@ -127,7 +127,7 @@
         background: none;
         border: none;
         color: var(--ink-faint);
-        font-size: 11.5px;
+        font-size: var(--text-2xs);
         cursor: pointer;
     }
 
@@ -145,12 +145,12 @@
         gap: var(--space-3xs);
         padding: var(--space-lg) var(--space-sm);
         text-align: center;
-        font-size: 12.5px;
+        font-size: var(--text-xs);
         color: var(--ink-faint);
     }
 
     .notif-empty strong {
-        font-size: 13.5px;
+        font-size: var(--text-sm);
         font-weight: 600;
         color: var(--ink);
     }
@@ -160,7 +160,7 @@
         gap: var(--space-xs);
         padding: var(--space-xs) var(--space-xs);
         border-radius: 8px;
-        font-size: 12.5px;
+        font-size: var(--text-xs);
         color: var(--ink);
     }
 
@@ -196,91 +196,77 @@
         margin-top: var(--space-3xs);
     }
 
-    /* ---- Halo (floating AI assistant widget) ----
+    /* ---- Halo (AI assistant): a button in the top bar opens this panel ----
        Global chrome on every signed-in page; swapContent() only replaces .content, so
        its open state and log survive navigation like the notification bell. */
-    .halo-widget {
-        position: fixed;
-        right: 20px;
-        bottom: 20px;
-        z-index: 900;
-    }
 
-    /* On the full chat page the chat is the page, so the floating button and panel are
-       hidden. Follows soft nav since it checks page content, not the address. */
+    /* The full chat page is the chat already. The button keeps its place, so the bar does not move. */
     body:has(.chat-back) .halo-widget {
         display: none;
     }
 
-    .halo-fab {
-        position: relative;
-        width: 56px;
-        height: 56px;
-        border-radius: 50%;
-        border: none;
-        background: var(--accent);
-        color: var(--gold-contrast);
-        box-shadow: var(--shadow-md);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        transition: background 0.15s ease, transform 0.1s ease;
+    body:has(.chat-back) .halo-toggle {
+        visibility: hidden;
     }
 
-    .halo-fab:hover {
-        background: var(--accent-ink);
+    .theme-toggle.halo-toggle {
+        width: auto;
+        gap: var(--space-xs);
+        padding: 0 var(--space-sm);
+        font: inherit;
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--ink);
+        white-space: nowrap;
     }
 
-    .halo-fab:active {
-        transform: scale(0.94);
+    .theme-toggle.halo-toggle svg {
+        position: static;
+        flex: none;
+        color: var(--accent-ink);
     }
 
-    .halo-fab-icon {
+    .theme-toggle.halo-toggle[aria-expanded="true"] {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+    }
+
+    /* Dot on the button when Halo answered while the panel was closed. */
+    .halo-toggle-badge {
         position: absolute;
-        width: 24px;
-        height: 24px;
-        transition: opacity 0.15s ease, transform 0.15s ease;
-    }
-
-    .js .halo-fab-icon-close {
-        opacity: 0;
-        transform: rotate(-45deg) scale(0.6);
-    }
-
-    .js .halo-widget.open .halo-fab-icon-chat {
-        opacity: 0;
-        transform: rotate(45deg) scale(0.6);
-    }
-
-    .halo-widget.open .halo-fab-icon-close {
-        opacity: 1;
-        transform: rotate(0) scale(1);
-    }
-
-    /* Unread-style dot (like .notif-badge) on the closed bubble when Halo has unseen output. */
-    .halo-fab-badge {
-        position: absolute;
-        top: 2px;
-        right: 2px;
-        width: 12px;
-        height: 12px;
+        top: calc(var(--space-2xs) * -1);
+        right: calc(var(--space-2xs) * -1);
+        width: 0.75rem;
+        height: 0.75rem;
         border-radius: 50%;
         background: var(--danger);
         box-shadow: 0 0 0 2px var(--surface);
         display: none;
     }
 
-    .halo-widget.has-unread:not(.open) .halo-fab-badge {
+    .halo-toggle.has-unread .halo-toggle-badge {
         display: block;
+    }
+
+    /* Narrow laptops: the icon alone. */
+    @media (max-width: 1180px) {
+        .halo-toggle-label {
+            display: none;
+        }
+
+        .theme-toggle.halo-toggle {
+            width: 2.375rem;
+            padding: 0;
+        }
     }
 
     .halo-panel {
         position: fixed;
-        right: 20px;
-        bottom: 90px;
+        z-index: 900;
+        top: 4.75rem;
+        right: var(--space-lg);
         width: min(23.75rem, calc(100% - var(--space-xl)));
-        height: min(35rem, calc(100dvh - 7.5rem));
+        height: min(35rem, calc(100dvh - 6rem));
         background: var(--surface);
         border: var(--border-width-strong) solid var(--border-strong);
         border-radius: var(--radius, 14px);
@@ -288,7 +274,7 @@
         display: flex;
         flex-direction: column;
         overflow: hidden;
-        transform-origin: bottom right;
+        transform-origin: top right;
     }
 
     .halo-panel[hidden] {
@@ -298,7 +284,7 @@
     @keyframes halo-panel-in {
         from {
             opacity: 0;
-            transform: translateY(10px) scale(0.97);
+            transform: translateY(-8px) scale(0.98);
         }
 
         to {
@@ -364,13 +350,13 @@
     }
 
     .halo-panel-name {
-        font-size: 13.5px;
+        font-size: var(--text-sm);
         font-weight: 700;
         color: var(--ink);
     }
 
     .halo-panel-sub {
-        font-size: 11px;
+        font-size: var(--text-2xs);
         color: var(--ink-faint);
         overflow: hidden;
         text-overflow: ellipsis;
@@ -416,7 +402,7 @@
     }
 
     .halo-empty p {
-        font-size: 12.5px;
+        font-size: var(--text-xs);
         color: var(--ink-faint);
         line-height: 1.55;
         margin: 0 0 var(--space-md);
@@ -430,7 +416,7 @@
 
     .halo-suggestion {
         font-family: inherit;
-        font-size: 12px;
+        font-size: var(--text-2xs);
         font-weight: 500;
         color: var(--ink-soft);
         background: var(--surface-2);
@@ -465,7 +451,7 @@
     .halo-msg {
         padding: var(--space-xs) var(--space-sm);
         border-radius: 12px;
-        font-size: 12.8px;
+        font-size: var(--text-xs);
         line-height: 1.5;
         white-space: pre-wrap;
         word-break: break-word;
@@ -543,7 +529,7 @@
         min-height: 38px;
         max-height: 100px;
         font-family: inherit;
-        font-size: 12.8px;
+        font-size: var(--text-xs);
         padding: var(--space-xs) var(--space-sm);
         border-radius: 19px;
         background: var(--field);
@@ -620,12 +606,7 @@
     }
 
     @media (max-width: 680px) {
-        /* On a phone the open panel is the whole screen; the floating button is hidden and a
-           header close button replaces it. */
-        .halo-widget.open .halo-fab {
-            display: none;
-        }
-
+        /* On a phone the open panel is the whole screen, with its own close button. */
         .halo-panel {
             inset: 0;
             width: 100%;
@@ -654,35 +635,4 @@
         body:has(.halo-widget.open) {
             overflow: hidden;
         }
-
-        /* Not on top of the open menu drawer either. */
-        body:has(.sidebar.open) .halo-widget {
-            opacity: 0;
-            pointer-events: none;
-        }
-
-        .halo-widget {
-            right: 14px;
-            bottom: 14px;
-            transition: transform 0.25s ease, opacity 0.2s ease;
-        }
-
-        /* A floating button covers content on phones: it tucks off the right edge on scroll
-           down and returns on scroll up (initHaloTuck in page-init.js); never while open. */
-        .halo-widget.is-tucked:not(.open) {
-            transform: translateX(calc(100% + 24px));
-            opacity: 0;
-            pointer-events: none;
-        }
-
-        .halo-fab {
-            width: 48px;
-            height: 48px;
-        }
-
-        /* Room under the last row so it can be scrolled clear of the button. */
-        .content {
-            padding-bottom: calc(var(--space-2xl) + 3.5rem);
-        }
-
     }

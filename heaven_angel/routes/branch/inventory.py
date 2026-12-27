@@ -5,6 +5,7 @@ from heaven_angel.db import query
 from heaven_angel.decorators import branch_required
 from heaven_angel.services.list_filters import read_filters
 from heaven_angel.services.movement_filters import MOVEMENT_TYPES, apply_movement_filters
+from heaven_angel.services import bulk_stock
 from heaven_angel.utils import (
     BOTTLE_UNITS,
 )
@@ -13,7 +14,7 @@ from heaven_angel.routes.branch._common import _branch_id, bp
 
 
 # ---------------------------------------------------------------- inventory
-# This branch's stock list (bottles only).
+# This branch's stock list (bottles), and its mL below.
 @bp.route("/inventory")
 @branch_required
 def inventory():
@@ -23,11 +24,12 @@ def inventory():
                   bi.stock_qty, bi.reorder_level
            FROM branch_inventory bi JOIN products p ON bi.sku = p.sku
            WHERE bi.branch_id = %s AND p.unit <> 'BULK'
-           ORDER BY p.item_name""",
+           ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku""",
         (bid,),
     )
     # Bottles only: branches never stock BULK, so a row would be a false alert.
-    return render_template("branch/inventory.html", rows=rows, unit_choices=BOTTLE_UNITS)
+    return render_template("branch/inventory.html", rows=rows, unit_choices=BOTTLE_UNITS,
+                           bulk_rows=bulk_stock.branch_rows(bid))
 
 
 # ---------------------------------------------------------------- movement logs
@@ -72,9 +74,9 @@ def discrepancies():
     """
     bid = _branch_id()
     rows = query(
-        """SELECT sml.*, p.item_name, sr.delivery_number
+        """SELECT sml.*, CONCAT(p.item_name, IF(p.unit = 'BULK', ' (mL)', '')) AS item_name, sr.delivery_number
            FROM stock_movement_logs sml
-           JOIN products p ON sml.sku = p.sku
+           JOIN sale_catalog p ON sml.sku = p.sku
            LEFT JOIN stock_requests sr
              ON sml.reference_type = 'STOCK_REQUEST' AND sml.reference_id = sr.request_id
            WHERE sml.branch_id = %s

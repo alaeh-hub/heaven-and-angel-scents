@@ -2,11 +2,14 @@ import uuid
 
 from flask import abort, current_app, flash, redirect, render_template, request, send_file, session, url_for
 
+from heaven_angel.routes.admin.batch_formulas import ensure_cost_columns
 from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import TransactionAborted, query, transaction
 from heaven_angel.decorators import branch_required
 from heaven_angel.services.receipts import build_receipt_pdf
 from heaven_angel.sockets import notify_admin_and_branch, notify_bell
+from heaven_angel.services import bulk_stock
+from heaven_angel.utils import sku_key
 from heaven_angel.utils import (
     BOTTLE_UNITS, ValidationError, consume_form_token,
     issue_form_token, parse_non_negative_int, parse_positive_int,
@@ -29,11 +32,15 @@ def requests_list():
     status_filter = request.args.get("status", "all")
     sql = """SELECT sr.request_id, sr.delivery_number, sr.status, sr.requested_at,
                     COUNT(sri.item_id) AS item_count,
-                    COALESCE(SUM(sri.requested_qty), 0) AS total_qty,
+                    COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN 0 ELSE sri.requested_qty END), 0) AS total_qty,
+                  COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN sri.requested_qty ELSE 0 END), 0) AS total_ml,
                     COALESCE(SUM(sri.requested_qty * sri.unit_price), 0) AS total_value,
-                    COALESCE(SUM(sri.received_qty), 0) AS total_received,
-                    COALESCE(SUM(sri.damaged_qty), 0) AS total_damaged,
-                    COALESCE(SUM(GREATEST(sri.requested_qty - COALESCE(sri.received_qty, 0), 0)), 0) AS total_remaining
+                    COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN 0 ELSE sri.received_qty END), 0) AS total_received,
+                  COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN sri.received_qty ELSE 0 END), 0) AS received_ml,
+                    COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN 0 ELSE sri.damaged_qty END), 0) AS total_damaged,
+                  COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN sri.damaged_qty ELSE 0 END), 0) AS damaged_ml,
+                    COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN 0 ELSE GREATEST(sri.requested_qty - COALESCE(sri.received_qty, 0), 0) END), 0) AS total_remaining,
+                  COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN GREATEST(sri.requested_qty - COALESCE(sri.received_qty, 0), 0) ELSE 0 END), 0) AS remaining_ml
              FROM stock_requests sr
              LEFT JOIN stock_request_items sri ON sri.request_id = sr.request_id
              WHERE sr.branch_id = %s"""
@@ -92,7 +99,7 @@ def request_stock():
             flash("Add at least one product to the delivery.", "error")
             return redirect(url_for("branch.request_stock"))
 
-        # Bottled products only; enforced here so a tampered form can't add BULK.
+        # Bottle sizes, or mL of a scent HQ has bulk of; a tampered form can't add anything else.
         skus_list = list(line_qty.keys())
         placeholders = ", ".join(["%s"] * len(skus_list))
         unit_placeholders = ", ".join(["%s"] * len(BOTTLE_UNITS))
@@ -102,6 +109,7 @@ def request_stock():
             tuple(skus_list) + BOTTLE_UNITS,
         )
         price_by_sku = {row["sku"]: row["price"] for row in price_rows}
+        price_by_sku.update({row["sku"]: row["price"] for row in bulk_stock.requestable_rows()})
         if any(sku not in price_by_sku for sku in skus_list):
             flash(
                 "One or more selected products are no longer available to request.", "error")
@@ -144,20 +152,23 @@ def request_stock():
             flash("Couldn't send this request — please try again.", "error")
         return redirect(url_for("branch.request_stock"))
 
-    # Bottle sizes only — see the matching check in the POST branch above.
+    # Bottle sizes and mL — see the matching check in the POST branch above.
     products_list = query(
         f"""SELECT sku, item_name, variant, unit, price FROM products
             WHERE unit IN ({", ".join(["%s"] * len(BOTTLE_UNITS))})
-            ORDER BY item_name""",
+            ORDER BY LEFT(sku, 1), CAST(SUBSTRING(sku, 2) AS UNSIGNED), sku""",
         BOTTLE_UNITS,
     )
+    products_list = sorted(products_list + bulk_stock.requestable_rows(), key=lambda r: sku_key(r["sku"]))
     # Requests still in play, so staff don't ask twice (full list is on History).
     open_statuses = ("Pending", "Partially Fulfilled", "In Transit")
     open_requests = query(
         """SELECT sr.request_id, sr.delivery_number, sr.status, sr.requested_at,
                   COUNT(sri.item_id) AS item_count,
-                  COALESCE(SUM(sri.requested_qty), 0) AS total_qty,
-                  COALESCE(SUM(GREATEST(sri.requested_qty - COALESCE(sri.received_qty, 0), 0)), 0) AS total_remaining,
+                  COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN 0 ELSE sri.requested_qty END), 0) AS total_qty,
+                  COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN sri.requested_qty ELSE 0 END), 0) AS total_ml,
+                  COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN 0 ELSE GREATEST(sri.requested_qty - COALESCE(sri.received_qty, 0), 0) END), 0) AS total_remaining,
+                  COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN GREATEST(sri.requested_qty - COALESCE(sri.received_qty, 0), 0) ELSE 0 END), 0) AS remaining_ml,
                   COALESCE(SUM(sri.requested_qty * sri.unit_price), 0) AS total_value
            FROM stock_requests sr
            LEFT JOIN stock_request_items sri ON sri.request_id = sr.request_id
@@ -189,8 +200,8 @@ def request_stock():
     if last_request:
         last_items = [{"sku": r["sku"], "qty": r["requested_qty"]} for r in query(
             f"""SELECT sri.sku, sri.requested_qty FROM stock_request_items sri
-                JOIN products p ON p.sku = sri.sku
-                WHERE sri.request_id = %s AND p.unit IN ({", ".join(["%s"] * len(BOTTLE_UNITS))})""",
+                JOIN sale_catalog p ON p.sku = sri.sku
+                WHERE sri.request_id = %s AND p.unit IN ({", ".join(["%s"] * len(BOTTLE_UNITS))}, 'BULK')""",
             (last_request["request_id"], *BOTTLE_UNITS))]
     return render_template(
         "branch/request_stock.html", products=products_list,
@@ -247,7 +258,18 @@ def _post_item_receipt(cur, *, bid, user_id, shipment, item, received_qty, damag
         (received_qty, damaged_qty, item["item_id"]),
     )
 
-    if received_qty > 0:
+    bulk = bulk_stock.is_bulk(item["sku"])
+    unit = "mL" if bulk else "unit(s)"
+    if bulk and received_qty > 0:
+        # mL lives in branch_bulk_stock, never branch_inventory.
+        bulk_stock.receive(cur, branch_id=bid, shipment_item_id=item["shipment_item_id"], ml=received_qty)
+        cur.execute(
+            """INSERT INTO stock_movement_logs (branch_id, sku, change_qty, movement_type, notes,
+                   created_by_user_id, reference_type, reference_id)
+               VALUES (%s, %s, %s, 'RECEIPT', %s, %s, 'STOCK_REQUEST', %s)""",
+            (bid, item["sku"], received_qty, f"Received {received_qty} mL, delivery {delivery_number}, shipment #{shipment_id}",
+             user_id, request_id))
+    elif received_qty > 0:
         cur.execute(
             """INSERT INTO branch_inventory (branch_id, sku, stock_qty)
                VALUES (%s, %s, %s)
@@ -275,7 +297,7 @@ def _post_item_receipt(cur, *, bid, user_id, shipment, item, received_qty, damag
                 created_by_user_id, reference_type, reference_id)
                VALUES (%s, %s, %s, 'DAMAGE', %s, %s, 'STOCK_REQUEST', %s)""",
             (bid, item["sku"], -damaged_qty,
-             f"{damaged_qty} unit(s) damaged in transit, delivery {delivery_number}, shipment #{shipment_id}",
+             f"{damaged_qty} {unit} damaged in transit, delivery {delivery_number}, shipment #{shipment_id}",
              user_id, request_id),
         )
 
@@ -288,7 +310,7 @@ def _post_item_receipt(cur, *, bid, user_id, shipment, item, received_qty, damag
                 created_by_user_id, reference_type, reference_id)
                VALUES (%s, %s, %s, 'ADJUSTMENT', %s, %s, 'STOCK_REQUEST', %s)""",
             (bid, item["sku"], -shortfall,
-             f"{shortfall} unit(s) dispatched but not received or reported damaged "
+             f"{shortfall} {unit} dispatched but not received or reported damaged "
              f"— delivery {delivery_number}, shipment #{shipment_id}, flagged for HQ follow-up",
              user_id, request_id),
         )
@@ -298,7 +320,8 @@ def _post_item_receipt(cur, *, bid, user_id, shipment, item, received_qty, damag
 def _confirm_shipment_receipt(bid, user_id, shipment_id, item_ids, received_by_item, damaged_by_item):
     """Confirm one In Transit shipment in a single transaction. Returns
     (delivery_number, total_shortfall); raises TransactionAborted with a message to flash."""
-    total_shortfall = 0
+    ensure_cost_columns()     # an older database gets the mL columns and links first
+    total_shortfall = {"unit(s)": 0, "mL": 0}
     with transaction() as conn:
         cur = conn.cursor(dictionary=True)
         cur.execute(
@@ -330,9 +353,10 @@ def _confirm_shipment_receipt(bid, user_id, shipment_id, item_ids, received_by_i
 
         # Raise, never return, per item: a return would commit partial writes (see db.py).
         for item_id, item in item_rows.items():
-            total_shortfall += _post_item_receipt(
+            short = _post_item_receipt(
                 cur, bid=bid, user_id=user_id, shipment=shipment, item=item,
                 received_qty=received_by_item[item_id], damaged_qty=damaged_by_item[item_id])
+            total_shortfall["mL" if bulk_stock.is_bulk(item["sku"]) else "unit(s)"] += max(short, 0)
 
         cur.execute(
             "UPDATE stock_request_shipments SET status = 'Received', received_at = CURRENT_TIMESTAMP WHERE shipment_id = %s",
@@ -364,9 +388,9 @@ def _in_transit_shipments(bid):
            JOIN stock_requests sr ON sr.request_id = ss.request_id
            JOIN stock_request_shipment_items ssi ON ssi.shipment_id = ss.shipment_id
            JOIN stock_request_items sri ON sri.item_id = ssi.request_item_id
-           JOIN products p ON sri.sku = p.sku
+           JOIN sale_catalog p ON sri.sku = p.sku
            WHERE sr.branch_id = %s AND ss.status = 'In Transit'
-           ORDER BY ss.dispatched_at, p.item_name""",
+           ORDER BY ss.dispatched_at, LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku""",
         (bid,),
     )
     in_transit = []
@@ -416,13 +440,14 @@ def receive_stock():
         notify_admin_and_branch(
             bid, ["requests", "inventory", "movement_logs"])
         branch_label = session.get("branch_name") or "A branch"
-        if total_shortfall > 0:
+        short_text = " and ".join(f"{n} {unit}" for unit, n in total_shortfall.items() if n > 0)
+        if short_text:
             notify_bell(
-                f"{branch_label} received {delivery_number} — {total_shortfall} unit(s) unaccounted for.",
+                f"{branch_label} received {delivery_number} — {short_text} unaccounted for.",
                 room="admin", level="warning",
             )
             flash(
-                f"Shipment #{shipment_id} for {delivery_number} confirmed; {total_shortfall} unit(s) short, flagged for HQ.",
+                f"Shipment #{shipment_id} for {delivery_number} confirmed; {short_text} short, flagged for HQ.",
                 "warning")
         else:
             notify_bell(f"{branch_label} received delivery {delivery_number}.",

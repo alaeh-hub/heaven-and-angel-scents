@@ -100,7 +100,7 @@ def record_sale():
             FROM sale_catalog c
             JOIN {batch_ml} bm ON CONCAT(bm.base_code, '-BULK') = c.sku
             WHERE c.unit = 'BULK' AND bm.ml >= 1
-            ORDER BY item_name""",
+            ORDER BY LEFT(sku, 1), CAST(SUBSTRING(sku, 2) AS UNSIGNED), sku""",
         (HQ_BRANCH_ID,),
     )
     bulk_rate = query(
@@ -151,7 +151,7 @@ def sales_import_template():
     inventory = query(
         """SELECT p.sku, p.item_name, p.variant, p.unit, p.price, bi.stock_qty
            FROM branch_inventory bi JOIN products p ON bi.sku = p.sku
-           WHERE bi.branch_id = %s ORDER BY p.item_name""",
+           WHERE bi.branch_id = %s ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku""",
         (HQ_BRANCH_ID,),
     )
     buf = build_sales_import_template(inventory)
@@ -215,7 +215,7 @@ def customers():
                       -- Bulk sales store qty_sold in mL, so they're totalled
                       -- separately rather than added to the bottle count.
                       COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN sa.qty_sold ELSE 0 END), 0) AS total_units,
-                      COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN sa.qty_sold ELSE 0 END), 0) AS total_bulk_ml,
+                      COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND sa.sale_type = 'Sale' THEN sa.qty_sold ELSE 0 END), 0) AS total_bulk_ml,
                       COALESCE(SUM(sa.qty_sold * sa.unit_price), 0) AS total_spent,
                       MIN(sa.sold_at) AS first_sold_at,
                       MAX(sa.sold_at) AS last_purchase_at
@@ -308,7 +308,7 @@ def credit_purchases():
                     COALESCE(s.buyer_name, bu.username) AS buyer_name,
                     COUNT(*) AS transaction_count,
                     COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN s.qty_sold ELSE 0 END), 0) AS total_units,
-                    COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN s.qty_sold ELSE 0 END), 0) AS total_bulk_ml,
+                    COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type IN ('Sale', 'Refill', 'Freebie') THEN s.qty_sold ELSE 0 END), 0) AS total_bulk_ml,
                     COALESCE(SUM(s.qty_sold * s.unit_price), 0) AS total_amount,
                     MAX(s.sold_at) AS last_taken_at,
                     MIN(s.sold_at) AS oldest_at,

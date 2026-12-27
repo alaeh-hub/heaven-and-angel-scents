@@ -8,7 +8,7 @@ from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import query, transaction
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
-from heaven_angel.services.reports import (DISCREPANCY_ITEM_JOIN, DISCREPANCY_UNITS_SQL, LOW_STOCK_WHERE)
+from heaven_angel.services.reports import (DISCREPANCY_COUNT_SQL, DISCREPANCY_ITEM_JOIN, LOW_STOCK_WHERE)
 from heaven_angel.sockets import notify_admin
 
 from heaven_angel.routes.admin._common import bp
@@ -96,7 +96,7 @@ def low_stock():
         sql += " AND b.branch_id = %s"
         params.append(branch_filter)
     # Most critical first (furthest below reorder level), then branch/item.
-    sql += " ORDER BY (bi.stock_qty - bi.reorder_level) ASC, b.branch_name, p.item_name"
+    sql += " ORDER BY (bi.stock_qty - bi.reorder_level) ASC, b.branch_name, LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku"
     rows = query(sql, tuple(params))
 
     return render_template(
@@ -125,7 +125,7 @@ def branch_performance():
                   COALESCE(sales_agg.revenue, 0) AS revenue,
                   COALESCE(sales_agg.sales_count, 0) AS sales_count,
                   COALESCE(stock_agg.total_stock, 0) AS total_stock,
-                  COALESCE(stock_agg.bulk_ml_stock, 0) AS bulk_ml_stock,
+                  (SELECT COALESCE(FLOOR(SUM(x.ml)), 0) FROM branch_bulk_stock x WHERE x.branch_id = b.branch_id) AS bulk_ml_stock,
                   COALESCE(disc_agg.discrepancy_count, 0) AS discrepancy_count
            FROM branches b
            LEFT JOIN (
@@ -133,7 +133,7 @@ def branch_performance():
                -- qty_sold/stock_qty is mL, not a bottle count.
                SELECT s.branch_id,
                       SUM(CASE WHEN p.unit <> 'BULK' THEN s.qty_sold ELSE 0 END) AS units_sold,
-                      SUM(CASE WHEN p.unit = 'BULK' THEN s.qty_sold ELSE 0 END) AS bulk_ml_sold,
+                      SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type = 'Sale' THEN s.qty_sold ELSE 0 END) AS bulk_ml_sold,
                       SUM(s.qty_sold * s.unit_price) AS revenue, COUNT(*) AS sales_count
                FROM sales s JOIN sale_catalog p ON p.sku = s.sku GROUP BY s.branch_id
            ) sales_agg ON sales_agg.branch_id = b.branch_id
@@ -146,7 +146,7 @@ def branch_performance():
            LEFT JOIN (
                -- Units damaged + short, same figure as the Discrepancies
                -- page (see reports.py's DISCREPANCY_UNITS_SQL).
-               SELECT sml.branch_id, SUM({DISCREPANCY_UNITS_SQL}) AS discrepancy_count
+               SELECT sml.branch_id, SUM({DISCREPANCY_COUNT_SQL}) AS discrepancy_count
                FROM stock_movement_logs sml
                {DISCREPANCY_ITEM_JOIN}
                WHERE sml.reference_type = 'STOCK_REQUEST'

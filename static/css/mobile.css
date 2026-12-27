@@ -68,7 +68,7 @@
 
   html body .topbar-title h1 {
     margin: 0;
-    font-size: 1.1875rem;
+    font-size: var(--text-lg);
     font-weight: var(--display-weight);
     letter-spacing: var(--tracking-display);
     line-height: 1.15;
@@ -93,6 +93,12 @@
     font-weight: 500;
     overflow: visible;
     max-width: 100%;
+  }
+
+  html body .today-chip::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--space-sm) * -1) calc(var(--space-xs) * -1);
   }
 
   html body .today-chip:hover {
@@ -142,7 +148,8 @@
 
   /* Bare icons, 44px to touch, a soft wash when pressed. */
   html body .notif-toggle,
-  html body .theme-toggle {
+  html body .theme-toggle,
+  html body .theme-toggle.halo-toggle {
     width: 2.75rem;
     height: 2.75rem;
     border: 0;
@@ -220,7 +227,7 @@
     background: none;
     color: var(--ink-faint);
     font: inherit;
-    font-size: 0.75rem;
+    font-size: var(--text-2xs);
     font-weight: 500;
     line-height: 1.15;
     text-decoration: none;
@@ -319,19 +326,9 @@
     outline-offset: 4px;
   }
 
-  /* Scrolling down tucks the dock away; the Halo button drops with it. */
-  html.m-dock-away .halo-widget {
-    transform: translateY(calc(var(--m-dock) + var(--space-sm)));
-  }
-
-  .halo-widget {
-    transition: transform var(--dur-long) var(--ease-out);
-  }
-
   /* A dialog or Settings owns the screen: html.m-sheet-open (set by mobile-tabbar.js).
      A body:has(...) rule here restyled the whole page on every pill move. */
-  html.m-sheet-open .m-tabbar,
-  html.m-sheet-open .halo-widget {
+  html.m-sheet-open .m-tabbar {
     display: none;
   }
 
@@ -367,18 +364,6 @@
     height: 2.5rem;
   }
 
-  /* Halo's button rides above the bar, smaller, out of the reading column. */
-  html body .halo-widget {
-    right: var(--space-sm);
-    bottom: calc(var(--m-tab) + var(--m-inset-b) + var(--space-sm));
-  }
-
-  html body .halo-fab {
-    width: 3rem;
-    height: 3rem;
-    opacity: 0.94;
-  }
-
   /* ---------- Page frame ---------- */
   html body .content {
     max-width: none;
@@ -404,7 +389,7 @@
   }
 
   html body .subnav-link {
-    min-height: 2.25rem;
+    min-height: 2.75rem;
     padding: 0 var(--space-md);
     border: 1px solid var(--border);
     border-radius: var(--radius-pill);
@@ -1046,10 +1031,6 @@
     box-shadow: none;
   }
 
-  html body .halo-widget.open .halo-fab {
-    display: none;
-  }
-
   /* ---------- Notifications: a sheet under the top bar ---------- */
   html body .notif-panel {
     top: calc(var(--m-bar) + var(--space-3xs));
@@ -1095,8 +1076,7 @@
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {
   .m-tab,
   .m-tab svg,
-  .m-tab-primary .m-tab-ico,
-  .halo-widget {
+  .m-tab-primary .m-tab-ico {
     transition: none;
   }
 }

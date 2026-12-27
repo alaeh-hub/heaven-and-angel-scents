@@ -45,7 +45,7 @@
       <div class="table-toolbar">
         <div class="table-search">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-          <input type="text" class="smart-search-input" placeholder="Search by name or location…" autocomplete="off">
+          <input type="text" class="smart-search-input" placeholder="Search by name or location…" aria-label="Search by name or location" autocomplete="off">
         </div>
       </div>
       <div class="table-wrap">
@@ -57,7 +57,7 @@
           <tbody>
             {% for b in branch_list %}
             <tr data-search="{{ (b.branch_name ~ ' ' ~ (b.location or ''))|lower }}">
-              <td class="item-name" data-label="Branch">{{ b.branch_name }}</td>
+              <td class="item-name" data-label="Branch">{{ b.branch_name|place }}</td>
               <td class="text-soft mobile-detail" data-label="Location">{{ b.location or 'No location' }}</td>
               <td class="num mobile-detail" data-label="Accounts">{{ b.user_count }}</td>
               <td class="tnum text-soft mobile-detail" data-label="Added">{{ b.created_at.strftime('%b %d, %Y') }}</td>

@@ -36,7 +36,7 @@ from heaven_angel.utils import (
     PAYMENT_METHODS, SALE_TYPES, ValidationError, business_now, parse_optional_text,
     parse_positive_decimal, parse_positive_int,
 )
-from heaven_angel.services.sale_entry import MAX_ORDER_LINES
+from heaven_angel.services.sale_entry import MAX_ORDER_LINES, SaleFormError, SaleInput, split_mix_price
 
 SHEET_NAME = "Import Sales"
 
@@ -58,7 +58,8 @@ HEADERS = [
 # Hover hints on the short headers (cell comments) keep the detail the
 # old long labels carried.
 _HEADER_HINTS = [
-    "Pick the SKU from the dropdown (or type it). The Item fills in automatically.",
+    "Pick the SKU from the dropdown (or type it). The Item fills in automatically. "
+    "A mixed refill is two codes with a plus, such as A10+A13.",
     "Fills in automatically from the SKU. Not imported.",
     "Quantity sold (whole number).",
     "Price actually charged. 0 or blank for a Freebie.",
@@ -142,7 +143,7 @@ def build_sales_import_template(inventory):
         sku_dv = DataValidation(
             type="list", formula1=f"='{ref_sheet}'!$A$2:$A${len(inventory) + 1}",
             allow_blank=True, showErrorMessage=True, errorTitle="Unknown SKU",
-            error="Pick a SKU from the dropdown (only SKUs stocked here can be imported).",
+            error="Not in the list. Keep it only if it is a mix such as A10+A13.", errorStyle="warning",
         )
         ws.add_data_validation(sku_dv)
         sku_dv.add(f"A3:A{last_data_row}")
@@ -336,6 +337,29 @@ def _parse_row(excel_row_num, row):
     }
 
 
+MIX_ML = 85   # one mixed refill bottle
+
+
+def _split_mix_row(item):
+    """A 'A10+A13' row is one mixed 85ML refill: two bulk lines sharing its price."""
+    if "+" not in item["sku"]:
+        return [item]
+    codes = [c.strip().upper().removesuffix("-85ML") for c in item["sku"].split("+")]
+    if len(codes) != 2 or not all(codes) or codes[0] == codes[1]:
+        raise ValidationError("A mix is two different codes, such as A10+A13.")
+    if item["sale_type"] != "Refill":
+        raise ValidationError("A mix can only be a Refill.")
+    ml = MIX_ML * item["qty"]
+    halves = [SaleInput(f"{code}-BULK", part, item["unit_price"], "Refill", item["payment_method"],
+                        item["buyer_name"], item["customer_name"], item["customer_address"], item["sold_at"])
+              for code, part in zip(codes, (ml - ml // 2, ml // 2))]
+    # Its two lines must sit on one receipt, so a row without a label gets its own.
+    label = item["receipt_label"] or f"mix row {item['row']}"
+    return [{**item, "sku": half.sku, "qty": half.qty, "unit_price": half.unit_price,
+             "receipt": label.lower(), "receipt_label": label}
+            for half in split_mix_price(halves, item["unit_price"] * item["qty"])]
+
+
 def import_sales_rows(branch_id, raw_rows, user_id):
     """Validate and insert every row from parse_sales_import_workbook()
     as one atomic transaction. Returns (rows inserted, receipts they make up): rows
@@ -358,8 +382,8 @@ def import_sales_rows(branch_id, raw_rows, user_id):
     errors = []
     for excel_row_num, row in raw_rows:
         try:
-            parsed.append(_parse_row(excel_row_num, row))
-        except ValidationError as err:
+            parsed.extend(_split_mix_row(_parse_row(excel_row_num, row)))
+        except (ValidationError, SaleFormError) as err:
             errors.append(f"Row {excel_row_num}: {err}")
 
     # Rows sharing a Receipt label are one receipt: one customer, one payment, one type, one date.
@@ -391,7 +415,6 @@ def import_sales_rows(branch_id, raw_rows, user_id):
         raise ValidationError("\n".join(shown))
 
     inserted = 0
-    new_ids = {}                                       # excel row -> new sale_id
     with transaction() as conn:
         cur = conn.cursor(dictionary=True)
         for item in parsed:
@@ -415,7 +438,7 @@ def import_sales_rows(branch_id, raw_rows, user_id):
                 notes = "Imported from Excel" if item["payment_method"] == "Cash" else f"Imported from Excel — Credit — {item['buyer_name']}"
             # Same stock rules as Record Sale: rows re-lock stock; a Refill takes HQ bulk and is refused at a branch.
             sale_id = cur.lastrowid
-            new_ids[item["row"]] = sale_id
+            item["sale_id"] = sale_id
             try:
                 apply_sale_stock(cur, sale_id=sale_id, branch_id=branch_id, product=product,
                                  qty=item["qty"], sale_type=item["sale_type"], notes=notes,
@@ -427,7 +450,7 @@ def import_sales_rows(branch_id, raw_rows, user_id):
         # Tie the rows of each shared receipt together (sales.order_id = the first row's id).
         for members in groups.values():
             if len(members) > 1:
-                ids = [new_ids[m["row"]] for m in members]
+                ids = [m["sale_id"] for m in members]
                 cur.execute("UPDATE sales SET order_id = %s WHERE sale_id IN (" + ", ".join(["%s"] * len(ids)) + ")",
                             (ids[0], *ids))
         cur.close()

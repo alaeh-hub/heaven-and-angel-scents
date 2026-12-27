@@ -27,9 +27,11 @@ def today_sales_summary(account=None):
     else:
         return None
     today = db.query(
-        f"""SELECT COALESCE(SUM(qty_sold * unit_price), 0) AS revenue, COUNT(*) AS sale_count
-            FROM sales
-            WHERE sold_at >= CURDATE() AND sold_at < CURDATE() + INTERVAL 1 DAY{scope_sql}""",
+        # "sales" = bottles sold; a line in mL counts as one, whatever its size.
+        f"""SELECT COALESCE(SUM(s.qty_sold * s.unit_price), 0) AS revenue,
+                   COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN 1 ELSE s.qty_sold END), 0) AS sale_count
+            FROM sales s LEFT JOIN sale_catalog p ON p.sku = s.sku
+            WHERE s.sold_at >= CURDATE() AND s.sold_at < CURDATE() + INTERVAL 1 DAY{scope_sql}""",
         params, fetchone=True,
     )
     yesterday = db.query(

@@ -60,12 +60,8 @@
 <div class="card">
   {{ flt.filter_bar(url_for('branch.sales_history'), filters, filter_choices, {}, 'Item, SKU or customer', ', up to 1,000 sales') }}
   {% if sales %}
-  <div data-smart-table data-page-size="12">
+  <div data-smart-table data-search-from-filter data-page-size="12">
     <div class="table-toolbar">
-      <div class="table-search">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="text" class="smart-search-input" placeholder="Search by item…" autocomplete="off">
-      </div>
     </div>
     <div class="table-wrap">
       <table class="smart-table table-fixed">

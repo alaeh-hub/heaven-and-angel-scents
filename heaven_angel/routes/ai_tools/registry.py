@@ -1,5 +1,7 @@
 from flask import current_app
 
+from heaven_angel.utils import place_name
+
 
 from heaven_angel.routes.ai_tools.insights import find_report, get_inventory_log, get_material_price_history, get_voided_sales
 from heaven_angel.routes.ai_tools.catalog import get_bulk_batches, get_formulas, get_packages, get_partner_inquiries, get_production_costs, get_raw_materials, get_scent_oils, get_suppliers
@@ -43,6 +45,15 @@ _ADMIN_ONLY = {
 }
 
 
+def _shown_names(value):
+    """Give every place in a tool result the name people see on the pages."""
+    if isinstance(value, dict):
+        return {k: _shown_names(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_shown_names(v) for v in value]
+    return place_name(value)
+
+
 def dispatch(name, args, ctx):
     """Run a tool by name. Never raises — always returns a JSON-safe dict,
     since this result goes straight back to the model as a functionResponse."""
@@ -52,7 +63,7 @@ def dispatch(name, args, ctx):
     if name in _ADMIN_ONLY and ctx.get("role") != "Admin":
         return {"error": "That information is only available to HQ admins."}
     try:
-        return fn(args or {}, ctx)
+        return _shown_names(fn(args or {}, ctx))
     except Exception:
         current_app.logger.exception("AI tool '%s' failed", name)
         return {"error": "That lookup failed unexpectedly."}

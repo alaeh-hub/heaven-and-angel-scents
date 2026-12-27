@@ -358,7 +358,7 @@
 
     <div class="dialog-cols">
     <div>
-    {# Branches sell bottles only (bulk is HQ-only); switches stay hidden for the script. #}
+    {# Branches sell bottles only (see docs/PENDING.md for mL); switches stay hidden for the script. #}
     <div class="field" style="display:none;">
       <label>Transaction</label>
       <div class="choice-grid" id="topTypeSwitch">
@@ -552,7 +552,7 @@
           <circle cx="11" cy="11" r="7" />
           <path d="m21 21-4.3-4.3" />
         </svg>
-        <input type="text" class="smart-search-input" placeholder="Search by item or SKU…" autocomplete="off">
+        <input type="text" class="smart-search-input" placeholder="Search by item or SKU…" aria-label="Search by item or SKU" autocomplete="off">
       </div>
     </div>
     <div class="table-wrap rs-recent-wrap">
@@ -939,13 +939,8 @@
     function setKind(newKind) {
       kind = newKind;
       var isBottle = kind === 'bottle';
-      if (isBottle) {
-        revealPanel(bottleSection);
-        hidePanel(looseSection);
-      } else {
-        hidePanel(bottleSection);
-        revealPanel(looseSection);
-      }
+      (isBottle ? revealPanel : hidePanel)(bottleSection);
+      (isBottle ? hidePanel : revealPanel)(looseSection);
 
       productSelect.disabled = !isBottle;
       qtyInput.disabled = !isBottle;

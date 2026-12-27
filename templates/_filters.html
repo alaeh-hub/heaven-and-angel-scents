@@ -14,7 +14,7 @@
     </select></label>
   {% endfor %}
   <label class="list-filter-field list-filter-grow"><span>Search</span>
-    <input type="search" name="q" value="{{ f['q'] }}" maxlength="80" placeholder="{{ placeholder }}"></label>
+    <input type="search" name="q" value="{{ f['q'] }}" maxlength="80" placeholder="{{ placeholder }}" autocomplete="off"></label>
   <div class="list-filter-actions">
     <button type="submit" class="btn btn-accent btn-sm">Apply</button>
     {% if f.active %}<a class="btn btn-ghost btn-sm" href="{{ action }}{{ ('?' ~ (hidden|urlencode)) if hidden else '' }}">Clear</a>{% endif %}

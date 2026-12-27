@@ -24,7 +24,7 @@ def sales_breakdowns():
     by_branch = query(
         """SELECT b.branch_name,
                   COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN s.qty_sold ELSE 0 END), 0) AS units_sold,
-                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN s.qty_sold ELSE 0 END), 0) AS bulk_ml,
+                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type = 'Sale' THEN s.qty_sold ELSE 0 END), 0) AS bulk_ml,
                   COALESCE(SUM(s.qty_sold * s.unit_price), 0) AS revenue
            FROM branches b LEFT JOIN sales s ON b.branch_id = s.branch_id
            LEFT JOIN sale_catalog p ON p.sku = s.sku
@@ -33,7 +33,7 @@ def sales_breakdowns():
     stock_by_branch = query(
         """SELECT b.branch_name,
                   COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN bi.stock_qty ELSE 0 END), 0) AS total_stock,
-                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN bi.stock_qty ELSE 0 END), 0) AS bulk_ml
+                  (SELECT COALESCE(FLOOR(SUM(x.ml)), 0) FROM branch_bulk_stock x WHERE x.branch_id = b.branch_id) AS bulk_ml
            FROM branch_inventory bi JOIN branches b ON bi.branch_id = b.branch_id
            JOIN products p ON p.sku = bi.sku
            WHERE b.is_hq = FALSE GROUP BY b.branch_id, b.branch_name ORDER BY b.branch_name"""
@@ -64,7 +64,7 @@ def all_time_totals():
     # All-time totals across branches (not windowed); revenue includes closed package orders.
     branch_totals = query(
         """SELECT COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN s.qty_sold ELSE 0 END), 0) AS units,
-                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN s.qty_sold ELSE 0 END), 0) AS bulk_ml,
+                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type = 'Sale' THEN s.qty_sold ELSE 0 END), 0) AS bulk_ml,
                   COALESCE(SUM(s.qty_sold * s.unit_price), 0) AS revenue
            FROM sales s JOIN sale_catalog p ON p.sku = s.sku""",
         fetchone=True,

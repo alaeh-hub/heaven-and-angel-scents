@@ -133,3 +133,6 @@ public-site/dist/
 
 # Real customer sales to import (customer names), never commit
 *_sales_import.xlsx
+*_stock_shortage.xlsx
+branch_stock-*.pdf
+*_movements.xlsx

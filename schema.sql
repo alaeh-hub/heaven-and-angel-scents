@@ -244,7 +244,7 @@ CREATE TABLE IF NOT EXISTS sales (
     branch_id        INT NOT NULL,
     sku              VARCHAR(50) NOT NULL,
     qty_sold         INT NOT NULL,
-    unit_price       DECIMAL(10, 2) NOT NULL,
+    unit_price       DECIMAL(16, 8) NOT NULL,   -- 8 decimals: a mixed refill's share per mL
     sale_type        ENUM('Sale', 'Refill', 'Freebie') NOT NULL DEFAULT 'Sale',
     payment_method   ENUM('Cash', 'Credit') NOT NULL DEFAULT 'Cash',
     buyer_user_id    INT NULL,                 -- who's being charged, only set for Credit sales
@@ -1471,7 +1471,7 @@ CREATE TABLE IF NOT EXISTS sale_voids (
     item_name          VARCHAR(150) NOT NULL,
     unit               VARCHAR(10) NOT NULL,
     qty_sold           INT NOT NULL,
-    unit_price         DECIMAL(10, 2) NOT NULL,
+    unit_price         DECIMAL(16, 8) NOT NULL,
     sale_type          VARCHAR(20) NOT NULL,
     payment_method     VARCHAR(20) NOT NULL,
     buyer_name         VARCHAR(120) NULL,
@@ -1492,6 +1492,22 @@ DROP PROCEDURE IF EXISTS _migrate_refill_bulk_and_sale_void$$
 
 CREATE PROCEDURE _migrate_refill_bulk_and_sale_void()
 BEGIN
+    -- Mixed refills: one price split by mL needs more decimals per unit.
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = DATABASE() AND table_name = 'sales' AND column_name = 'unit_price'
+              AND numeric_scale < 8
+    ) THEN
+        ALTER TABLE sales MODIFY COLUMN unit_price DECIMAL(16, 8) NOT NULL;
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = DATABASE() AND table_name = 'sale_voids' AND column_name = 'unit_price'
+              AND numeric_scale < 8
+    ) THEN
+        ALTER TABLE sale_voids MODIFY COLUMN unit_price DECIMAL(16, 8) NOT NULL;
+    END IF;
+
     IF NOT EXISTS (
         SELECT 1 FROM information_schema.columns
         WHERE table_schema = DATABASE() AND table_name = 'stock_movement_logs'
@@ -2285,3 +2301,120 @@ CREATE TABLE IF NOT EXISTS customer_contacts (
     notes         VARCHAR(255) NULL,
     updated_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- Migration — branches can hold bulk mL: requested, sent, received and refilled there
+-- ----------------------------------------------------------------------------
+-- A branch's mL, kept per HQ batch so a refill there costs what that batch cost.
+CREATE TABLE IF NOT EXISTS branch_bulk_stock (
+    branch_id  INT NOT NULL,
+    batch_id   INT NOT NULL,
+    ml         DECIMAL(12, 3) NOT NULL DEFAULT 0,
+    PRIMARY KEY (branch_id, batch_id),
+    FOREIGN KEY (branch_id) REFERENCES branches(branch_id) ON DELETE CASCADE,
+    FOREIGN KEY (batch_id) REFERENCES bulk_batches(batch_id) ON DELETE CASCADE,
+    CHECK (ml >= 0)
+);
+
+-- Which HQ batches a shipment's mL line was poured from.
+CREATE TABLE IF NOT EXISTS shipment_bulk_batches (
+    shipment_item_id  INT NOT NULL,
+    batch_id          INT NOT NULL,
+    ml                DECIMAL(12, 3) NOT NULL,
+    PRIMARY KEY (shipment_item_id, batch_id),
+    FOREIGN KEY (shipment_item_id) REFERENCES stock_request_shipment_items(shipment_item_id) ON DELETE CASCADE,
+    FOREIGN KEY (batch_id) REFERENCES bulk_batches(batch_id) ON DELETE CASCADE
+);
+
+-- A request line may be '<code>-BULK', which is not a products row (like sales).
+DELIMITER $$
+
+DROP PROCEDURE IF EXISTS _migrate_request_items_bulk$$
+
+CREATE PROCEDURE _migrate_request_items_bulk()
+BEGIN
+    DECLARE fk_name VARCHAR(64) DEFAULT NULL;
+    SELECT constraint_name INTO fk_name FROM information_schema.key_column_usage
+    WHERE table_schema = DATABASE() AND table_name = 'stock_request_items'
+          AND column_name = 'sku' AND referenced_table_name = 'products' LIMIT 1;
+    IF fk_name IS NOT NULL THEN
+        SET @drop_fk = CONCAT('ALTER TABLE stock_request_items DROP FOREIGN KEY `', fk_name, '`');
+        PREPARE stmt FROM @drop_fk;
+        EXECUTE stmt;
+        DEALLOCATE PREPARE stmt;
+    END IF;
+END$$
+
+DELIMITER ;
+
+CALL _migrate_request_items_bulk();
+DROP PROCEDURE _migrate_request_items_bulk;
+
+-- ----------------------------------------------------------------------------
+-- Migration — bulk batches of one scent can be combined
+-- ----------------------------------------------------------------------------
+-- moved_ml is mL poured in (+) or out (-). total_volume_ml and total_cost stay as the
+-- batch was made, so section 58 and the money spent are not disturbed.
+DELIMITER $$
+
+DROP PROCEDURE IF EXISTS _migrate_bulk_moved_ml$$
+
+CREATE PROCEDURE _migrate_bulk_moved_ml()
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_schema = DATABASE() AND table_name = 'bulk_batches'
+                         AND column_name = 'moved_ml') THEN
+        ALTER TABLE bulk_batches ADD COLUMN moved_ml DECIMAL(12, 3) NOT NULL DEFAULT 0;
+    END IF;
+END$$
+
+DELIMITER ;
+
+CALL _migrate_bulk_moved_ml();
+DROP PROCEDURE _migrate_bulk_moved_ml;
+
+-- ----------------------------------------------------------------------------
+-- Migration - what a pour between batches carries with it
+-- ----------------------------------------------------------------------------
+-- The app fills these in for pours made before they existed (ensure_cost_columns).
+DELIMITER $$
+
+DROP PROCEDURE IF EXISTS _migrate_bulk_pours$$
+
+CREATE PROCEDURE _migrate_bulk_pours()
+BEGIN
+    DECLARE fk_name VARCHAR(64) DEFAULT NULL;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_schema = DATABASE() AND table_name = 'bulk_batches'
+                         AND column_name = 'all_in_per_ml') THEN
+        ALTER TABLE bulk_batches ADD COLUMN all_in_per_ml DECIMAL(16, 8) NULL;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_schema = DATABASE() AND table_name = 'bulk_batches'
+                         AND column_name = 'packed_ready') THEN
+        ALTER TABLE bulk_batches ADD COLUMN packed_ready INT NOT NULL DEFAULT 0;
+    END IF;
+    -- An mL line's damage record uses '<code>-BULK', which is not a products row.
+    SELECT constraint_name INTO fk_name FROM information_schema.key_column_usage
+    WHERE table_schema = DATABASE() AND table_name = 'stock_movement_logs'
+          AND column_name = 'sku' AND referenced_table_name = 'products' LIMIT 1;
+    IF fk_name IS NOT NULL THEN
+        SET @drop_fk = CONCAT('ALTER TABLE stock_movement_logs DROP FOREIGN KEY `', fk_name, '`');
+        PREPARE stmt FROM @drop_fk;
+        EXECUTE stmt;
+        DEALLOCATE PREPARE stmt;
+    END IF;
+END$$
+
+DELIMITER ;
+
+CALL _migrate_bulk_pours();
+DROP PROCEDURE _migrate_bulk_pours;
+
+CREATE TABLE IF NOT EXISTS bulk_batch_moves (
+    move_id  INT AUTO_INCREMENT PRIMARY KEY,
+    batch_id INT NOT NULL,
+    ml       DECIMAL(12, 3) NOT NULL,
+    moved_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (batch_id) REFERENCES bulk_batches(batch_id) ON DELETE CASCADE
+);

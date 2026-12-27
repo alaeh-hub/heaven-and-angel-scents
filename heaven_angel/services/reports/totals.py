@@ -21,7 +21,8 @@ NO_TOTAL_COLUMNS = {"unit_price", "cost_per_unit", "cogs_per_unit",
 
 
 # Columns holding mL (not bottles) on a bulk product's row (products.unit = 'BULK').
-BULK_QTY_COLUMNS = {"qty_sold", "stock_qty", "total_stock", "qty_produced", "change_qty"}
+BULK_QTY_COLUMNS = {"qty_sold", "stock_qty", "total_stock", "qty_produced", "change_qty", "units_lost",
+                    "requested_qty", "dispatched_qty", "received_qty", "damaged_qty", "remaining_qty"}
 
 
 def split_bulk_quantities(columns, rows):

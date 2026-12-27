@@ -12,13 +12,13 @@
   .pi-stats-foot { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-sm); }
   .pi-hint { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-sm); }
 
-  .pi-table { table-layout: fixed; width: 100%; font-size: 0.875rem; }
+  .pi-table { table-layout: fixed; width: 100%; font-size: var(--text-sm); }
   .pi-table th { padding: var(--space-sm) var(--space-md); white-space: nowrap; }
   .pi-table td { padding: var(--space-sm) var(--space-md); white-space: normal; overflow-wrap: break-word; vertical-align: top; }
   .pi-col-status { white-space: nowrap; }
   .pi-table .item-sub-badge { display: flex; align-items: center; gap: var(--space-xs); flex-wrap: wrap; }
-  .pi-when { display: inline-flex; gap: var(--space-xs); font-size: 0.75rem; color: var(--ink-faint); }
-  .pi-table .mono.text-soft { font-size: 0.75rem; line-height: 1.4; }
+  .pi-when { display: inline-flex; gap: var(--space-xs); font-size: var(--text-2xs); color: var(--ink-faint); }
+  .pi-table .mono.text-soft { font-size: var(--text-2xs); line-height: 1.4; }
 
   @media (min-width: 681px) {
     .pi-col-company { max-width: 14rem; }
@@ -26,20 +26,20 @@
     .pi-col-remarks { max-width: 12rem; }
   }
 
-  .pi-company .item-name { font-size: 0.875rem; font-weight: 600; overflow-wrap: break-word; }
-  .pi-company .item-sub { font-size: 0.75rem; }
+  .pi-company .item-name { font-size: var(--text-sm); font-weight: 600; overflow-wrap: break-word; }
+  .pi-company .item-sub { font-size: var(--text-2xs); }
   .pi-msg-icon { display: inline-flex; vertical-align: -2px; color: var(--ink-faint); cursor: help; }
   .pi-msg-icon svg { width: 12px; height: 12px; }
   .pi-msg-icon:hover { color: var(--accent-ink); }
   .pi-table .badge { white-space: nowrap; }
 
-  .pi-contact-row { display: flex; align-items: flex-start; gap: var(--space-2xs); font-size: 0.75rem; color: var(--ink-soft); line-height: 1.5; margin-bottom: var(--space-2xs); }
+  .pi-contact-row { display: flex; align-items: flex-start; gap: var(--space-2xs); font-size: var(--text-2xs); color: var(--ink-soft); line-height: 1.5; margin-bottom: var(--space-2xs); }
   .pi-contact-row:last-child { margin-bottom: 0; }
   .pi-contact-row svg { width: 12px; height: 12px; flex-shrink: 0; color: var(--ink-faint); margin-top: var(--space-3xs); }
   .pi-contact-row a { color: inherit; text-decoration: none; overflow-wrap: break-word; }
   .pi-contact-row a:hover { color: var(--accent-ink); text-decoration: underline; }
 
-  .pi-package-chip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; width: fit-content; max-width: 100%; font-size: 0.75rem; font-weight: 500; color: var(--ink-soft); background: var(--surface-2); padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-sm); line-height: 1.4; overflow-wrap: anywhere; }
+  .pi-package-chip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; width: fit-content; max-width: 100%; font-size: var(--text-2xs); font-weight: 500; color: var(--ink-soft); background: var(--surface-2); padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-sm); line-height: 1.4; overflow-wrap: anywhere; }
 
   .pi-status-cell { display: flex; align-items: center; gap: var(--space-xs); flex-wrap: wrap; }
   .pi-status-form { margin: 0; min-width: 0; }
@@ -49,8 +49,8 @@
   .pi-email-dot.not-sent { background: var(--surface-2); color: var(--ink-faint); }
 
   .pi-remarks-cell { display: flex; align-items: center; gap: var(--space-xs); max-width: 12rem; }
-  .pi-remarks-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 1.4; color: var(--ink-soft); min-width: 0; flex: 1 1 auto; }
-  .pi-remarks-empty { font-size: 0.75rem; color: var(--ink-faint); }
+  .pi-remarks-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-2xs); line-height: 1.4; color: var(--ink-soft); min-width: 0; flex: 1 1 auto; }
+  .pi-remarks-empty { font-size: var(--text-2xs); color: var(--ink-faint); }
   .pi-remarks-btn { flex-shrink: 0; white-space: nowrap; }
 
   .pi-modal-overlay { display: none; position: fixed; inset: 0; z-index: 9999; background: color-mix(in srgb, var(--bg) 72%, transparent); align-items: center; justify-content: center; padding: var(--space-lg); }
@@ -58,20 +58,20 @@
   .pi-modal { width: 100%; box-shadow: var(--shadow-lg); }
   .pi-modal-fulfill { max-width: 35rem; }
   .pi-modal-remarks { max-width: 29rem; }
-  .pi-modal h2 { font-size: 1.125rem; margin-bottom: var(--space-2xs); }
-  .pi-modal-lead { font-size: 0.875rem; color: var(--ink-faint); margin: 0 0 var(--space-md); }
+  .pi-modal h2 { font-size: var(--text-lg); margin-bottom: var(--space-2xs); }
+  .pi-modal-lead { font-size: var(--text-sm); color: var(--ink-faint); margin: 0 0 var(--space-md); }
   .pi-modal textarea { width: 100%; resize: vertical; min-height: 7rem; font-family: var(--font); }
   .pi-modal-actions { display: flex; gap: var(--space-xs); margin-top: var(--space-md); }
   .pi-modal-actions .btn { flex: 1; }
 
-  .pi-intro { font-size: 0.75rem; color: var(--ink-faint); margin: 0; padding: var(--space-2xs) var(--space-lg) var(--space-md); max-width: 90ch; }
+  .pi-intro { font-size: var(--text-2xs); color: var(--ink-faint); margin: 0; padding: var(--space-2xs) var(--space-lg) var(--space-md); max-width: 90ch; }
 
   .pi-fulfill-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-xs); }
-  .pi-short-note { font-size: 0.75rem; color: var(--warning); font-weight: 600; }
-  .pi-fulfill-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  .pi-short-note { font-size: var(--text-2xs); color: var(--warning); font-weight: 600; }
+  .pi-fulfill-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
   .pi-fulfill-table th, .pi-fulfill-table td { padding: var(--space-xs); border-bottom: 1px solid var(--border); text-align: left; }
   .pi-fulfill-table th.num, .pi-fulfill-table td.num { text-align: right; white-space: nowrap; }
-  .pi-fulfill-blocked { display: none; margin: var(--space-sm) 0 0; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius); background: var(--warning-soft); color: var(--ink-soft); font-size: 0.875rem; }
+  .pi-fulfill-blocked { display: none; margin: var(--space-sm) 0 0; padding: var(--space-xs) var(--space-sm); border-radius: var(--radius); background: var(--warning-soft); color: var(--ink-soft); font-size: var(--text-sm); }
 
   @media (max-width: 680px) {
     .pi-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md); }
@@ -146,7 +146,7 @@
           <circle cx="11" cy="11" r="7" />
           <path d="m21 21-4.3-4.3" />
         </svg>
-        <input type="text" class="smart-search-input" placeholder="Search by company, contact, package, or remarks…"
+        <input type="text" class="smart-search-input" placeholder="Search by company, contact, package, or remarks…" aria-label="Search by company, contact, package, or remarks"
           autocomplete="off">
       </div>
     </div>

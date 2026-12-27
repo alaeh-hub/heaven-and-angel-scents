@@ -1,4 +1,5 @@
-{% extends "base.html" %}
+{% extends "base.html" %}
+
 {# Admin: production runs (bottling from bulk batches) #}
 {% import "_empty.html" as empty %}
 {% import "_macros.html" as m %}
@@ -8,23 +9,8 @@
 {% block head %}
 <style>
   /* Hallmark · checked: 2026-10-29 · shape: app screen · genre: modern-minimal (inferred) · built: the project · redesign: full · v2.0.0 */
-  .pg-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    background: var(--scrim);
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-lg);
-  }
-  .pg-h { font-size: 1.125rem; margin-bottom: var(--space-2xs); text-wrap: balance; }
-  .pg-note { font-size: 0.875rem; color: var(--ink-soft); margin: 0 0 var(--space-md); }
-  .pg-actions { display: flex; gap: var(--space-xs); margin-top: var(--space-xs); }
-  .pg-actions .btn { flex: 1; }
   .pg-foot { padding: var(--space-2xs) var(--space-lg) var(--space-md); }
-  .pg-foot p { font-size: 0.875rem; color: var(--ink-faint); margin: 0; }
-  .pg-head-tools { display: flex; align-items: center; gap: var(--space-md); }
+  .pg-foot p { font-size: var(--text-sm); color: var(--ink-faint); margin: 0; }
   /* Fixed column widths (see .table-fixed in style.css) so a long item
      name can't stretch these columns — and therefore the whole table —
      wider than the others; it wraps in place instead. Same pattern as
@@ -131,7 +117,7 @@
   <div class="card stat-tile">
     <div class="stat-label">Warehouse SKUs</div>
     <div class="stat-value">{{ hq_sku_total }}</div>
-    <div class="stat-foot">carried at Main Branch</div>
+    <div class="stat-foot">carried at the Main Warehouse</div>
   </div>
   <div class="card stat-tile">
     <div class="stat-label">Bottles on hand</div>
@@ -165,7 +151,7 @@
             <circle cx="11" cy="11" r="7" />
             <path d="m21 21-4.3-4.3" />
           </svg>
-          <input type="text" class="smart-search-input" placeholder="Search by name or SKU…" autocomplete="off">
+          <input type="text" class="smart-search-input" placeholder="Search by name or SKU…" aria-label="Search by name or SKU" autocomplete="off">
         </div>
       </div>
       <div class="table-wrap">
@@ -286,7 +272,7 @@
           <circle cx="11" cy="11" r="7" />
           <path d="m21 21-4.3-4.3" />
         </svg>
-        <input type="text" class="smart-search-input" placeholder="Search by item or batch code…" autocomplete="off">
+        <input type="text" class="smart-search-input" placeholder="Search by item or batch code…" aria-label="Search by item or batch code" autocomplete="off">
       </div>
     </div>
     <div class="table-wrap">
@@ -402,7 +388,9 @@
       }
       byProduct[row.item_name].push(row);
     });
-    productNames.sort(function (a, b) { return a.localeCompare(b); });
+    productNames.sort(function (a, b) {
+      return byProduct[a][0].sku.localeCompare(byProduct[b][0].sku, undefined, { numeric: true });
+    });
 
     var activeIndex = -1;
     var currentMatches = [];

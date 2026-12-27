@@ -1,5 +1,5 @@
 """Report builders for stock, production, materials and discrepancies."""
-from heaven_angel.services.reports.constants import DISCREPANCY_ITEM_JOIN, DISCREPANCY_UNITS_SQL, LOW_STOCK_WHERE, MAX_ROWS
+from heaven_angel.services.reports.constants import sku_order, DISCREPANCY_ITEM_JOIN, DISCREPANCY_UNITS_SQL, LOW_STOCK_WHERE, MAX_ROWS
 from heaven_angel.services.reports.filters import describe_window, time_window
 
 
@@ -31,7 +31,7 @@ def report_products(filters, branch_scope):
                    COALESCE(SUM(bi.stock_qty), 0) AS total_stock
             FROM products p LEFT JOIN branch_inventory bi ON p.sku = bi.sku
             WHERE 1=1 {where}
-            GROUP BY p.sku ORDER BY p.item_name LIMIT {MAX_ROWS}""",
+            GROUP BY p.sku ORDER BY {sku_order('p.sku')} LIMIT {MAX_ROWS}""",
         tuple(params),
     )
     for r in rows:
@@ -353,12 +353,12 @@ def report_branch_stock(filters, branch_scope):
     # Every branch sells at products.price, so this is only stock levels per branch.
     rows = query(
         f"""SELECT b.branch_name, p.sku, p.item_name, p.variant, p.unit, p.price AS hq_price,
-                   bi.stock_qty, bi.reorder_level
+                   bi.stock_qty
             FROM branch_inventory bi
             JOIN branches b ON bi.branch_id = b.branch_id
             JOIN products p ON bi.sku = p.sku
             WHERE 1=1 {where}
-            ORDER BY b.is_hq DESC, b.branch_name, p.item_name LIMIT {MAX_ROWS}""",
+            ORDER BY b.is_hq DESC, b.branch_name, {sku_order('p.sku')} LIMIT {MAX_ROWS}""",
         tuple(params),
     )
     for r in rows:
@@ -370,7 +370,7 @@ def report_branch_stock(filters, branch_scope):
         ("sku", "SKU", "str"), ("item_name", "Item",
                                 "str"), ("variant", "Variant", "badge:variant"),
         ("unit", "Unit", "str"), ("hq_price", "HQ Price", "money"),
-        ("stock_qty", "Stock Qty", "int"), ("reorder_level", "Reorder Level", "int"),
+        ("stock_qty", "Stock Qty", "int"),
     ]
     return columns, rows, len(rows) == MAX_ROWS, "Snapshot as of now"
 
@@ -409,11 +409,11 @@ def report_stock_requests(filters, branch_scope):
         f"""SELECT sr.requested_at, sr.delivery_number, b.branch_name, p.item_name, p.sku,
                    sri.requested_qty, sri.dispatched_qty, sri.received_qty, sri.damaged_qty,
                    GREATEST(sri.requested_qty - COALESCE(sri.received_qty, 0), 0) AS remaining_qty, sr.status,
-                   sri.unit_price, (sri.requested_qty * sri.unit_price) AS line_value
+                   sri.unit_price, (sri.requested_qty * sri.unit_price) AS line_value, p.unit
             FROM stock_request_items sri
             JOIN stock_requests sr ON sri.request_id = sr.request_id
             JOIN branches b ON sr.branch_id = b.branch_id
-            JOIN products p ON sri.sku = p.sku
+            JOIN sale_catalog p ON sri.sku = p.sku
             WHERE 1=1 {where} {order} LIMIT {limit_n}""",
         tuple(params),
     )
@@ -471,7 +471,7 @@ def report_inventory_log(filters, branch_scope):
                    sml.notes
             FROM stock_movement_logs sml
             JOIN branches b ON sml.branch_id = b.branch_id
-            JOIN products p ON sml.sku = p.sku
+            JOIN sale_catalog p ON sml.sku = p.sku
             {DISCREPANCY_ITEM_JOIN}
             WHERE 1=1 {where} {order} LIMIT {limit_n}""",
         tuple(params),
@@ -511,7 +511,7 @@ def report_bulk_batches(filters, branch_scope):
 
     rows = query(
         f"""SELECT bb.created_at, bb.batch_code, bb.scent_name, bb.input_qty, bb.input_unit, bb.notes,
-                   bb.total_volume_ml, bb.remaining_ml, bb.total_cost, bb.cost_per_ml,
+                   bb.total_volume_ml, bb.moved_ml, bb.remaining_ml, bb.total_cost, bb.cost_per_ml,
                    bb.chemist_cost, bb.labor_cost,
                    (SELECT GROUP_CONCAT(
                         CONCAT(rm.material_name, ' ', TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM bbm.qty_used)),
@@ -530,7 +530,7 @@ def report_bulk_batches(filters, branch_scope):
         r["batch_code"] = r["batch_code"] or "—"
         r["total_volume_ml"] = float(r["total_volume_ml"])
         r["remaining_ml"] = float(r["remaining_ml"])
-        r["used_ml"] = r["total_volume_ml"] - r["remaining_ml"]
+        r["used_ml"] = r["total_volume_ml"] + float(r["moved_ml"]) - r["remaining_ml"]
         r["total_cost"] = float(r["total_cost"])
         r["cost_per_ml"] = float(r["cost_per_ml"])
         r["chemist_cost"] = float(r["chemist_cost"] or 0)
@@ -596,7 +596,7 @@ def report_discrepancies(filters, branch_scope):
                    sml.movement_type, {DISCREPANCY_UNITS_SQL} AS units_lost, sml.notes
             FROM stock_movement_logs sml
             JOIN branches b ON sml.branch_id = b.branch_id
-            JOIN products p ON sml.sku = p.sku
+            JOIN sale_catalog p ON sml.sku = p.sku
             LEFT JOIN stock_requests sr
               ON sml.reference_type = 'STOCK_REQUEST' AND sml.reference_id = sr.request_id
             {DISCREPANCY_ITEM_JOIN}
@@ -644,13 +644,12 @@ def report_low_stock(filters, branch_scope):
             JOIN branches b ON bi.branch_id = b.branch_id
             JOIN products p ON bi.sku = p.sku
             WHERE {LOW_STOCK_WHERE} {where}
-            ORDER BY b.is_hq DESC, (bi.stock_qty - bi.reorder_level) ASC, p.item_name
+            ORDER BY b.is_hq DESC, b.branch_name, {sku_order('p.sku')}
             LIMIT {MAX_ROWS}""",
         tuple(params),
     )
     for r in rows:
-        if r.pop("is_hq"):
-            r["branch_name"] = f"{r['branch_name']} (HQ)"
+        r.pop("is_hq")
     columns = [] if branch_scope is not None else [("branch_name", "Location", "str")]
     columns += [
         ("sku", "SKU", "str"), ("item_name", "Item", "str"),
@@ -679,7 +678,7 @@ def report_scent_oils(filters, branch_scope):
             LEFT JOIN scent_oil_restocks r ON r.base_code = so.base_code
             WHERE 1=1 {where}
             GROUP BY so.base_code, so.scent_name, so.cost_per_unit, so.stock_qty
-            ORDER BY so.scent_name LIMIT {MAX_ROWS}""",
+            ORDER BY {sku_order('so.base_code')} LIMIT {MAX_ROWS}""",
         tuple(params),
     )
     for r in rows:
@@ -767,13 +766,15 @@ def report_shipments(filters, branch_scope):
 
     rows = query(
         f"""SELECT ss.dispatched_at, ss.received_at, ss.shipment_id, sr.delivery_number, b.branch_name, ss.status,
-                   COALESCE(SUM(ssi.dispatched_qty), 0) AS dispatched_units,
-                   COALESCE(SUM(ssi.received_qty), 0) AS received_units,
-                   COALESCE(SUM(ssi.damaged_qty), 0) AS damaged_units
+                   COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN 0 ELSE ssi.dispatched_qty END), 0) AS dispatched_units,
+                   COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN 0 ELSE ssi.received_qty END), 0) AS received_units,
+                   COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN 0 ELSE ssi.damaged_qty END), 0) AS damaged_units,
+                   COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN ssi.dispatched_qty ELSE 0 END), 0) AS sent_ml
             FROM stock_request_shipments ss
             JOIN stock_requests sr ON sr.request_id = ss.request_id
             JOIN branches b ON b.branch_id = sr.branch_id
             LEFT JOIN stock_request_shipment_items ssi ON ssi.shipment_id = ss.shipment_id
+            LEFT JOIN stock_request_items sri ON sri.item_id = ssi.request_item_id
             WHERE 1=1 {where}
             GROUP BY ss.shipment_id, ss.dispatched_at, ss.received_at, sr.delivery_number, b.branch_name, ss.status
             {order} LIMIT {limit_n}""",
@@ -786,6 +787,7 @@ def report_shipments(filters, branch_scope):
         r["dispatched_units"] = int(r["dispatched_units"])
         r["received_units"] = int(r["received_units"])
         r["damaged_units"] = int(r["damaged_units"])
+        r["sent_ml"] = int(r["sent_ml"])
     columns = [
         ("dispatched_at", "Dispatched", "datetime"),
         ("delivery_number", "Delivery #", "str"),
@@ -795,6 +797,7 @@ def report_shipments(filters, branch_scope):
         ("dispatched_units", "Units Sent", "int"),
         ("received_units", "Units Received", "int"),
         ("damaged_units", "Units Damaged", "int"),
+        ("sent_ml", "mL Sent", "int"),
         ("received_at", "Received", "datetime"),
     ]
     if branch_scope is not None:

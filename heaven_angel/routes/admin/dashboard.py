@@ -54,7 +54,8 @@ def dashboard():
     recent_requests = query(
         """SELECT sr.request_id, sr.delivery_number, b.branch_name, sr.status, sr.requested_at,
                   COUNT(sri.item_id) AS item_count,
-                  COALESCE(SUM(sri.requested_qty), 0) AS total_qty
+                  COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN 0 ELSE sri.requested_qty END), 0) AS total_qty,
+                  COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN sri.requested_qty ELSE 0 END), 0) AS total_ml
            FROM stock_requests sr
            JOIN branches b ON sr.branch_id = b.branch_id
            LEFT JOIN stock_request_items sri ON sri.request_id = sr.request_id

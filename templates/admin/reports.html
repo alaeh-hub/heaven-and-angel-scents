@@ -29,7 +29,7 @@
     background: transparent;
     border-radius: var(--radius-sm);
     font-family: var(--font);
-    font-size: 0.8125rem;
+    font-size: var(--text-xs);
     font-weight: 500;
     color: var(--ink-soft);
     cursor: pointer;
@@ -50,22 +50,22 @@
   }
 
   .rb-note {
-    font-size: 0.75rem;
+    font-size: var(--text-2xs);
     color: var(--ink-faint);
     margin-top: var(--space-sm);
   }
 
   .rb-hidden { display: none; }
   .rb-title { font-size: var(--text-lg); font-weight: 600; margin-bottom: var(--space-2xs); }
-  .rb-lede { font-size: 0.8125rem; color: var(--ink-faint); margin: 0 0 var(--space-md); }
+  .rb-lede { font-size: var(--text-xs); color: var(--ink-faint); margin: 0 0 var(--space-md); }
   .rb-window-grid { margin-top: var(--space-sm); }
   .rb-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--space-sm); justify-content: space-between; }
   .rb-bars { height: 19rem; }
-  .pg-note { margin: 0; padding: 0 var(--space-lg) var(--space-md); font-size: 0.8125rem; color: var(--ink-faint); }
+  .pg-note { margin: 0; padding: 0 var(--space-lg) var(--space-md); font-size: var(--text-xs); color: var(--ink-faint); }
   .rb-rank { white-space: nowrap; }
-  .rb-chart-error { font-size: 0.8125rem; }
+  .rb-chart-error { font-size: var(--text-xs); }
   .rb-section { margin-bottom: var(--space-md); padding-top: var(--space-md); border-top: 1px solid var(--border-strong); }
-  .rb-section p { margin: 0; font-size: 0.8125rem; color: var(--ink-faint); }
+  .rb-section p { margin: 0; font-size: var(--text-xs); color: var(--ink-faint); }
 
   /* The figures are a ledger row on hairlines, not tiles in cards. */
   #kpiGrid { gap: 0; border-top: 1px solid var(--border-strong); }
@@ -78,7 +78,7 @@
   }
   #kpiGrid .kpi-tile:nth-child(4n+1) { border-left: 0; padding-left: 0; }
   #kpiGrid .kpi-tile:not(:has(.kpi-spark)) { padding-bottom: 0; }
-  #kpiGrid .kpi-value { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; margin-top: var(--space-3xs); }
+  #kpiGrid .kpi-value { font-size: var(--text-2xl); font-weight: 600; letter-spacing: -0.02em; margin-top: var(--space-3xs); }
   #kpiGrid .kpi-meta { min-height: 0; }
   #kpiGrid .kpi-spark { height: 2rem; margin: var(--space-xs) 0 var(--space-sm); }
   #kpiGrid .kpi-tile:nth-child(n+5) { border-top: 1px solid var(--border); }
@@ -92,7 +92,7 @@
     #kpiGrid .kpi-tile:nth-child(n+2) { border-top: 1px solid var(--border); }
   }
   /* Quick reports: weekly, monthly and yearly, one row each (what it is, the period, two downloads); stacked on a phone. */
-  .mr-card { margin-top: var(--space-lg); border-left: 4px solid var(--accent); }
+  .mr-card { margin-top: var(--space-lg); }
   .mr-row {
     display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-lg);
     padding: var(--space-md) var(--space-lg);
@@ -100,11 +100,11 @@
   .mr-row + .mr-row { border-top: 1px solid var(--border); }
   .mr-intro { min-width: 0; }
   .mr-intro h2 { margin: 0; font-size: var(--text-md); }
-  .mr-intro p { margin: var(--space-3xs) 0 0; font-size: 0.875rem; color: var(--ink-faint); }
+  .mr-intro p { margin: var(--space-3xs) 0 0; font-size: var(--text-sm); color: var(--ink-faint); }
   .mr-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-md); }
   .mr-field { display: flex; flex-direction: column; gap: var(--space-2xs); }
-  .mr-field label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-faint); }
-  .mr-field .dp, .mr-field .cs-select { width: 16rem; max-width: 100%; }
+  .mr-field label { font-size: var(--text-xs); font-weight: 500; color: var(--ink-soft); }
+  .mr-field .dp, .mr-field .cs-select { width: 19rem; max-width: 100%; }
   .mr-actions { display: flex; gap: var(--space-xs); }
   .mr-actions .btn { min-height: 2.5rem; display: inline-flex; align-items: center; gap: var(--space-xs); white-space: nowrap; }
   .mr-actions svg { width: 1rem; height: 1rem; flex: none; }
@@ -135,7 +135,7 @@
         <input type="date" id="weeklyDay" name="week" value="{{ last_week }}" max="{{ today }}" required>
       </div>
       <div class="mr-actions">
-        <button type="submit" name="format" value="pdf" class="btn btn-accent">
+        <button type="submit" name="format" value="pdf" class="btn btn-ghost">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
           PDF
         </button>
@@ -159,7 +159,7 @@
         <input type="month" id="monthlyMonth" name="month" value="{{ last_month }}" max="{{ current_month }}" required>
       </div>
       <div class="mr-actions">
-        <button type="submit" name="format" value="pdf" class="btn btn-accent">
+        <button type="submit" name="format" value="pdf" class="btn btn-ghost">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
           PDF
         </button>
@@ -184,7 +184,7 @@
         </select>
       </div>
       <div class="mr-actions">
-        <button type="submit" name="format" value="pdf" class="btn btn-accent">
+        <button type="submit" name="format" value="pdf" class="btn btn-ghost">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
           PDF
         </button>
@@ -204,7 +204,7 @@
 
 <div class="kpi-grid stack" id="kpiGrid">
   <div class="card kpi-tile" id="kpiProfit">
-    <div class="kpi-label">Net profit</div>
+    <div class="kpi-label">Gross profit</div>
     <div class="kpi-value">-</div>
     <div class="kpi-meta"></div>
     <div class="kpi-spark"></div>
@@ -258,7 +258,7 @@
   <div class="card insight-card">
     <div class="rb-head">
       <div>
-        <h2>Sales, cost and net profit</h2>
+        <h2>Sales, cost and gross profit</h2>
         <p class="insight-sub" id="trendWindowLabel">last 14 days, hover the chart for exact values</p>
       </div>
       {# Granularity switch drives this chart, the KPI window and the ledger chart. #}
@@ -270,7 +270,7 @@
       </div>
     </div>
     <div class="chart-legend chart-legend-top" id="profitLegend"></div>
-    <div class="chart-canvas-wrap rb-bars"><canvas id="profitChart" role="img" aria-label="Line chart of sales, cost and net profit over the selected window"></canvas></div>
+    <div class="chart-canvas-wrap rb-bars"><canvas id="profitChart" role="img" aria-label="Line chart of sales, cost and gross profit over the selected window"></canvas></div>
   </div>
   <div class="card insight-card">
     <h2>Sales by channel</h2>
@@ -628,7 +628,7 @@
         fillKpiTile(document.getElementById('kpiMargin'), {
           value: margin.toFixed(1) + '%',
           delta: prevMargin === null ? null : margin - prevMargin, points: true,
-          note: 'net profit divided by total sales',
+          note: 'gross profit divided by total sales',
           series: marginSeries, color: T.cream,
         });
         // All-time values, but the sparkline shows this window's trend.
@@ -648,7 +648,7 @@
           series: avgSeries, color: T.series[5],
         });
 
-        // Sales, cost and net profit — smooth lines, legend on top.
+        // Sales, cost and gross profit — smooth lines, legend on top.
         const labels = series.map(d => bucketLabel(d.day));
         charts.profit = new Chart(document.getElementById('profitChart'), {
           type: 'line',
@@ -657,7 +657,7 @@
             datasets: [
               { label: 'Sales', data: series.map(d => d.revenue), borderColor: T.sales, backgroundColor: T.sales },
               { label: 'Cost of goods sold', data: series.map(d => d.cost), borderColor: T.cost, backgroundColor: T.cost },
-              { label: 'Net profit', data: profitSeries, borderColor: T.profit, backgroundColor: T.profit },
+              { label: 'Gross profit', data: profitSeries, borderColor: T.profit, backgroundColor: T.profit },
             ]
           },
           options: lineChartOptions(T, compactPeso)
@@ -700,19 +700,24 @@
           variants.reduce((a, c) => a + c.value, 0).toLocaleString(), 'Bottles',
           (v) => Number(v).toLocaleString(), [T.accent, T.cream]);
 
-        // Units by branch: smooth area line.
-        charts.branchSales = new Chart(document.getElementById('branchSalesChart'), {
-          type: 'line',
+        // Units by branch: one bar each, best seller first; the card grows with the branch count.
+        const branchBars = data.by_branch.map(d => ({ name: d.branch_name, units: Number(d.units_sold) })).sort((a, b) => b.units - a.units);
+        const branchCanvas = document.getElementById('branchSalesChart');
+        branchCanvas.parentElement.style.height = Math.max(260, branchBars.length * 34 + 56) + 'px';
+        charts.branchSales = new Chart(branchCanvas, {
+          type: 'bar',
           data: {
-            labels: data.by_branch.map(d => d.branch_name),
-            datasets: [{
-              label: 'Units sold',
-              data: data.by_branch.map(d => d.units_sold),
-              borderColor: T.accent, backgroundColor: chartRgb(T.accent.replace('rgb(', 'rgba(').replace(')', ',0.13)')),
-              pointBackgroundColor: T.accent, pointRadius: 4, fill: true,
-            }]
+            labels: branchBars.map(d => d.name),
+            datasets: [{ label: 'Bottles sold', data: branchBars.map(d => d.units), backgroundColor: T.accent, maxBarThickness: 22 }]
           },
-          options: lineChartOptions(T, (v) => Number(v).toLocaleString())
+          options: {
+            indexAxis: 'y',
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { beginAtZero: true, border: { display: false }, grid: { color: T.grid }, ticks: { precision: 0 } },
+              y: { border: { display: false }, grid: { display: false } }
+            }
+          }
         });
 
         charts.capital = new Chart(document.getElementById('capitalChart'), {

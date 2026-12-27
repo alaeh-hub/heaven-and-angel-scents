@@ -10,7 +10,7 @@
   {% endmacro %}
 
   {# Location name plus HQ badge; the name truncates, the badge stays whole. #}
-  {% macro location_cell(name, is_hq) %}<span class="loc-cell"><span class="loc-name" title="{{ name }}">{{ name }}</span>{% if is_hq and not (name|string).startswith('HQ') %}<span class="badge badge-transit">HQ</span>{% endif %}</span>{% endmacro %}
+  {% macro location_cell(name, is_hq) %}<span class="loc-cell"><span class="loc-name" title="{{ name|place }}">{{ name|place }}</span>{% if is_hq and not (name|string).startswith('HQ') %}<span class="badge badge-transit">HQ</span>{% endif %}</span>{% endmacro %}
 
   {# Bottles on one line, bulk mL on a muted line below. #}
   {% macro qty_stack(units, ml) %}
@@ -81,7 +81,7 @@
   {% set map = {'PRODUCTION': 'fulfilled', 'DISPATCH': 'transit', 'RECEIPT': 'fulfilled', 'SALE': 'neutral', 'REFILL':
   'female', 'FREEBIE': 'pending', 'ADJUSTMENT': 'pending', 'DAMAGE': 'rejected',
   'PACKAGE_ORDER': 'transit', 'PACKAGE_RETURN': 'inactive', 'SALE_VOID': 'rejected'} %}
-  <span class="badge badge-{{ map.get(mtype, 'pending') }}">{{ mtype|replace('_', ' ') }}</span>
+  <span class="badge badge-{{ map.get(mtype, 'pending') }}">{{ mtype|replace('_', ' ')|capitalize }}</span>
   {% endmacro %}
 
   {# Badge for Sale / Refill / Freebie; all three consume stock. #}

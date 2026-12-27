@@ -289,6 +289,7 @@ button {
 .link-arrow {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: 6px;
   color: var(--gold-ink);
   font-weight: 550;

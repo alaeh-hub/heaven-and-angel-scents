@@ -8,10 +8,10 @@
 {% block head %}
 <style>
   /* Hallmark · checked: 2026-10-29 · shape: app screen · genre: modern-minimal (inferred) · built: the project · redesign: full · v2.0.0 */
-  .rq-intro { font-size: 0.75rem; color: var(--ink-faint); margin: 0 0 var(--space-md); max-width: 75ch; }
+  .rq-intro { font-size: var(--text-2xs); color: var(--ink-faint); margin: 0 0 var(--space-md); max-width: 75ch; }
   .rq-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-xs); }
   .rq-actions form { margin: 0; }
-  .rq-aside { font-size: 0.875rem; color: var(--ink-faint); }
+  .rq-aside { font-size: var(--text-sm); color: var(--ink-faint); }
 </style>
 {% endblock %}
 
@@ -35,14 +35,14 @@
           <circle cx="11" cy="11" r="7" />
           <path d="m21 21-4.3-4.3" />
         </svg>
-        <input type="text" class="smart-search-input" placeholder="Search by branch or delivery #…" autocomplete="off">
+        <input type="text" class="smart-search-input" placeholder="Search by branch or delivery #…" aria-label="Search by branch or delivery #" autocomplete="off">
       </div>
     </div>
     <div class="table-wrap">
       <table class="smart-table table-fixed">
         <colgroup>
-          <col style="width:18%"><col style="width:14%"><col style="width:14%">
-          <col style="width:10%"><col style="width:14%"><col style="width:12%"><col style="width:18%">
+          <col style="width:14%"><col style="width:15%"><col style="width:13%">
+          <col style="width:7%"><col style="width:13%"><col style="width:18%"><col style="width:20%">
         </colgroup>
         <thead>
           <tr>
@@ -59,7 +59,7 @@
           {% for r in stock_requests %}
           <tr data-search="{{ (r.branch_name ~ ' ' ~ r.delivery_number)|lower }}">
             <td class="mono text-soft mobile-fold" data-label="Requested">{{ r.requested_at.strftime('%b %d, %Y') }}</td>
-            <td data-label="Branch">{{ r.branch_name }}</td>
+            <td data-label="Branch">{{ r.branch_name|place }}</td>
             <td data-label="Delivery #" class="mobile-inline-anchor">
               <a href="{{ url_for('admin.review_request', request_id=r.request_id) }}" class="mono item-name">{{
                 r.delivery_number }}</a>
@@ -75,7 +75,7 @@
               {% if r.status in ('Pending', 'Partially Fulfilled') %}
               <div class="inline-form rq-actions">
                 <a href="{{ url_for('admin.review_request', request_id=r.request_id) }}"
-                  class="btn btn-accent btn-sm">{{ 'Dispatch remaining' if r.status == 'Partially Fulfilled' else 'Review' }}</a>
+                  class="btn btn-ghost btn-sm">{{ 'Dispatch rest' if r.status == 'Partially Fulfilled' else 'Review' }}</a>
                 {# Just "Review": dispatch happens on the delivery's own page. #}
 
                 {# form[data-confirm] gets a confirm() prompt from main.js. #}

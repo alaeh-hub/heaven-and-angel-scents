@@ -55,6 +55,9 @@ def ensure_cost_columns():
         ("bulk_formula_settings", "labor_per_bottle", "DECIMAL(10, 2) NOT NULL DEFAULT 5.00"),
         ("bulk_batches", "chemist_cost", "DECIMAL(12, 2) NOT NULL DEFAULT 0.00"),
         ("bulk_batches", "labor_cost", "DECIMAL(12, 2) NOT NULL DEFAULT 0.00"),
+        ("bulk_batches", "moved_ml", "DECIMAL(12, 3) NOT NULL DEFAULT 0"),
+        ("bulk_batches", "all_in_per_ml", "DECIMAL(16, 8) NULL"),
+        ("bulk_batches", "packed_ready", "INT NOT NULL DEFAULT 0"),
         ("raw_materials", "reorder_level", "DECIMAL(10, 3) NOT NULL DEFAULT 0.000"),
     )
     try:
@@ -64,8 +67,56 @@ def ensure_cost_columns():
                 "AND table_name = %s AND column_name = %s", (table, column), fetchone=True)
             if not found:
                 execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+        if not query("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() "
+                     "AND table_name = 'bulk_batch_moves'", fetchone=True):
+            _create_batch_moves()
+        for table in ("sales", "sale_voids"):
+            narrow = query(
+                "SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() "
+                "AND table_name = %s AND column_name = 'unit_price' AND numeric_scale < 8",
+                (table,), fetchone=True)
+            if narrow:   # an older backup restores two decimals; mixed refills need eight
+                execute(f"ALTER TABLE {table} MODIFY COLUMN unit_price DECIMAL(16, 8) NOT NULL")
+        # An older backup restores the products link that stops a '<code>-BULK' request line.
+        # The same link would stop an mL line's damage record.
+        for table in ("stock_request_items", "stock_movement_logs"):
+            link = query(
+                "SELECT constraint_name AS name FROM information_schema.key_column_usage "
+                "WHERE table_schema = DATABASE() AND table_name = %s "
+                "AND column_name = 'sku' AND referenced_table_name = 'products'", (table,), fetchone=True)
+            if link:
+                execute(f"ALTER TABLE {table} DROP FOREIGN KEY `{link['name']}`")
     except Exception:
-        current_app.logger.exception("Could not add the chemist and labor cost columns")
+        current_app.logger.exception("Could not bring the cost and price columns up to date")
+
+
+def _create_batch_moves():
+    """The dated record of pours between batches, filled in for pours made before it existed."""
+    execute("""CREATE TABLE IF NOT EXISTS bulk_batch_moves (
+        move_id INT AUTO_INCREMENT PRIMARY KEY, batch_id INT NOT NULL, ml DECIMAL(12, 3) NOT NULL,
+        moved_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (batch_id) REFERENCES bulk_batches(batch_id) ON DELETE CASCADE)""")
+    moved = query("SELECT batch_id, base_code, moved_ml, total_cost, total_volume_ml, created_at, target_bottle_qty "
+                  "FROM bulk_batches WHERE moved_ml <> 0")
+    packaged = {r["batch_id"] for r in query("SELECT DISTINCT batch_id FROM bulk_batch_materials WHERE is_packaging = TRUE")}
+    for batch in moved:
+        same = [b for b in moved if b["base_code"] == batch["base_code"]]
+        # The pour can't be older than the newest batch in it.
+        execute("INSERT INTO bulk_batch_moves (batch_id, ml, moved_at) VALUES (%s, %s, %s)",
+                (batch["batch_id"], batch["moved_ml"], max(b["created_at"] for b in same)))
+        if batch["moved_ml"] <= 0:
+            continue
+        sources = [b for b in same if b["moved_ml"] < 0]
+        parts = [batch, *sources]
+        all_in = sum(b["total_cost"] for b in parts) / sum(b["total_volume_ml"] for b in parts)
+        ready = 0
+        if batch["batch_id"] not in packaged:
+            for source in (b for b in sources if b["batch_id"] in packaged):
+                filled = query("SELECT COALESCE(SUM(qty_produced), 0) AS n FROM cogs_logs WHERE bulk_batch_id = %s",
+                               (source["batch_id"],), fetchone=True)["n"]
+                ready += max((source["target_bottle_qty"] or 0) - int(filled), 0)
+        execute("UPDATE bulk_batches SET all_in_per_ml = %s, packed_ready = %s WHERE batch_id = %s",
+                (all_in, ready, batch["batch_id"]))
 
 
 def reapply_data_fixes():
@@ -168,7 +219,7 @@ def load_scent_choices(config):
     """Scents sold in the formulas' bottle size, each with its formula."""
     choices = []
     seen = set()
-    for p in query("SELECT sku, item_name FROM products WHERE unit = %s ORDER BY item_name",
+    for p in query("SELECT sku, item_name FROM products WHERE unit = %s ORDER BY LEFT(sku, 1), CAST(SUBSTRING(sku, 2) AS UNSIGNED), sku",
                    (config["bottle_unit"],)):
         code = base_code_from_sku(p["sku"], config["bottle_unit"])
         if code in seen:

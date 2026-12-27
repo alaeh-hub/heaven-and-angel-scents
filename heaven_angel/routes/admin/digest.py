@@ -74,6 +74,7 @@ def digest_save():
         sections = [k for k in request.form.getlist("sections") if k in daily_digest.SECTION_KEYS]
     daily_digest.save_settings(
         auto, hour, weekly=request.form.get("weekly") == "1", monthly=request.form.get("monthly") == "1",
+        yearly=request.form.get("yearly") == "1",
         sections=sections, skip_quiet=request.form.get("skip_quiet") == "1", extra_to=extra, branch_to=branch_to)
     _cache["at"] = 0.0
     log_action("DIGEST_SCHEDULE", "daily summary", f"{'on at %02d:00' % hour if auto else 'off'}")

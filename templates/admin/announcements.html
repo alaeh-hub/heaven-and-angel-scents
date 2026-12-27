@@ -28,7 +28,7 @@
         <select id="target" name="target" required>
           <option value="all">All branches</option>
           {% for b in branch_list %}
-          <option value="{{ b.branch_id }}">{{ b.branch_name }}</option>
+          <option value="{{ b.branch_id }}">{{ b.branch_name|place }}</option>
           {% endfor %}
         </select>
         {% if not branch_list %}<div class="help">No branches yet, so there is no one to send to. <a href="{{ url_for('admin.branches') }}">Add a branch</a> first.</div>{% endif %}

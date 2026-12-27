@@ -99,7 +99,7 @@ def package_detail(package_id):
     items = query(
         """SELECT pi.package_item_id, pi.sku, pi.qty, p.item_name, p.variant, p.unit, p.price
            FROM package_items pi JOIN products p ON pi.sku = p.sku
-           WHERE pi.package_id = %s ORDER BY p.item_name""",
+           WHERE pi.package_id = %s ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku""",
         (package_id,),
     )
     reference_total = sum(
@@ -114,7 +114,7 @@ def package_detail(package_id):
     catalog = query(
         f"""SELECT sku, item_name, variant, unit, price FROM products
             WHERE {_BOTTLED_ONLY}
-            ORDER BY item_name, variant, FIELD(unit, '3ML', '10ML', '50ML', '85ML')""")
+            ORDER BY LEFT(sku, 1), CAST(SUBSTRING(sku, 2) AS UNSIGNED), sku, FIELD(unit, '3ML', '10ML', '50ML', '85ML')""")
     available_products = [
         {**p, "price": float(p["price"])} for p in catalog if p["sku"] not in existing_skus
     ]

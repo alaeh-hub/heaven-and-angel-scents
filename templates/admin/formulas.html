@@ -8,23 +8,8 @@
 {% block head %}
 <style>
   /* Hallmark · checked: 2026-10-29 · shape: app screen · genre: modern-minimal (inferred) · built: the project · redesign: full · v2.0.0 */
-  .pg-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    background: var(--scrim);
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-lg);
-  }
-  .pg-h { font-size: 1.125rem; margin-bottom: var(--space-2xs); text-wrap: balance; }
-  .pg-note { font-size: 0.875rem; color: var(--ink-soft); margin: 0 0 var(--space-md); }
-  .pg-actions { display: flex; gap: var(--space-xs); margin-top: var(--space-xs); }
-  .pg-actions .btn { flex: 1; }
   .pg-foot { padding: var(--space-2xs) var(--space-lg) var(--space-md); }
-  .pg-foot p { font-size: 0.875rem; color: var(--ink-faint); margin: 0; }
-  .pg-head-tools { display: flex; align-items: center; gap: var(--space-md); }
+  .pg-foot p { font-size: var(--text-sm); color: var(--ink-faint); margin: 0; }
   /* Fixed column widths (see .table-fixed in style.css), same convention
      as Materials/Suppliers/Inventory Log. Only 4 rows ever exist here
      (one per Bottled packaging size — see utils.BOTTLE_UNITS), so unlike
@@ -74,7 +59,7 @@
   .fm-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   .fm-table th {
     text-align: left;
-    font-size: 12px;
+    font-size: var(--text-2xs);
     letter-spacing: 0;
     color: var(--ink-faint);
     padding: var(--space-xs) var(--space-md);
@@ -83,17 +68,17 @@
   .fm-table td {
     padding: var(--space-sm) var(--space-md);
     border-bottom: 1px solid var(--border);
-    font-size: 13px;
+    font-size: var(--text-xs);
     vertical-align: middle;
     overflow-wrap: anywhere;
   }
   .fm-table td.num, .fm-table th.num { text-align: right; white-space: nowrap; }
-  .fm-empty-row td { padding: var(--space-lg) var(--space-md); text-align: center; color: var(--ink-faint); font-size: 12.5px; }
+  .fm-empty-row td { padding: var(--space-lg) var(--space-md); text-align: center; color: var(--ink-faint); font-size: var(--text-xs); }
   .fm-total-row td { font-weight: 600; background: var(--surface-2); }
   .fm-total-row .fm-total-label { text-align: right; }
   .fm-remove {
     background: none; border: none; color: var(--danger);
-    cursor: pointer; font-size: 18px; line-height: 1; padding: var(--space-3xs) var(--space-xs);
+    cursor: pointer; font-size: var(--text-lg); line-height: 1; padding: var(--space-3xs) var(--space-xs);
   }
   .fm-remove:hover { background: var(--danger-soft); border-radius: var(--radius-sm); }
 
@@ -159,7 +144,7 @@
       grid-area: size;
       align-self: center;
       justify-self: start;
-      font-size: 0.75rem;
+      font-size: var(--text-2xs);
       font-weight: 600;
       color: var(--accent-ink);
       background: var(--accent-soft);
@@ -168,7 +153,7 @@
     }
     .fm-table tbody td:nth-child(2) {
       grid-area: name;
-      font-size: 14px;
+      font-size: var(--text-sm);
       font-weight: 600;
       overflow-wrap: anywhere;
       margin-bottom: var(--space-3xs);
@@ -179,7 +164,7 @@
       grid-area: cost;
       text-align: right;
       font-weight: 600;
-      font-size: 13.5px;
+      font-size: var(--text-sm);
     }
     .fm-table tbody td:nth-child(3)::before,
     .fm-table tbody td:nth-child(4)::before,
@@ -187,7 +172,7 @@
       content: attr(data-label);
       display: block;
       font-family: var(--font);
-      font-size: 0.75rem;
+      font-size: var(--text-2xs);
       font-weight: 600;
       color: var(--ink-faint);
       margin-bottom: var(--space-3xs);
@@ -205,7 +190,7 @@
       align-items: center;
       justify-content: center;
       padding: 0;
-      font-size: 22px;
+      font-size: var(--text-xl);
       border-radius: var(--radius);
     }
 
@@ -229,7 +214,7 @@
     .fm-table .fm-total-row td:last-child { display: none; }
     .fm-table .fm-total-row .fm-total-label {
       text-align: left;
-      font-size: 0.875rem;
+      font-size: var(--text-sm);
       color: var(--ink);
       background: none;
       padding: 0;
@@ -257,14 +242,14 @@
   @media (max-width: 64rem) {
     .pg-split { grid-template-columns: minmax(0, 1fr); }
   }
-  .pg-lead { font-size: 0.875rem; color: var(--ink-faint); padding: var(--space-2xs) var(--space-lg) var(--space-md); margin: 0; }
+  .pg-lead { font-size: var(--text-sm); color: var(--ink-faint); padding: var(--space-2xs) var(--space-lg) var(--space-md); margin: 0; }
   .fm-rate-form { padding: 0 var(--space-lg) var(--space-lg); }
   /* Input and button share a row with a real gap; on a narrow card the button wraps under the input. */
   .fm-rate-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-sm); }
   .fm-rate-row .field { flex: 1 1 9rem; min-width: 0; margin: 0; }
   .fm-rate-row .btn { flex: 0 0 auto; }
   .fm-rate-form .help { margin-top: var(--space-md); }
-  .stat-value-text { font-size: 1rem; font-weight: 500; line-height: 1.4; }
+  .stat-value-text { font-size: var(--text-md); font-weight: 500; line-height: 1.4; }
   .cogs-ref { white-space: normal; overflow: visible; text-overflow: clip; }
   .fm-title-note { font-weight: 400; }
 </style>
@@ -328,7 +313,7 @@
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="unit" value="{{ u.unit }}">
               <input type="number" name="base_cost_per_unit" step="0.0001" min="0" value="{{ u.base_cost_per_unit }}"
-                required>
+                aria-label="Base cost of goods for {{ u.unit }}, in pesos" required>
               <button type="submit" class="btn btn-ghost btn-sm">Update</button>
             </form>
           </td>

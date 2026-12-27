@@ -52,7 +52,7 @@ def ensure_scent_oils(oil_material, scents):
 def load_scent_oils():
     """Load every scent with its oil stock."""
     return query("SELECT base_code, scent_name, cost_per_unit, stock_qty FROM scent_oils "
-                 "ORDER BY scent_name, base_code")
+                 "ORDER BY LEFT(base_code, 1), CAST(SUBSTRING(base_code, 2) AS UNSIGNED), base_code")
 
 
 def oil_summary(rows):

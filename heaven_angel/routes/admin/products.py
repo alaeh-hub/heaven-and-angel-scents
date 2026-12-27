@@ -191,7 +191,7 @@ def products():
         """SELECT p.*, COALESCE(SUM(bi.stock_qty), 0) AS total_stock
            FROM products p
            LEFT JOIN branch_inventory bi ON p.sku = bi.sku
-           GROUP BY p.sku ORDER BY p.item_name"""
+           GROUP BY p.sku ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku"""
     )
     # SKU counts are by base code (A1-85ML and A1-50ML are one product).
     for row in catalog:
@@ -277,7 +277,7 @@ _PRODUCT_HEADER_ALIASES = dict(zip(
 def export_products():
     """Download the catalog as CSV (import shape), so it can be edited and re-uploaded."""
     catalog = query(
-        "SELECT sku, item_name, variant, unit, price FROM products ORDER BY item_name, unit"
+        "SELECT sku, item_name, variant, unit, price FROM products ORDER BY LEFT(sku, 1), CAST(SUBSTRING(sku, 2) AS UNSIGNED), sku"
     )
 
     buffer = io.StringIO()

@@ -285,6 +285,10 @@
           <span class="choice-opt-title">Bulk/Refill</span>
           <span class="choice-opt-desc">Custom mL amount, priced at the shared rate per mL.</span>
         </button>
+        <button type="button" class="choice-opt" data-value="mix" style="display:none;">
+          <span class="choice-opt-title">Mix</span>
+          <span class="choice-opt-desc">Two perfumes in one bottle, at one price.</span>
+        </button>
       </div>
     </div>
 
@@ -316,13 +320,6 @@
       </div>
       <div class="price-hint" id="priceHint"></div>
 
-      <div class="field kind-panel" id="freebieField">
-        <label class="rs-check">
-          <input type="checkbox" id="freebieCheckbox">
-          This is a freebie / giveaway (₱0, no charge)
-        </label>
-        <div class="help">Stock is deducted but nothing is charged.</div>
-      </div>
     </div>
 
     {# Bulk/Refill: qty in mL, price per mL is the shared rate on file. #}
@@ -349,8 +346,43 @@
 
       <div class="field">
         <label for="looseTotalDisplay">Total price</label>
-        <input type="text" id="looseTotalDisplay" class="rs-ledger-total" readonly placeholder="₱0.00">
+        <input type="text" id="looseTotalDisplay" readonly placeholder="₱0.00">
         <div class="help">Quantity (mL) × price per mL, filled in automatically as you type the quantity.</div>
+      </div>
+    </div>
+
+    <div class="field kind-panel" id="freebieField">
+      <label class="rs-check">
+        <input type="checkbox" id="freebieCheckbox">
+        This is a freebie / giveaway (₱0, no charge)
+      </label>
+      <div class="help">Stock is deducted but nothing is charged.</div>
+    </div>
+
+    {# Mix: one refill of two perfumes, half each, at one typed price. #}
+    <div id="mixSection" class="kind-panel" style="display:none;">
+      <div class="field">
+        <label for="mix_sku_a">First perfume</label>
+        <select id="mix_sku_a" name="mix_sku_a" disabled required>
+          <option value="">Select…</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="mix_sku_b">Second perfume</label>
+        <select id="mix_sku_b" name="mix_sku_b" disabled required>
+          <option value="">Select…</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="mix_ml">Bottle size (mL)</label>
+          <input type="number" id="mix_ml" name="mix_ml" min="2" step="1" value="85" disabled required>
+          <div class="help">Half of each.</div>
+        </div>
+        <div class="field">
+          <label for="mix_price">Price (₱)</label>
+          <input type="number" id="mix_price" name="mix_price" min="0.01" step="0.01" disabled required>
+        </div>
       </div>
     </div>
 
@@ -446,7 +478,7 @@
     <h2>Recent sales</h2>
     <div class="rs-header-actions">
       <span class="hint" id="recentSalesCount">{{ recent_sales|length }} sale{{ 's' if
-      recent_sales|length != 1 }}, at Main Branch</span>
+      recent_sales|length != 1 }}, at the Main Warehouse</span>
       <button type="button" class="btn btn-ghost btn-sm" id="openImportSalesBtn">Upload from Excel</button>
       <button type="button" class="btn btn-accent btn-sm" id="openNewSaleBtn">New sale</button>
     </div>
@@ -459,7 +491,7 @@
           <circle cx="11" cy="11" r="7" />
           <path d="m21 21-4.3-4.3" />
         </svg>
-        <input type="text" class="smart-search-input" placeholder="Search by item or SKU…" autocomplete="off">
+        <input type="text" class="smart-search-input" placeholder="Search by item or SKU…" aria-label="Search by item or SKU" autocomplete="off">
       </div>
     </div>
     <div class="table-wrap rs-recent-wrap">
@@ -593,7 +625,7 @@
     var kind = 'bottle';
 
     function updateFreebieVisibility() {
-      var show = topType === 'Sale' && kind === 'bottle';
+      var show = topType === 'Sale' && (kind === 'bottle' || kind === 'loose');
       var isHidden = freebieField.style.display === 'none';
       if (show && isHidden) {
         revealPanel(freebieField);
@@ -614,6 +646,10 @@
       } else {
         refreshPriceHint();
       }
+      // A free mL pour is ₱0 too; otherwise the price per mL goes back to the set rate.
+      var perMl = document.getElementById('unit_price_loose');
+      perMl.value = isFreebie ? '0' : (perMl.dataset.bulkRate || '0');
+      document.getElementById('qty_sold_loose').dispatchEvent(new Event('input'));
 
       paymentMethodField.style.display = isFreebie ? 'none' : '';
       if (isFreebie) {
@@ -629,7 +665,7 @@
     }
 
     function recomputeSaleType() {
-      var isFreebie = topType === 'Sale' && kind === 'bottle' && freebieCheckbox.checked;
+      var isFreebie = topType === 'Sale' && (kind === 'bottle' || kind === 'loose') && freebieCheckbox.checked;
       saleTypeHidden.value = isFreebie ? 'Freebie' : topType;
       applyFreebieLock(isFreebie);
     }
@@ -837,6 +873,14 @@
     unitPriceLoose.value = bulkRate;
 
     var looseRows = catalog.filter(function (row) { return row.category === 'Bulk/Refill'; });
+    ['mix_sku_a', 'mix_sku_b'].forEach(function (id) {
+      looseRows.forEach(function (row) {
+        var opt = document.createElement('option');
+        opt.value = row.sku;
+        opt.textContent = row.item_name + ', ' + row.stock_qty + ' mL in batches';
+        document.getElementById(id).appendChild(opt);
+      });
+    });
     if (looseRows.length) {
       looseRows.forEach(function (row) {
         var opt = document.createElement('option');
@@ -869,13 +913,15 @@
     function setKind(newKind) {
       kind = newKind;
       var isBottle = kind === 'bottle';
-      if (isBottle) {
-        revealPanel(bottleSection);
-        hidePanel(looseSection);
-      } else {
-        hidePanel(bottleSection);
-        revealPanel(looseSection);
-      }
+      var isMix = kind === 'mix';
+      (isBottle ? revealPanel : hidePanel)(bottleSection);
+      (kind === 'loose' ? revealPanel : hidePanel)(looseSection);
+      (isMix ? revealPanel : hidePanel)(document.getElementById('mixSection'));
+      ['mix_sku_a', 'mix_sku_b', 'mix_ml', 'mix_price'].forEach(function (id) {
+        document.getElementById(id).disabled = !isMix;
+      });
+      // A mix is its own receipt, so there is nothing to add to it.
+      document.getElementById('orderBasket').style.display = isMix ? 'none' : '';
 
       productSelect.disabled = !isBottle;
       qtyInput.disabled = !isBottle;
@@ -886,9 +932,9 @@
         skuSelect.disabled = true;
       }
 
-      looseSelect.disabled = isBottle;
-      qtySoldLoose.disabled = isBottle;
-      unitPriceLoose.disabled = isBottle;
+      looseSelect.disabled = kind !== 'loose';
+      qtySoldLoose.disabled = kind !== 'loose';
+      unitPriceLoose.disabled = kind !== 'loose';
 
       updateFreebieVisibility();
       recomputeSaleType();
@@ -896,6 +942,12 @@
 
     updateFreebieVisibility();
     recomputeSaleType();
+    // Mix is a kind of refill: offered with Refill, dropped again on Sale.
+    var mixButton = document.querySelector('#kindSwitch [data-value="mix"]');
+    document.getElementById('topTypeSwitch').addEventListener('click', function () {
+      mixButton.style.display = topType === 'Refill' ? '' : 'none';
+      if (topType !== 'Refill' && kind === 'mix') document.querySelector('#kindSwitch [data-value="bottle"]').click();
+    });
   })();
 </script>
 {% endblock %}

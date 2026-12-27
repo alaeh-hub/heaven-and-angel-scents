@@ -255,7 +255,7 @@
               {% for item in d.line_items %}
               <tr>
                 <td class="item-name" data-label="Item">{{ item.item_name }}
-                  <span class="mono delivery-unit">({{ item.unit }})</span>
+                  <span class="mono delivery-unit">({{ item.unit|unit_label }})</span>
                 </td>
                 <td class="num mono" data-label="Dispatched">{{ item.dispatched_qty }}</td>
                 <td class="num" data-label="Received">

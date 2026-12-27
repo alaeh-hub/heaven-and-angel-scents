@@ -48,7 +48,7 @@
         <select id="branch_id" name="branch_id">
           <option value="">Select…</option>
           {% for b in branch_list %}
-          <option value="{{ b.branch_id }}">{{ b.branch_name }}</option>
+          <option value="{{ b.branch_id }}">{{ b.branch_name|place }}</option>
           {% endfor %}
         </select>
         {% if not branch_list %}<div class="help">No branches yet. <a href="{{ url_for('admin.branches') }}">Add a branch</a> before creating a branch account.</div>{% endif %}
@@ -63,7 +63,7 @@
       <div class="table-toolbar">
         <div class="table-search">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-          <input type="text" class="smart-search-input" placeholder="Search by username, role, or branch…" autocomplete="off">
+          <input type="text" class="smart-search-input" placeholder="Search by username, role, or branch…" aria-label="Search by username, role, or branch" autocomplete="off">
         </div>
       </div>
       <div class="table-wrap">
@@ -84,7 +84,7 @@
                 </div>
               </td>
               <td class="mobile-fold" data-label="Role"><span class="badge badge-{{ 'neutral' if a.role == 'Admin' else 'transit' }}">{{ a.role }}</span></td>
-              <td class="text-soft" data-label="Branch">{{ a.branch_name or 'Main Branch' }}</td>
+              <td class="text-soft" data-label="Branch">{{ (a.branch_name or 'Main Warehouse')|place }}</td>
               <td class="mobile-fold" data-label="Status"><span class="badge badge-{{ 'active' if a.is_active else 'inactive' }}">{{ 'Active' if a.is_active else 'Deactivated' }}</span></td>
               <td data-label="" class="mobile-inline-action mobile-actions-below">
                 <div class="inline-form">

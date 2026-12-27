@@ -29,7 +29,7 @@ def test_branch_chip_counts_only_its_own_sales_today(client, sql):
 
     data = client.get("/api/today-sales").get_json()
     assert data["revenue"] == 400.0
-    assert data["count"] == 2
+    assert data["count"] == 3      # bottles, not receipts
     assert data["revenue_display"] == "₱400.00"
 
     html = client.get("/branch/").get_data(as_text=True)
@@ -52,7 +52,7 @@ def test_admin_chip_totals_every_branch(client, sql):
 
     after = client.get("/api/today-sales").get_json()
     assert round(after["revenue"] - before["revenue"], 2) == 1500.0
-    assert after["count"] - before["count"] == 2
+    assert after["count"] - before["count"] == 3
     assert after["scope"] == "all branches"
 
 

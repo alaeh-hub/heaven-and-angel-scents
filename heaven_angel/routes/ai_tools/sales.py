@@ -2,7 +2,7 @@
 from heaven_angel.db import query
 from heaven_angel.services.customer_contacts import load_contacts
 from heaven_angel.services.finance import PACKAGE_DATE_SQL, cogs_sold
-from heaven_angel.services.reports import DISCREPANCY_ITEM_JOIN, DISCREPANCY_UNITS_SQL
+from heaven_angel.services.reports import DISCREPANCY_COUNT_SQL, DISCREPANCY_ITEM_JOIN
 from heaven_angel.utils import business_today
 
 from heaven_angel.routes.ai_tools._common import MAX_ROWS, _branch_filter, _resolve_branch_ids
@@ -38,7 +38,11 @@ _PERIOD_SQL = {name: period_sql(name, "s.sold_at") for name in PERIOD_TMPL}
 _UNITS_SQL = "COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN s.qty_sold ELSE 0 END),0) AS units"
 
 
-_BULK_ML_SQL = "COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN s.qty_sold ELSE 0 END),0) AS bulk_ml"
+_BULK_ML_SQL = "COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type = 'Sale' THEN s.qty_sold ELSE 0 END),0) AS bulk_ml"
+
+
+# Every mL that left, for lists already split by type or showing what a buyer owes for.
+_ALL_ML_SQL = "COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type IN ('Sale', 'Refill', 'Freebie') THEN s.qty_sold ELSE 0 END),0) AS bulk_ml"
 
 
 # Tool: sales totals for a period, scoped by role/branch.
@@ -77,7 +81,7 @@ def get_sales_summary(args, ctx):
     # Sale/Refill/Freebie and Cash/Credit splits, so no extra tool is needed.
     by_type = query(
         "SELECT s.sale_type, s.payment_method, COUNT(*) AS transactions, "
-        f"{_UNITS_SQL}, {_BULK_ML_SQL}, COALESCE(SUM(s.qty_sold*s.unit_price),0) AS revenue "
+        f"{_UNITS_SQL}, {_ALL_ML_SQL}, COALESCE(SUM(s.qty_sold*s.unit_price),0) AS revenue "
         "FROM sales s JOIN sale_catalog p ON s.sku = p.sku WHERE " + " AND ".join(conditions) +
         " GROUP BY s.sale_type, s.payment_method ORDER BY revenue DESC",
         tuple(params),
@@ -138,7 +142,7 @@ def get_credit_purchases(args, ctx):
         return {"error": err}
     rows = query(
         "SELECT b.branch_name, COALESCE(s.buyer_name, bu.username) AS buyer_name, "
-        f"COUNT(*) AS transactions, {_UNITS_SQL}, {_BULK_ML_SQL}, "
+        f"COUNT(*) AS transactions, {_UNITS_SQL}, {_ALL_ML_SQL}, "
         "COALESCE(SUM(s.qty_sold*s.unit_price),0) AS amount, MAX(s.sold_at) AS last_taken_at, "
         "MIN(s.sold_at) AS oldest_at "
         "FROM sales s JOIN branches b ON s.branch_id = b.branch_id "
@@ -262,8 +266,8 @@ def get_recent_sales(args, ctx):
              "item_name": r["item_name"], "sku": r["sku"], "sale_type": r["sale_type"],
              "payment_method": r["payment_method"], "qty": r["qty_sold"],
              "qty_unit": "mL" if r["unit"] == "BULK" else "bottles",
-             "unit_price": float(r["unit_price"]),
-             "total": float(r["qty_sold"] * r["unit_price"]),
+             "unit_price": round(float(r["unit_price"]), 2),
+             "total": round(float(r["qty_sold"] * r["unit_price"]), 2),
              "customer": r["customer_name"] or "Walk-in",
              "credit_buyer": r["buyer"] if r["payment_method"] == "Credit" else None}
             for r in rows
@@ -287,13 +291,13 @@ def get_branch_performance(args, ctx):
         f"""SELECT b.branch_name,
                   COALESCE(sa.units_sold, 0) AS units_sold, COALESCE(sa.bulk_ml_sold, 0) AS bulk_ml_sold,
                   COALESCE(sa.revenue, 0) AS revenue, COALESCE(sa.sales_count, 0) AS sales_count,
-                  COALESCE(st.total_stock, 0) AS total_stock, COALESCE(st.bulk_ml_stock, 0) AS bulk_ml_stock,
+                  COALESCE(st.total_stock, 0) AS total_stock, (SELECT COALESCE(FLOOR(SUM(x.ml)), 0) FROM branch_bulk_stock x WHERE x.branch_id = b.branch_id) AS bulk_ml_stock,
                   COALESCE(d.discrepancy_units, 0) AS discrepancy_units
            FROM branches b
            LEFT JOIN (
                SELECT s.branch_id,
                       SUM(CASE WHEN p.unit <> 'BULK' THEN s.qty_sold ELSE 0 END) AS units_sold,
-                      SUM(CASE WHEN p.unit = 'BULK' THEN s.qty_sold ELSE 0 END) AS bulk_ml_sold,
+                      SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type = 'Sale' THEN s.qty_sold ELSE 0 END) AS bulk_ml_sold,
                       SUM(s.qty_sold * s.unit_price) AS revenue, COUNT(*) AS sales_count
                FROM sales s JOIN sale_catalog p ON p.sku = s.sku
                WHERE {period_sql(period, "s.sold_at")} GROUP BY s.branch_id
@@ -305,7 +309,7 @@ def get_branch_performance(args, ctx):
                FROM branch_inventory bi JOIN products p ON p.sku = bi.sku GROUP BY bi.branch_id
            ) st ON st.branch_id = b.branch_id
            LEFT JOIN (
-               SELECT sml.branch_id, SUM({DISCREPANCY_UNITS_SQL}) AS discrepancy_units
+               SELECT sml.branch_id, SUM({DISCREPANCY_COUNT_SQL}) AS discrepancy_units
                FROM stock_movement_logs sml {DISCREPANCY_ITEM_JOIN}
                WHERE sml.reference_type = 'STOCK_REQUEST' AND sml.movement_type IN ('DAMAGE', 'ADJUSTMENT')
                  AND {period_sql(period, "sml.created_at")}

@@ -109,7 +109,7 @@ def test_stock_count_sets_bottle_stock_and_logs_an_adjustment(client, sql):
     make_inventory(sql, HQ, sku, stock_qty=10)
 
     resp = client.post("/admin/stock-count/adjust", data={
-        "kind": "bottle", "branch_id": str(HQ), "sku": sku, "counted": "7", "reason": "Physical count"})
+        "kind": "bottle", "key": f"{HQ}|{sku}", "counted": "7", "reason": "Physical count"})
 
     assert resp.status_code == 302
     assert get_inventory_qty(sql, HQ, sku) == 7
@@ -125,9 +125,9 @@ def test_stock_count_needs_a_reason_and_a_real_change(client, sql):
     make_inventory(sql, HQ, sku, stock_qty=10)
 
     client.post("/admin/stock-count/adjust", data={
-        "kind": "bottle", "branch_id": str(HQ), "sku": sku, "counted": "7", "reason": ""})
+        "kind": "bottle", "key": f"{HQ}|{sku}", "counted": "7", "reason": ""})
     client.post("/admin/stock-count/adjust", data={
-        "kind": "bottle", "branch_id": str(HQ), "sku": sku, "counted": "10", "reason": "same"})
+        "kind": "bottle", "key": f"{HQ}|{sku}", "counted": "10", "reason": "same"})
 
     assert get_inventory_qty(sql, HQ, sku) == 10
 
@@ -138,7 +138,7 @@ def test_stock_count_changes_material_stock_but_not_its_cost(client, sql):
     material_id = make_raw_material(sql, unit="Gram", package_qty="100.000", package_cost="100.00")
 
     client.post("/admin/stock-count/adjust", data={
-        "kind": "material", "id": str(material_id), "counted": "40", "reason": "Spilled"})
+        "kind": "material", "key": str(material_id), "counted": "40", "reason": "Spilled"})
 
     row = _one(sql, "SELECT stock_qty, package_cost, cost_per_unit FROM raw_materials WHERE material_id=%s", (material_id,))
     assert float(row["stock_qty"]) == 40.0
@@ -150,6 +150,27 @@ def test_stock_count_is_admin_only(client, sql):
     _branch(client, sql)
     assert client.get("/admin/stock-count").status_code == 403
     assert client.post("/admin/stock-count/adjust", data={"kind": "bottle"}).status_code == 403
+
+
+def test_manual_count_saves_many_items_at_once_or_none(client, sql):
+    """Empty boxes are left alone; one bad number saves nothing."""
+    _admin(client, sql)
+    skus = [make_product(sql, price="50.00") for _ in range(3)]
+    for sku in skus:
+        make_inventory(sql, HQ, sku, stock_qty=10)
+    keys = [f"{HQ}|{sku}" for sku in skus]
+
+    client.post("/admin/stock-count/adjust", data={
+        "kind": "bottle", "key": keys, "counted": ["4", "", "12"], "reason": "Shelf count"})
+    assert [get_inventory_qty(sql, HQ, sku) for sku in skus] == [4, 10, 12]
+
+    refused = client.post("/admin/stock-count/adjust", data={
+        "kind": "bottle", "key": [keys[0], f"{HQ}|NO-SUCH"], "counted": ["9", "1"], "reason": "Shelf count"})
+    assert get_inventory_qty(sql, HQ, skus[0]) == 4
+    assert "retry=1" in refused.headers["Location"]     # the dialog reopens with what was typed
+
+    page = client.get("/admin/stock-count").get_data(as_text=True)
+    assert "Manual Count" in page and "Count all" in page
 
 
 # ---------------------------------------------------------------- material low-stock alert

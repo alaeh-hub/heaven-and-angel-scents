@@ -358,7 +358,7 @@
     <h2>Request Stock</h2>
   </div>
   <p class="rq-lede">
-    Add products, then send one request to Main Branch.
+    Add products, then send one request to the Main Warehouse.
   </p>
 
     {% if low_items or last_items %}
@@ -386,7 +386,7 @@
         </select>
       </div>
       <div class="field field-qty">
-        <label for="addQty">Qty</label>
+        <label for="addQty">Qty (bottles or mL)</label>
         <input type="number" id="addQty" min="1" value="1">
       </div>
       <button type="button" class="btn btn-ghost" id="addItemBtn">Add</button>
@@ -471,11 +471,11 @@
                 <div class="item-sub item-sub-badge">
                   {{ m.status_badge(r.status) }}
                   <span class="mono">{{ r.requested_at.strftime('%b %d, %Y') }}</span>
-                  {% if r.status == 'Partially Fulfilled' %}<span class="mono">{{ r.total_remaining }} still open</span>{% endif %}
+                  {% if r.status == 'Partially Fulfilled' %}<span class="mono">{{ r.total_remaining|qty_ml(r.remaining_ml) }} still open</span>{% endif %}
                 </div>
               </td>
               <td class="num mono" data-label="Items">{{ r.item_count }}</td>
-              <td class="num mono" data-label="Qty">{{ r.total_qty }}</td>
+              <td class="num mono" data-label="Qty">{{ r.total_qty|qty_ml(r.total_ml) }}</td>
               <td class="num mono" data-label="Value">{{ r.total_value|peso }}</td>
               <td class="mobile-fold" data-label="Status">{{ m.status_badge(r.status) }}</td>
             </tr>
@@ -541,9 +541,9 @@
         var opt = document.createElement('option');
         opt.value = row.sku;
         opt.dataset.itemName = row.item_name;
-        opt.dataset.unit = row.unit;
+        opt.dataset.unit = row.unit === 'BULK' ? 'mL' : row.unit;
         opt.dataset.price = row.price;
-        opt.textContent = row.unit;
+        opt.textContent = row.unit === 'BULK' ? 'mL' : row.unit;
         skuSelect.appendChild(opt);
       });
     }
@@ -706,7 +706,7 @@
         if (cart[sku]) {
           cart[sku].qty += qty;
         } else {
-          cart[sku] = { item_name: row.item_name, unit: row.unit, price: row.price, qty: qty };
+          cart[sku] = { item_name: row.item_name, unit: row.unit === 'BULK' ? 'mL' : row.unit, price: row.price, qty: qty };
         }
         addedCount++;
       });
@@ -732,7 +732,7 @@
         if (cart[it.sku]) {
           cart[it.sku].qty = Math.max(cart[it.sku].qty, qty);
         } else {
-          cart[it.sku] = { item_name: row.item_name, unit: row.unit, price: row.price, qty: qty };
+          cart[it.sku] = { item_name: row.item_name, unit: row.unit === 'BULK' ? 'mL' : row.unit, price: row.price, qty: qty };
         }
       });
       renderCart();

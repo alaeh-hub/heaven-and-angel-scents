@@ -8,26 +8,26 @@
 {% block head %}
 <style>
   /* Hallmark · checked: 2026-10-29 · shape: app screen · genre: modern-minimal (inferred) · built: the project · redesign: full · v2.0.0 */
-  .rd-back { display: inline-flex; align-items: center; gap: var(--space-2xs); margin-bottom: var(--space-md); font-size: 0.875rem; }
+  .rd-back { display: inline-flex; align-items: center; gap: var(--space-2xs); margin-bottom: var(--space-md); font-size: var(--text-sm); }
   .rd-back svg { width: 14px; height: 14px; }
 
   /* ---- lead: status, next step, timeline ---- */
   .rd-lead { margin-bottom: var(--space-lg); }
   .rd-lead-top { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; margin-bottom: var(--space-xs); }
-  .rd-lead-top .badge { font-size: 0.875rem; }
-  .rd-next { font-size: 0.875rem; color: var(--ink-soft); margin: 0 0 var(--space-md); max-width: 70ch; line-height: 1.5; }
+  .rd-lead-top .badge { font-size: var(--text-sm); }
+  .rd-next { font-size: var(--text-sm); color: var(--ink-soft); margin: 0 0 var(--space-md); max-width: 70ch; line-height: 1.5; }
   .rd-track { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); list-style: none; margin: 0; padding: 0; }
-  .rd-step { border-top: 2px solid var(--border-strong); padding-top: var(--space-xs); font-size: 0.875rem; color: var(--ink-faint); }
+  .rd-step { border-top: 2px solid var(--border-strong); padding-top: var(--space-xs); font-size: var(--text-sm); color: var(--ink-faint); }
   .rd-step.done { border-top-color: var(--accent); color: var(--ink-soft); }
   .rd-step.current { border-top-color: var(--accent); color: var(--ink); font-weight: 600; }
   .rd-step.rejected { border-top-color: var(--red); color: var(--red-ink); font-weight: 600; }
-  .rd-step-sub { display: block; font-size: 0.75rem; font-weight: 400; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .rd-step-sub { display: block; font-size: var(--text-2xs); font-weight: 400; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 
   /* ---- facts ---- */
   .rd-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg); margin-bottom: var(--space-lg); }
   .rd-meta-item { border-top: 1px solid var(--border-strong); padding-top: var(--space-sm); min-width: 0; }
-  .rd-meta-item .label { font-size: 0.875rem; color: var(--ink-soft); font-weight: 500; margin-bottom: var(--space-2xs); }
-  .rd-meta-item .value { font-size: 1.125rem; font-weight: 600; color: var(--ink); line-height: 1.3; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .rd-meta-item .label { font-size: var(--text-sm); color: var(--ink-soft); font-weight: 500; margin-bottom: var(--space-2xs); }
+  .rd-meta-item .value { font-size: var(--text-lg); font-weight: 600; color: var(--ink); line-height: 1.3; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
   /* ---- items ledger ---- */
   .rd-items-table input[type="number"] { width: 5.5rem; text-align: right; }
@@ -52,7 +52,7 @@
 {% endblock %}
 
 {% block content %}
-<a href="{{ url_for('admin.requests_list') }}" class="hint rd-back">
+<a href="{{ url_for('admin.requests_list') }}" class="hint back-link rd-back">
   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
   Back to Stock Requests
 </a>
@@ -78,7 +78,7 @@
 <div class="rd-meta">
   <div class="rd-meta-item">
     <div class="label">Branch</div>
-    <div class="value">{{ req.branch_name }}</div>
+    <div class="value">{{ req.branch_name|place }}</div>
   </div>
   <div class="rd-meta-item">
     <div class="label">Requested</div>
@@ -94,11 +94,11 @@
   {% if req.status in ('Pending', 'Partially Fulfilled') %}
   <form method="POST" action="{{ url_for('admin.dispatch_request', request_id=req.request_id) }}" id="dispatchForm">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="table-wrap">
+    <div class="table-wrap table-whole">
       <table class="rd-items-table table-fixed">
         <colgroup>
-          <col style="width:21%"><col style="width:10%"><col style="width:8%">
-          <col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:11%"><col style="width:20%">
+          <col style="width:25%"><col style="width:10%"><col style="width:8%">
+          <col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:13%">
         </colgroup>
         <thead>
           <tr>
@@ -116,13 +116,13 @@
           {% for item in items %}
           <tr>
             <td class="item-name" data-label="Item">{{ item.item_name }}
-              <div class="item-sub mono">{{ item.sku }}<span class="item-sub-unit">{{ item.unit }}</span></div>
+              <div class="item-sub mono">{{ item.sku }}<span class="item-sub-unit">{{ item.unit|unit_label }}</span></div>
               <div class="item-sub item-sub-badge">
                 {{ m.variant_badge(item.variant) }}
               </div>
             </td>
             <td class="mobile-fold" data-label="Variant">{{ m.variant_badge(item.variant) }}</td>
-            <td class="mono text-soft mobile-fold" data-label="Unit">{{ item.unit }}</td>
+            <td class="mono text-soft mobile-fold" data-label="Unit">{{ item.unit|unit_label }}</td>
             <td class="num mono" data-label="Requested">{{ item.requested_qty }}</td>
             <td class="num mono" data-label="Received">{{ item.received_qty or 0 }}</td>
             <td class="num mono" data-label="Remaining">{{ item.remaining_qty }}</td>
@@ -130,7 +130,7 @@
             <td class="num" data-label="Dispatch qty">
               <input type="hidden" name="item_id[]" value="{{ item.item_id }}">
               <input type="number" name="dispatched_qty[]" value="{{ item.remaining_qty }}" min="0"
-                     max="{{ item.remaining_qty }}" class="mono" aria-label="Dispatch quantity for {{ item.item_name }} {{ item.unit }}">
+                     max="{{ item.remaining_qty }}" class="mono" aria-label="Dispatch quantity for {{ item.item_name }} {{ item.unit|unit_label }}">
             </td>
           </tr>
           {% endfor %}
@@ -158,12 +158,12 @@
   </form>{% endif %}
 
   {% else %}
-  <div class="table-wrap">
+  <div class="table-wrap table-whole">
     <table class="table-fixed">
       <colgroup>
-        <col style="width:18%"><col style="width:8%"><col style="width:7%">
-        <col style="width:8%"><col style="width:8%"><col style="width:8%">
-        <col style="width:8%"><col style="width:8%"><col style="width:11%"><col style="width:16%">
+        <col style="width:19%"><col style="width:8%"><col style="width:7%">
+        <col style="width:9%"><col style="width:9%"><col style="width:9%">
+        <col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:12%">
       </colgroup>
       <thead>
         <tr>
@@ -183,13 +183,13 @@
         {% for item in items %}
         <tr>
           <td class="item-name" data-label="Item">{{ item.item_name }}
-            <div class="item-sub mono">{{ item.sku }}<span class="item-sub-unit">{{ item.unit }}</span></div>
+            <div class="item-sub mono">{{ item.sku }}<span class="item-sub-unit">{{ item.unit|unit_label }}</span></div>
             <div class="item-sub item-sub-badge">
               {{ m.variant_badge(item.variant) }}
             </div>
           </td>
           <td class="mobile-fold" data-label="Variant">{{ m.variant_badge(item.variant) }}</td>
-          <td class="mono text-soft mobile-fold" data-label="Unit">{{ item.unit }}</td>
+          <td class="mono text-soft mobile-fold" data-label="Unit">{{ item.unit|unit_label }}</td>
           <td class="num mono" data-label="Requested">{{ item.requested_qty }}</td>
           <td class="num mono" data-label="Dispatched">{{ item.dispatched_qty if item.dispatched_qty is not none else 'n/a' }}</td>
           <td class="num mono" data-label="Received">{{ item.received_qty if item.received_qty is not none else 'n/a' }}</td>
@@ -220,13 +220,13 @@
   <div class="card-header"><h2>Shipment history</h2></div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Shipment</th><th>Dispatched</th><th class="num">Units</th><th>Status</th><th>Received</th></tr></thead>
+      <thead><tr><th>Shipment</th><th>Dispatched</th><th class="num">Sent</th><th>Status</th><th>Received</th></tr></thead>
       <tbody>
         {% for shipment in shipments %}
         <tr>
           <td class="mono">#{{ shipment.shipment_id }}</td>
           <td>{{ shipment.dispatched_at.strftime('%b %d, %Y %I:%M %p') }}</td>
-          <td class="num mono">{{ shipment.total_dispatched }}</td>
+          <td class="num mono">{{ shipment.total_dispatched|qty_ml(shipment.total_ml) }}</td>
           <td>{{ m.status_badge('In Transit' if shipment.status == 'In Transit' else 'Fulfilled') }}</td>
           <td>{{ shipment.received_at.strftime('%b %d, %Y %I:%M %p') if shipment.received_at else 'Awaiting branch confirmation' }}</td>
         </tr>

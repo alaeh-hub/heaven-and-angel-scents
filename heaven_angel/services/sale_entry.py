@@ -1,6 +1,6 @@
 """Record a sale from the Record Sale form, shared by HQ and branches."""
 import decimal
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from heaven_angel.db import TransactionAborted, query, transaction
 from heaven_angel.services.sale_stock import apply_sale_stock
@@ -28,6 +28,11 @@ class SaleInput:
     customer_name: str | None
     customer_address: str | None
     sold_at: object
+
+
+# sales.unit_price keeps 8 decimals so a mix's share, divided by its mL, multiplies back exactly.
+_PER_ML = decimal.Decimal("0.00000001")
+_CENT = decimal.Decimal("0.01")
 
 
 def parse_sale_form(form, *, qty_label, sale_type_prompt, product_prompt,
@@ -104,6 +109,11 @@ def parse_sale_order_form(form, **kwargs):
     lines = list(zip(skus, qtys, prices))
     if form.get("sku"):
         lines.append((form.get("sku"), form.get("qty_sold"), form.get("unit_price")))
+    mix_price = None
+    if form.get("mix_sku_a") or form.get("mix_sku_b"):
+        if lines:
+            raise SaleFormError("Record a mix on its own receipt.")
+        lines, mix_price = _mix_lines(form)
     if not lines:
         return [parse_sale_form(form, **kwargs)]       # raises the usual "pick a product" message
     if len(lines) > MAX_ORDER_LINES:
@@ -117,7 +127,42 @@ def parse_sale_order_form(form, **kwargs):
             parsed[key] = SaleInput(**{**one.__dict__, "qty": parsed[key].qty + one.qty})
         else:
             parsed[key] = one
-    return list(parsed.values())
+    sales = list(parsed.values())
+    return sales if mix_price is None else split_mix_price(sales, mix_price)
+
+
+def _mix_lines(form):
+    """The two half lines of a mixed refill, and the one price typed for it."""
+    first, second = form.get("mix_sku_a"), form.get("mix_sku_b")
+    if not first or not second:
+        raise SaleFormError("Pick both perfumes for the mix.")
+    if first == second:
+        raise SaleFormError("Pick two different perfumes.")
+    try:
+        ml = parse_positive_int(form.get("mix_ml"), "Bottle size")
+        price = parse_positive_decimal(form.get("mix_price"), "Price").quantize(_CENT)
+    except ValidationError as err:
+        raise SaleFormError(str(err)) from err
+    if ml < 2 or price < _CENT:
+        raise SaleFormError("Enter a bottle size of at least 2 mL and a price of at least 0.01.")
+    half = ml // 2      # an odd size gives the extra mL to the first perfume
+    # "1" is a placeholder price; each line's share replaces it.
+    return [(first, str(ml - half), "1"), (second, str(half), "1")], price
+
+
+def split_mix_price(sales, total):
+    """Share one price across the scents of a mixed refill, in proportion to their mL."""
+    if any(s.sale_type != "Refill" or not s.sku.endswith("-BULK") for s in sales):
+        raise SaleFormError("A mix is only for refills poured from bulk.")
+    all_ml = sum(s.qty for s in sales)
+    split, left = [], total
+    for number, sale in enumerate(sales, 1):
+        share = left if number == len(sales) else (total * sale.qty / all_ml).quantize(_CENT)
+        if share < _CENT:
+            raise SaleFormError("That mix price is too small to split between the scents.")
+        left -= share
+        split.append(replace(sale, unit_price=(share / sale.qty).quantize(_PER_ML)))
+    return split
 
 
 def _record_line(cur, sale, *, branch_id, user_id, note_suffix):

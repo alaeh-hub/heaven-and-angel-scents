@@ -111,14 +111,14 @@ def fix_oil(cur, code, counted):
 
 
 def fix_bulk(cur, batch_id, counted):
-    cur.execute("SELECT batch_code, scent_name, remaining_ml, total_volume_ml FROM bulk_batches "
+    cur.execute("SELECT batch_code, scent_name, remaining_ml, total_volume_ml + moved_ml AS capacity FROM bulk_batches "
                 "WHERE batch_id = %s FOR UPDATE", (batch_id,))
     b = cur.fetchone()
     if not b:
         raise Problem("That batch no longer exists.")
     system, counted = D(b["remaining_ml"]), D(counted)
-    if counted > D(b["total_volume_ml"]):
-        raise Problem(f"That is more than the whole batch ({D(b['total_volume_ml']):g} mL).")
+    if counted > D(b["capacity"]):
+        raise Problem(f"That is more than the whole batch ({D(b['capacity']):g} mL).")
     delta = change_for(system, counted)
     label = b["batch_code"] or f"batch #{batch_id}"
     print(f"{label} ({b['scent_name']}): system {system:g} mL, counted {counted:g}, change {delta:+g} mL.")

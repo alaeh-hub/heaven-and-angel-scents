@@ -86,9 +86,16 @@ def _deduct_packaging(cur, run):
     the bulk formulas' packaging for their bottle size. Cost of goods stays the flat cost
     per size. Returns the count deducted; raises TransactionAborted.
     """
-    cur.execute("SELECT 1 FROM bulk_batch_materials WHERE batch_id = %s AND is_packaging = TRUE LIMIT 1",
-                (run.bulk_batch_id,))
-    if cur.fetchone():
+    if _has_packaging(cur, run.bulk_batch_id):
+        return 0
+    # Liquid poured in from a packaged batch brought its empties with it: don't take those twice.
+    cur.execute("SELECT packed_ready FROM bulk_batches WHERE batch_id = %s", (run.bulk_batch_id,))
+    ready = min(cur.fetchone()["packed_ready"], run.qty)
+    if ready:
+        cur.execute("UPDATE bulk_batches SET packed_ready = packed_ready - %s WHERE batch_id = %s",
+                    (ready, run.bulk_batch_id))
+    to_take = run.qty - ready
+    if not to_take:
         return 0
     cur.execute("SELECT material_id, qty_per_unit AS per_bottle FROM unit_formula_items WHERE unit = %s",
                 (run.unit,))
@@ -112,14 +119,14 @@ def _deduct_packaging(cur, run):
     stock = {m["material_id"]: m for m in cur.fetchall()}
     for item in items:
         material = stock[item["material_id"]]
-        needed = item["per_bottle"] * run.qty
+        needed = item["per_bottle"] * to_take
         if material["stock_qty"] < needed:
             raise TransactionAborted(
-                f"Not enough {material['material_name']} in stock to package {run.qty} bottle(s): "
+                f"Not enough {material['material_name']} in stock to package {to_take} bottle(s): "
                 f"{material['stock_qty']:g} {material['unit'].lower()} left, {needed:g} needed.")
     for item in items:
         cur.execute("UPDATE raw_materials SET stock_qty = stock_qty - %s WHERE material_id = %s",
-                    (item["per_bottle"] * run.qty, item["material_id"]))
+                    (item["per_bottle"] * to_take, item["material_id"]))
     return len(items)
 
 
@@ -208,7 +215,7 @@ def _production_page_data():
                   COALESCE(ucs.base_cost_per_unit, 0) AS cogs_per_unit
            FROM products p
            LEFT JOIN unit_cogs_settings ucs ON ucs.unit = p.unit
-           ORDER BY p.item_name"""
+           ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku"""
     )
     # Bottled runs must pick a batch with mL left; cost of goods comes from
     # unit_cogs_settings, not the batch cost_per_ml.
@@ -236,7 +243,7 @@ def _production_page_data():
     hq_stock = query(
         """SELECT p.sku, p.item_name, p.variant, p.category, p.unit, bi.stock_qty
            FROM branch_inventory bi JOIN products p ON bi.sku = p.sku
-           WHERE bi.branch_id = %s ORDER BY p.item_name""",
+           WHERE bi.branch_id = %s ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku""",
         (HQ_BRANCH_ID,),
     )
     # Counted by base code, same as the Products page.
@@ -294,6 +301,102 @@ def production():
 _FORMULA_LABEL = re.compile(r"^Formula (\w+), (\d+) ml$")
 
 
+def _pour_choices(batches):
+    """Batches with mL left that a new batch of the same scent can go straight into."""
+    return [{"id": b["batch_id"], "scent": b["base_code"],
+             "label": f"{b['scent_name']}, {b['batch_code'] or 'batch ' + str(b['batch_id'])}: "
+                      f"{float(b['remaining_ml']):g} mL left"}
+            for b in batches if b["base_code"] and b["remaining_ml"] > 0]
+
+
+def _combinable(batches):
+    """Scents with leftovers in two or more batches, for the Combine choice."""
+    found = {}
+    for b in batches:
+        if b["base_code"] and b["remaining_ml"] > 0:
+            row = found.setdefault(b["base_code"], {"name": b["scent_name"], "batches": 0, "ml": 0})
+            row["batches"] += 1
+            row["ml"] += b["remaining_ml"]
+    return sorted(((code, r) for code, r in found.items() if r["batches"] > 1), key=lambda x: x[1]["name"])
+
+
+def _combine_batches(cur, base_code):
+    """Pour every leftover of one scent into its oldest batch; returns (name, mL moved, batches)."""
+    cur.execute(
+        f"SELECT {_POUR_COLUMNS} FROM bulk_batches "
+        "WHERE base_code = %s AND remaining_ml > 0 ORDER BY created_at, batch_id FOR UPDATE",
+        (base_code,))
+    batches = cur.fetchall()
+    if len(batches) < 2:
+        raise TransactionAborted("That scent has no second batch to combine.")
+    moved = _pour(cur, batches[0], batches[1:])
+    return batches[0]["scent_name"], moved, len(batches)
+
+
+_POUR_COLUMNS = ("batch_id, scent_name, remaining_ml, cost_per_ml, target_unit, target_bottle_qty, packed_ready, "
+                 "COALESCE(all_in_per_ml, total_cost / NULLIF(total_volume_ml, 0), 0) AS all_in")
+
+
+def _has_packaging(cur, batch_id):
+    """Whether this batch took its own bottles, stickers and seals when it was made."""
+    cur.execute("SELECT 1 FROM bulk_batch_materials WHERE batch_id = %s AND is_packaging = TRUE LIMIT 1", (batch_id,))
+    return cur.fetchone() is not None
+
+
+def _empties_waiting(cur, batch):
+    """Bottles already taken for this liquid and not filled yet."""
+    if not _has_packaging(cur, batch["batch_id"]):
+        return batch["packed_ready"]
+    cur.execute("SELECT COALESCE(SUM(qty_produced), 0) AS n FROM cogs_logs WHERE bulk_batch_id = %s",
+                (batch["batch_id"],))
+    return max((batch["target_bottle_qty"] or 0) - int(cur.fetchone()["n"]), 0)
+
+
+def _pour(cur, target, others):
+    """Move all of `others` into `target` at a cost per mL weighted by amount; returns mL moved."""
+    batches = [target, *others]
+    if len({b["target_unit"] for b in batches if b["target_unit"]}) > 1:
+        raise TransactionAborted("Those batches were made for different bottle sizes, so they can't be mixed.")
+    total = sum(b["remaining_ml"] for b in batches)
+    blended = (sum(b["remaining_ml"] * b["cost_per_ml"] for b in batches) / total).quantize(
+        decimal.Decimal("0.000001"))
+    all_in = (sum(b["remaining_ml"] * b["all_in"] for b in batches) / total).quantize(decimal.Decimal("0.00000001"))
+    moved = total - target["remaining_ml"]
+    # A target with no packaging of its own remembers the empties the poured liquid already took.
+    if not _has_packaging(cur, target["batch_id"]):
+        ready = target["packed_ready"] + sum(_empties_waiting(cur, b) for b in others)
+        cur.execute("UPDATE bulk_batches SET packed_ready = %s WHERE batch_id = %s", (ready, target["batch_id"]))
+    cur.execute(
+        "UPDATE bulk_batches SET remaining_ml = %s, cost_per_ml = %s, all_in_per_ml = %s, moved_ml = moved_ml + %s "
+        "WHERE batch_id = %s", (total, blended, all_in, moved, target["batch_id"]))
+    cur.execute("INSERT INTO bulk_batch_moves (batch_id, ml) VALUES (%s, %s)", (target["batch_id"], moved))
+    for other in others:
+        cur.execute(
+            "UPDATE bulk_batches SET remaining_ml = 0, packed_ready = 0, moved_ml = moved_ml - %s WHERE batch_id = %s",
+            (other["remaining_ml"], other["batch_id"]))
+        cur.execute("INSERT INTO bulk_batch_moves (batch_id, ml) VALUES (%s, %s)",
+                    (other["batch_id"], -other["remaining_ml"]))
+    return moved
+
+
+@bp.route("/bulk-batches/combine", methods=["POST"])
+@admin_required
+def combine_bulk_batches():
+    """Combine one scent's leftover batches into one."""
+    ensure_cost_columns()
+    try:
+        with transaction() as conn:
+            name, moved, count = _combine_batches(
+                conn.cursor(dictionary=True), request.form.get("base_code", ""))
+    except TransactionAborted as err:
+        flash(str(err), "error")
+        return redirect(url_for("admin.bulk_batches"))
+    notify_admin(["production"])
+    log_action("combine_bulk_batches", target=name, details=f"{count} batches, {moved:g} mL moved")
+    flash_done(f"Combined {count} batches of {name} into one.", title="Batches combined")
+    return redirect(url_for("admin.bulk_batches"))
+
+
 @bp.route("/bulk-batches")
 @admin_required
 def bulk_batches():
@@ -312,7 +415,7 @@ def bulk_batches():
         """SELECT batch_id, batch_code, scent_name, input_qty, input_unit,
                   total_volume_ml, total_cost, cost_per_ml, remaining_ml,
                   notes, target_unit, target_bottle_qty, formula_label, created_at,
-                  chemist_cost, labor_cost, base_code
+                  chemist_cost, labor_cost, base_code, moved_ml, all_in_per_ml
            FROM bulk_batches ORDER BY created_at DESC"""
     )
     ingredient_rows = query(
@@ -372,6 +475,10 @@ def bulk_batches():
         b["all_in_cost_per_ml"] = (
             b["total_cost"] / b["total_volume_ml"]).quantize(decimal.Decimal("0.000001")) \
             if b["total_volume_ml"] else decimal.Decimal("0")
+        # What it can hold now; a batch that received leftovers shows the blended cost.
+        b["capacity_ml"] = b["total_volume_ml"] + b["moved_ml"]
+        if b["all_in_per_ml"] is not None:
+            b["all_in_cost_per_ml"] = b["all_in_per_ml"].quantize(decimal.Decimal("0.000001"))
 
         # This batch's own plan (when a target size was picked at creation): liquid and
         # packaging subtotals from its own materials. Cost per NEW bottle = total_cost / yield
@@ -398,7 +505,7 @@ def bulk_batches():
     resolved, catalog, missing_roles = load_catalog(materials_list, config)
     scent_oils = prepare_scent_oils(materials_list, config)
     return render_template(
-        "admin/bulk_batches.html",
+        "admin/bulk_batches.html", combinable=_combinable(batches), pour_choices=_pour_choices(batches),
         materials=materials_list,
         # Built-in formulas x sizes, costed live (batch_formulas.py); produce_batch_formula()
         # recomputes server-side.
@@ -624,7 +731,19 @@ def _price_packaging_lines(cur, plan, materials_by_id):
     return line_rows, packaging_subtotal
 
 
-def _create_bulk_batch_records(plan, user_id):
+def _pour_new_batch(cur, *, into_batch, new_batch, base_code):
+    """Put a just-made batch straight into an existing one of the same scent."""
+    cur.execute(
+        f"SELECT {_POUR_COLUMNS}, base_code FROM bulk_batches WHERE batch_id = %s AND remaining_ml > 0 FOR UPDATE",
+        (into_batch,))
+    target = cur.fetchone()
+    if not target or not base_code or target["base_code"] != base_code:
+        raise TransactionAborted("Pick a batch of the same scent that still has mL.")
+    cur.execute(f"SELECT {_POUR_COLUMNS} FROM bulk_batches WHERE batch_id = %s", (new_batch,))
+    _pour(cur, target, [cur.fetchone()])
+
+
+def _create_bulk_batch_records(plan, user_id, into_batch=None):
     """Write the batch in one transaction: totals, material lines and stock deducted.
     Returns (total_cost, cost_per_ml); raises TransactionAborted."""
     ensure_cost_columns()
@@ -684,6 +803,8 @@ def _create_bulk_batch_records(plan, user_id):
                     "UPDATE raw_materials SET stock_qty = stock_qty - %s WHERE material_id = %s",
                     (native_qty_used, material_id),
                 )
+        if into_batch:
+            _pour_new_batch(cur, into_batch=into_batch, new_batch=batch_id, base_code=plan.base_code)
         cur.close()
     return total_cost, cost_per_ml
 
@@ -812,7 +933,7 @@ def produce_batch_formula():
         [(p["material_id"], p["per_bottle"]) for p in calc["packaging"]],
         base_code,
         (base_code, resolved["oil"]["material_id"]) if own_oil else None)
-    return _save_batch(plan)
+    return _save_batch(plan, into_batch=request.form.get("into_batch", type=int))
 
 
 @bp.route("/bulk-batches/create", methods=["POST"])
@@ -837,10 +958,10 @@ def create_bulk_batch():
     return _save_batch(plan)
 
 
-def _save_batch(plan):
+def _save_batch(plan, into_batch=None):
     """Write a validated plan, then notify/log/flash. Always redirects to the list."""
     try:
-        total_cost, cost_per_ml = _create_bulk_batch_records(plan, session.get("user_id"))
+        total_cost, cost_per_ml = _create_bulk_batch_records(plan, session.get("user_id"), into_batch)
         notify_admin(["production", "materials"])
         notify_all(["materials"])
         log_action("create_bulk_batch", target=plan.scent_name,

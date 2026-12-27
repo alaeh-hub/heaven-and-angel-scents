@@ -57,13 +57,16 @@ def check_stock(args, ctx):
         placeholders = ",".join(["%s"] * len(branch_ids))
         sql += f" AND bi.branch_id IN ({placeholders})"
         params.extend(branch_ids)
-    sql += " ORDER BY p.item_name, b.branch_name LIMIT %s"
+    sql += " ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku, b.branch_name LIMIT %s"
     params.append(MAX_ROWS)
 
     rows = query(sql, tuple(params))
-    if not rows:
+    branch_ml = _branch_ml(sku, item_name, branch_ids)
+    if not rows and not branch_ml:
         return {"results": [], "note": "No matching product/branch found."}
     return {
+        # mL a branch holds from HQ deliveries (not sold yet).
+        "branch_bulk_ml": branch_ml,
         "results": [
             {
                 "branch": r["branch_name"],
@@ -84,6 +87,30 @@ def check_stock(args, ctx):
 
 
 # ---------------------------------------------------------------------------
+def _branch_ml(sku, item_name, branch_ids):
+    """The mL branches hold, for one product or name; a branch only sees its own."""
+    conditions, params = ["1=1"], []
+    if sku:
+        conditions.append("b2.base_code = SUBSTRING_INDEX(%s, '-', 1)")
+        params.append(sku)
+    else:
+        conditions.append("c.item_name LIKE %s")
+        params.append(f"%{item_name}%")
+    if branch_ids is not None:
+        conditions.append(f"s.branch_id IN ({','.join(['%s'] * len(branch_ids))})")
+        params.extend(branch_ids)
+    rows = query(
+        "SELECT br.branch_name, c.sku, c.item_name, s.ml FROM branch_bulk_stock s "
+        "JOIN bulk_batches b2 ON b2.batch_id = s.batch_id "
+        "JOIN sale_catalog c ON c.sku = CONCAT(b2.base_code, '-BULK') "
+        "JOIN branches br ON br.branch_id = s.branch_id WHERE " + " AND ".join(conditions), tuple(params))
+    found = {}
+    for r in rows:
+        key = (r["branch_name"], r["sku"], r["item_name"])
+        found[key] = found.get(key, 0) + float(r["ml"])
+    return [{"branch": b, "sku": s, "item_name": n, "ml": ml} for (b, s, n), ml in sorted(found.items())]
+
+
 # Tool: get_low_stock
 # ---------------------------------------------------------------------------
 
@@ -142,9 +169,9 @@ def _stock_request_items_by_request(request_ids):
     placeholders = ",".join(["%s"] * len(request_ids))
     rows = query(
         f"""SELECT sri.request_id, p.item_name, p.unit, sri.sku, sri.requested_qty, sri.unit_price
-            FROM stock_request_items sri JOIN products p ON sri.sku = p.sku
+            FROM stock_request_items sri JOIN sale_catalog p ON sri.sku = p.sku
             WHERE sri.request_id IN ({placeholders})
-            ORDER BY sri.request_id, p.item_name""",
+            ORDER BY sri.request_id, LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku""",
         tuple(request_ids),
     )
     out = {}
@@ -228,7 +255,7 @@ def get_discrepancies(args, ctx):
     base = (
         "FROM stock_movement_logs sml "
         "JOIN branches b ON sml.branch_id = b.branch_id "
-        "JOIN products p ON sml.sku = p.sku "
+        "JOIN sale_catalog p ON sml.sku = p.sku "
         "LEFT JOIN stock_requests sr ON sml.reference_id = sr.request_id "
         f"{DISCREPANCY_ITEM_JOIN} "
         "WHERE sml.reference_type = 'STOCK_REQUEST' AND sml.movement_type IN ('DAMAGE', 'ADJUSTMENT') "

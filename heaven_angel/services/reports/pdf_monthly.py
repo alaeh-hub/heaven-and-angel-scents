@@ -15,9 +15,9 @@ from heaven_angel.services.reports.formatting import ACCENT, ACCENT_INK, BORDER,
 register_fonts()
 
 MARGIN = 16 * mm
-GOLD_LIGHT = colors.HexColor("#E9D9A6")   # figure labels on the dark Net profit tile
+GOLD_LIGHT = colors.HexColor("#E9D9A6")   # figure labels on the dark Gross profit tile
 # Bold lines inside a section: the line that is the total of the ones around it.
-BOLD_PREFIXES = ("Register sales", "All locations")
+BOLD_PREFIXES = ("All sales", "Total bottles")
 
 
 def _styles(f):
@@ -124,15 +124,15 @@ def _title_block(doc, s, f, title, period):
 
 
 def _summary_band(doc, s, f, money, margin, bottles):
-    """The six headline figures; money is {name: amount} for Total sales, Cost of goods sold, Net profit, Total capital."""
+    """The six headline figures; money is {name: amount} for Total sales, Cost of goods sold, Gross profit, Total capital."""
     # Top row follows the money: sales, what the goods cost, what is left (the dark tile). Below it the extras.
     cells = [
         _tile("Total sales", fmt_cell(money.get("Total sales"), "money"), s, f),
         _tile("Cost of goods sold", fmt_cell(money.get("Cost of goods sold"), "money"), s, f),
-        _tile("Net profit", fmt_cell(money.get("Net profit"), "money"), s, f, dark=True),
+        _tile("Gross profit", fmt_cell(money.get("Gross profit"), "money"), s, f, dark=True),
         _tile("Total capital", fmt_cell(money.get("Total capital"), "money"), s, f),
         _tile("Profit margin", margin, s, f),
-        _tile("Bottles sold (pieces)", fmt_cell(bottles, "int"), s, f),
+        _tile("Bottles sold", fmt_cell(bottles, "int"), s, f),
     ]
     band = Table([cells[0:3], cells[3:6]], colWidths=[doc.width / 3] * 3)
     band.setStyle(TableStyle([

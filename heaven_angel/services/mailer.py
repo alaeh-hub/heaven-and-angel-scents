@@ -398,7 +398,7 @@ def backup_email_configured(cfg):
     return bool(cfg.get("MAIL_SERVER") and cfg.get("MAIL_DEFAULT_SENDER") and backup_recipient(cfg))
 
 
-def send_plain_email(to, subject, body, html=None):
+def send_plain_email(to, subject, body, html=None, attachments=()):
     """Send a short email through the same SMTP settings: plain text, plus an HTML
     version when `html` is given. `to` is one address or a list. Returns (True, None)
     or (False, reason). Never raises."""
@@ -413,6 +413,8 @@ def send_plain_email(to, subject, body, html=None):
     msg.set_content(body)
     if html:
         msg.add_alternative(html, subtype="html")
+    for filename, data in attachments:       # PDFs
+        msg.add_attachment(data, maintype="application", subtype="pdf", filename=filename)
     last_error = None
     for attempt in range(1, _SEND_ATTEMPTS + 1):
         try:

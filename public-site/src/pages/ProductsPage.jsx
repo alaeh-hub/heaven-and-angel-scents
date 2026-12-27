@@ -127,6 +127,11 @@ export default function ProductsPage() {
                     <div className="catalog-tile" style={SHELF_VARS}>
                       <ScentTile scent={scent} eager={i < 4} nearby={i < 8} />
                     </div>
+                    {/* The tile's own label only shows on hover, so the name is written under every photo. */}
+                    <div className="catalog-caption">
+                      <h2 className="catalog-name">{scent.name}</h2>
+                      <p className="catalog-sub">{scent.variant === 'Male' ? 'For him' : 'For her'}, 85 ml</p>
+                    </div>
                     <motion.button
                       type="button"
                       className="product-card-ask"

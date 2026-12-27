@@ -2,7 +2,7 @@
 import collections
 import datetime
 
-from heaven_angel.services.reports.constants import DISCREPANCY_ITEM_JOIN, DISCREPANCY_UNITS_SQL, MAX_ROWS
+from heaven_angel.services.reports.constants import DISCREPANCY_COUNT_SQL, DISCREPANCY_ITEM_JOIN, MAX_ROWS
 from heaven_angel.services.reports.filters import _month_bounds, describe_window, time_window, week_bounds, window_where, year_of
 
 
@@ -335,7 +335,7 @@ def report_customers(filters, branch_scope):
                    (SELECT lb.branch_name FROM sales l JOIN branches lb ON lb.branch_id = l.branch_id
                     WHERE l.customer_name = agg.customer_name{scope_sql.format(a="l")}
                     ORDER BY l.sold_at DESC, l.sale_id DESC LIMIT 1) AS last_branch,
-                   agg.branches, agg.purchase_count, agg.total_units, agg.total_bulk_ml,
+                   agg.branches, agg.purchase_count, agg.total_units, agg.total_bulk_ml, agg.total_bulk_amt,
                    agg.total_spent, agg.last_purchase_at
             FROM (
                 SELECT sa.customer_name,
@@ -343,7 +343,8 @@ def report_customers(filters, branch_scope):
                        COUNT(*) AS purchase_count,
                        -- Bulk qty_sold is mL: kept apart from bottles.
                        COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN sa.qty_sold ELSE 0 END), 0) AS total_units,
-                       COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN sa.qty_sold ELSE 0 END), 0) AS total_bulk_ml,
+                       COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND sa.sale_type = 'Sale' THEN sa.qty_sold ELSE 0 END), 0) AS total_bulk_ml,
+                       COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND sa.sale_type = 'Sale' THEN sa.qty_sold * sa.unit_price ELSE 0 END), 0) AS total_bulk_amt,
                        COALESCE(SUM(sa.qty_sold * sa.unit_price), 0) AS total_spent,
                        MAX(sa.sold_at) AS last_purchase_at
                 FROM sales sa
@@ -365,6 +366,7 @@ def report_customers(filters, branch_scope):
         r["address"] = r["address"] or "—"
         r["total_units"] = int(r["total_units"])
         r["total_bulk_ml"] = int(r["total_bulk_ml"])
+        r["total_bulk_amt"] = float(r["total_bulk_amt"])
         r["total_spent"] = float(r["total_spent"])
 
     columns = [("name", "Customer", "str"), ("address", "Address", "str")]
@@ -374,6 +376,7 @@ def report_customers(filters, branch_scope):
         ("purchase_count", "Purchases", "int"),
         ("total_units", "Bottles Bought", "int"),
         ("total_bulk_ml", "Bulk Bought (mL)", "int"),
+        ("total_bulk_amt", "Bulk Amount", "money"),
         ("total_spent", "Total Spent", "money"),
         ("last_purchase_at", "Last Purchase", "datetime"),
     ]
@@ -407,16 +410,18 @@ def report_branch_performance(filters, branch_scope):
                    COALESCE(sales_agg.sales_count, 0) AS sales_count,
                    COALESCE(sales_agg.units_sold, 0) AS units_sold,
                    COALESCE(sales_agg.bulk_ml_sold, 0) AS bulk_ml_sold,
+                   COALESCE(sales_agg.bulk_amt, 0) AS bulk_amt,
                    COALESCE(sales_agg.revenue, 0) AS revenue,
                    COALESCE(stock_agg.total_stock, 0) AS total_stock,
-                   COALESCE(stock_agg.bulk_ml_stock, 0) AS bulk_ml_stock,
+                   (SELECT COALESCE(FLOOR(SUM(x.ml)), 0) FROM branch_bulk_stock x WHERE x.branch_id = b.branch_id) AS bulk_ml_stock,
                    COALESCE(disc_agg.discrepancy_count, 0) AS discrepancy_count
             FROM branches b
             LEFT JOIN (
                 -- Bottles and bulk mL kept apart (bulk qty/stock is mL).
                 SELECT s.branch_id, COUNT(*) AS sales_count,
                        SUM(CASE WHEN p.unit <> 'BULK' THEN s.qty_sold ELSE 0 END) AS units_sold,
-                       SUM(CASE WHEN p.unit = 'BULK' THEN s.qty_sold ELSE 0 END) AS bulk_ml_sold,
+                       SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type = 'Sale' THEN s.qty_sold ELSE 0 END) AS bulk_ml_sold,
+                       SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type = 'Sale' THEN s.qty_sold * s.unit_price ELSE 0 END) AS bulk_amt,
                        SUM(s.qty_sold * s.unit_price) AS revenue
                 FROM sales s JOIN sale_catalog p ON p.sku = s.sku
                 WHERE 1=1 {sales_where} GROUP BY s.branch_id
@@ -428,7 +433,7 @@ def report_branch_performance(filters, branch_scope):
                 FROM branch_inventory bi JOIN products p ON p.sku = bi.sku GROUP BY bi.branch_id
             ) stock_agg ON stock_agg.branch_id = b.branch_id
             LEFT JOIN (
-                SELECT sml.branch_id, SUM({DISCREPANCY_UNITS_SQL}) AS discrepancy_count
+                SELECT sml.branch_id, SUM({DISCREPANCY_COUNT_SQL}) AS discrepancy_count
                 FROM stock_movement_logs sml
                 {DISCREPANCY_ITEM_JOIN}
                 WHERE sml.reference_type = 'STOCK_REQUEST'
@@ -443,6 +448,7 @@ def report_branch_performance(filters, branch_scope):
     for r in rows:
         r["units_sold"] = int(r["units_sold"])
         r["bulk_ml_sold"] = int(r["bulk_ml_sold"])
+        r["bulk_amt"] = float(r["bulk_amt"])
         r["revenue"] = float(r["revenue"])
         r["total_stock"] = int(r["total_stock"])
         r["bulk_ml_stock"] = int(r["bulk_ml_stock"])
@@ -455,6 +461,7 @@ def report_branch_performance(filters, branch_scope):
         ("sales_count", "Sales", "int"),
         ("units_sold", "Bottles Sold", "int"),
         ("bulk_ml_sold", "Bulk Sold (mL)", "int"),
+        ("bulk_amt", "Bulk Sales", "money"),
         ("revenue", "Revenue", "money"),
         ("total_stock", "Bottles on Hand (now)", "int"),
         ("bulk_ml_stock", "Bulk on Hand (mL)", "int"),
@@ -509,7 +516,7 @@ def report_financial_summary(filters, branch_scope):
     shown for comparison only."""
     m = _money_figures(filters)
     rows = [
-        {"figure": "Register sales (HQ + branches)", "figure_amount": m["sales"]},
+        {"figure": "All sales", "figure_amount": m["sales"]},
         {"figure": f"Partner package orders (Closed, {m['package_orders']})", "figure_amount": m["packages"]},
         {"figure": "Total revenue", "figure_amount": m["revenue"]},
         {"figure": "Cost of goods sold", "figure_amount": m["cogs"]},
@@ -537,7 +544,7 @@ def _stock_as_of(filters):
 
 def report_monthly_summary(filters, branch_scope):
     """One-page month roll-up (admin only): headline totals, sales, production and stock left at the end.
-    Same money rules as the Financial Summary (its "gross profit" is the dashboard's "net profit").
+    Same money rules as the Financial Summary (its "gross profit" is the dashboard's too).
 
     Left out on purpose for now, to be added soon (the PDF and Excel skip them):
       - Partner package orders (Closed): their pesos still sit inside Total sales and Cost of goods sold,
@@ -565,25 +572,35 @@ def report_monthly_summary(filters, branch_scope):
     every = one(base, "sold_at")
     units = one(
         """SELECT COALESCE(SUM(CASE WHEN p.unit <> 'BULK' AND s.sale_type <> 'Refill' THEN s.qty_sold END), 0) AS bottles,
-                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN s.qty_sold END), 0) AS bulk_ml
+                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type = 'Sale' THEN s.qty_sold END), 0) AS bulk_ml,
+                  COALESCE(SUM(CASE WHEN p.unit <> 'BULK' AND s.sale_type <> 'Refill' THEN s.qty_sold * s.unit_price END), 0) AS bottle_amt,
+                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type = 'Sale' THEN s.qty_sold * s.unit_price END), 0) AS bulk_amt
            FROM sales s JOIN sale_catalog p ON p.sku = s.sku WHERE 1=1""", "s.sold_at")
-    net = m["revenue"] - m["cogs"]
+    gross = m["revenue"] - m["cogs"]
     # "Capital tied up in batches" (the Bulk Batches page's tile) limited to the period; its own line below.
     capital = one("SELECT COALESCE(SUM(total_cost), 0) AS v FROM bulk_batches WHERE 1=1", "created_at")["v"]
     add("Summary", "Total sales", amount=m["revenue"])
-    add("Summary", "Total capital (cost of goods produced)", amount=m["produced"])
+    add("Summary", "Total capital", amount=m["produced"])
     add("Summary", "Cost of goods sold", amount=m["cogs"])
-    add("Summary", "Net profit (total sales − cost of goods sold)", amount=net)
-    add("Summary", "Profit margin (net profit ÷ total sales)",
-        percent=f"{net / m['revenue'] * 100:,.1f}%" if m["revenue"] else "—")
+    add("Summary", "Gross profit", amount=gross)
+    add("Summary", "Profit margin",
+        percent=f"{gross / m['revenue'] * 100:,.1f}%" if m["revenue"] else "—")
     # Refills are left out: the customer brings the bottle, so no bottle leaves stock.
-    add("Summary", "Bottles sold (pieces)", units["bottles"])
+    add("Summary", "Bottles sold", units["bottles"])
 
-    add("Sales", "Register sales (HQ + branches)", every["n"], m["sales"])
+    add("Sales", "All sales", every["n"], m["sales"])
     for kind, label in (("Sale", "Sales"), ("Refill", "Refills")):
         r = one(base + f" AND sale_type = '{kind}'", "sold_at")
         add("Sales", label, r["n"], r["amt"])
-    add("Sales", "Bulk sold (mL)", units["bulk_ml"])
+    # Pieces and mL are different units, so only their money is added together.
+    add("Sales", "Bottles sold", units["bottles"], units["bottle_amt"])
+    add("Sales", "Bulk sold (mL)", units["bulk_ml"], units["bulk_amt"])
+    # The mL refills poured from the batches; kept apart from bulk sold.
+    refill_ml = one("SELECT COALESCE(SUM(u.ml), 0) AS v FROM sale_batch_usage u "
+                    "JOIN sales s ON s.sale_id = u.sale_id WHERE s.sale_type = 'Refill'", "s.sold_at")["v"]
+    refill_amt = one(base + " AND sale_type = 'Refill'", "sold_at")["amt"]
+    add("Sales", "Refilled (mL)", refill_ml, refill_amt)
+    add("Sales", "Total bottles and mL sold", amount=units["bottle_amt"] + units["bulk_amt"])
 
     for r in rows_for(
             """SELECT b.branch_name, COUNT(*) AS n, COALESCE(SUM(s.qty_sold * s.unit_price), 0) AS amt
@@ -594,14 +611,14 @@ def report_monthly_summary(filters, branch_scope):
     # Pieces bottled in the window, all scents and sizes.
     runs = one("SELECT COUNT(*) AS n, COALESCE(SUM(qty_produced), 0) AS qty FROM production_logs WHERE 1=1",
                "produced_at")
-    add("Production and materials", "Bottles produced (pieces)", runs["qty"])
-    add("Production and materials", "Capital tied up in batches (bulk batches made)", amount=capital)
+    add("Production and materials", "Bottles made", runs["qty"])
+    add("Production and materials", "Cost of bulk batches made", amount=capital)
     add("Production and materials", "Raw materials purchased", amount=m["materials"])
 
     # Stock left at the end: today's stock minus every movement logged after that moment.
     end_day, end_ts = _stock_as_of(filters)
     stock = query(
-        """SELECT b.branch_name, b.is_hq,
+        """SELECT b.branch_id, b.branch_name, b.is_hq,
                   COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN GREATEST(bi.stock_qty - COALESCE(l.later, 0), 0) END), 0) AS bottles
            FROM branch_inventory bi
            JOIN products p ON p.sku = bi.sku
@@ -614,6 +631,10 @@ def report_monthly_summary(filters, branch_scope):
     section = f"Stock remaining on {end_day.strftime('%b')} {end_day.day}, {end_day.year}"
     # Bulk liquid lives in the bulk batches (not in the stock list): what is left in each batch made by
     # then, plus whatever was drawn out of it after that moment (bottling runs, refills, bulk sales).
+    from heaven_angel.routes.admin.batch_formulas import ensure_cost_columns
+
+    ensure_cost_columns()
+    # The warehouse's mL at the end: what is left, plus what was used or sent since, minus what was poured in since.
     bulk_ml = query(
         """SELECT COALESCE(SUM(bb.remaining_ml + COALESCE(l.ml, 0)), 0) AS v
            FROM bulk_batches bb
@@ -625,15 +646,34 @@ def report_monthly_summary(filters, branch_scope):
                    UNION ALL
                    SELECT sbu.batch_id, sbu.ml FROM sale_batch_usage sbu
                    JOIN sales s ON s.sale_id = sbu.sale_id WHERE s.sold_at > %s
+                   UNION ALL
+                   SELECT y.batch_id, y.ml FROM shipment_bulk_batches y
+                   JOIN stock_request_shipment_items i ON i.shipment_item_id = y.shipment_item_id
+                   JOIN stock_request_shipments sh ON sh.shipment_id = i.shipment_id WHERE sh.dispatched_at > %s
+                   UNION ALL
+                   SELECT m.batch_id, -m.ml FROM bulk_batch_moves m WHERE m.moved_at > %s
                ) used GROUP BY batch_id
            ) l ON l.batch_id = bb.batch_id
            WHERE bb.created_at <= %s""",
-        (end_ts, end_ts, end_ts), fetchone=True)["v"]
+        (end_ts,) * 5, fetchone=True)["v"]
+    # A branch's mL at the end: what it holds now, minus what arrived since.
+    branch_ml = {r["branch_id"]: r["ml"] for r in query(
+        """SELECT x.branch_id, SUM(x.ml) AS ml FROM (
+               SELECT branch_id, ml FROM branch_bulk_stock
+               UNION ALL
+               SELECT sr.branch_id, -i.received_qty FROM stock_request_shipment_items i
+               JOIN stock_request_shipments sh ON sh.shipment_id = i.shipment_id
+               JOIN stock_request_items sri ON sri.item_id = i.request_item_id
+               JOIN stock_requests sr ON sr.request_id = sri.request_id
+               WHERE sri.sku LIKE '%%-BULK' AND sh.received_at > %s
+           ) x GROUP BY x.branch_id""", (end_ts,))}
     for r in stock:
-        add(section, f"{r['branch_name']} (bottles, pieces)", r["bottles"])
+        add(section, f"{r['branch_name']} bottles", r["bottles"])
         if r["is_hq"]:
-            add(section, f"{r['branch_name']} (bulk in batches, mL)", bulk_ml)
-    add(section, "All locations (bottles, pieces)", sum(int(r["bottles"]) for r in stock))
+            add(section, f"{r['branch_name']} bulk (mL)", bulk_ml)
+        elif branch_ml.get(r["branch_id"]):
+            add(section, f"{r['branch_name']} bulk (mL)", branch_ml[r["branch_id"]])
+    add(section, "Total bottles", sum(int(r["bottles"]) for r in stock))
 
     columns = [("section", "Section", "str", 1.2), ("figure", "Figure", "str", 2.6),
                ("count", "Count", "int", 0.8), ("amount", "Amount", "money", 1.0),
@@ -643,15 +683,15 @@ def report_monthly_summary(filters, branch_scope):
 
 
 PERIOD_COLUMNS = [("sales", "Total sales", "money"), ("cogs", "Cost of goods sold", "money"),
-                  ("profit", "Net profit", "money"), ("capital", "Total capital", "money"),
-                  ("bottles", "Bottles sold (pieces)", "int")]
+                  ("profit", "Gross profit", "money"), ("capital", "Total capital", "money"),
+                  ("bottles", "Bottles sold", "int")]
 
 
 def _period_totals(by_day, start, end):
     """Money per day (by_day=True) or per month between two dates, as {key: figures}.
 
     Same rules as the Monthly Summary: total sales = register sales + Closed package orders,
-    cost of goods sold = what those sold goods cost, net profit = the two apart, total capital =
+    cost of goods sold = what those sold goods cost, gross profit = the two apart, total capital =
     cost of goods produced, bottles = bottled pieces sold (refills left out)."""
     key = (lambda col: f"DATE({col})") if by_day else (lambda col: f"EXTRACT(YEAR_MONTH FROM {col})")
     lo, hi = f"{start.isoformat()} 00:00:00", f"{end.isoformat()} 23:59:59"

@@ -47,8 +47,8 @@
        pagination bar instead of leaving a gap (--fit-row-h set by script). */
     [data-fit-to] tbody tr { height: var(--fit-row-h, auto); }
   }
-  .pg-aside h2 { font-size: 1.125rem; margin: 0 0 var(--space-2xs); text-wrap: balance; }
-  .pg-note { font-size: 0.875rem; color: var(--ink-soft); margin: 0 0 var(--space-sm); }
+  .pg-aside h2 { font-size: var(--text-lg); margin: 0 0 var(--space-2xs); text-wrap: balance; }
+  .pg-note { font-size: var(--text-sm); color: var(--ink-soft); margin: 0 0 var(--space-sm); }
   .pg-aside .form-row { display: grid; grid-template-columns: 1fr; }
   .pg-aside .form-row > * { flex: none; }
   .pg-aside .btn { width: 100%; }
@@ -56,7 +56,7 @@
   .pg-disclosure > summary {
     cursor: pointer;
     font-weight: 500;
-    font-size: 1.125rem;
+    font-size: var(--text-lg);
     list-style: none;
     display: flex;
     align-items: center;
@@ -82,26 +82,14 @@
     transform: scale(1.06);
   }
   #skuPreviewField { will-change: opacity, transform; align-self: center; }
-  .pg-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    background: var(--scrim);
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-lg);
-  }
   .pg-overlay > .card { max-width: 37.5rem; width: 100%; }
-  .pg-overlay h2 { font-size: 1.125rem; margin-bottom: var(--space-2xs); }
-  .pg-actions { display: flex; gap: var(--space-xs); margin-top: var(--space-xs); }
-  .pg-actions .btn { flex: 1; }
+  .pg-overlay h2 { font-size: var(--text-lg); margin-bottom: var(--space-2xs); }
   #editUnitDisplay { background: var(--bg); color: var(--ink-faint); }
   #editImagePreviewWrap { margin-bottom: var(--space-xs); }
   .pg-check { display: flex; align-items: center; gap: var(--space-xs); font-weight: 500; }
   .pg-edit-img { width: 4rem; height: 4rem; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border-strong); }
-  .pg-edit-avatar { width: 4rem; height: 4rem; font-size: 1.6rem; }
-  .pg-edit-note { font-size: 0.875rem; margin-top: var(--space-2xs); }
+  .pg-edit-avatar { width: 4rem; height: 4rem; font-size: var(--text-2xl); }
+  .pg-edit-note { font-size: var(--text-sm); margin-top: var(--space-2xs); }
   @media (max-width: 64rem) {
     .pg-split { grid-template-columns: minmax(0, 1fr); }
   }
@@ -141,7 +129,7 @@
             <circle cx="11" cy="11" r="7" />
             <path d="m21 21-4.3-4.3" />
           </svg>
-          <input type="text" class="smart-search-input" placeholder="Search by name or SKU…" autocomplete="off">
+          <input type="text" class="smart-search-input" placeholder="Search by name or SKU…" aria-label="Search by name or SKU" autocomplete="off">
         </div>
         <div class="table-filter">
           <select class="smart-filter-select" data-filter-key="unit">

@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Heaven &amp; Angel Scents stock, production and sales workspace.">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="csp-nonce" content="{{ csp_nonce() }}">
     <title>{% block title %}Dashboard{% endblock %} · Heaven &amp; Angel Scents</title>
@@ -99,7 +100,26 @@
         })();
     </script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;600;700&family=Nunito:wght@500;700;800&family=Pixelify+Sans:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+    <script nonce="{{ csp_nonce() }}">
+        // The optional interface styles use other fonts; fetch one only when its style is chosen.
+        (function () {
+            var GROTESK = 'Space+Grotesk:wght@400;500;600;700';
+            var FAMILY = {
+                neobrutalism: GROTESK, cyberpunk: GROTESK, bauhaus: GROTESK,
+                claymorphism: 'Nunito:wght@500;700;800', paper: 'Fraunces:wght@400;600;700', pixel: 'Pixelify+Sans:wght@400;600'
+            };
+            window.loadStyleFont = function (style) {
+                var family = FAMILY[style], id = 'styleFont-' + style;
+                if (!family || document.getElementById(id)) return;
+                var link = document.createElement('link');
+                link.id = id;
+                link.rel = 'stylesheet';
+                link.href = 'https://fonts.googleapis.com/css2?family=' + family + '&display=swap';
+                document.head.appendChild(link);
+            };
+            window.loadStyleFont(document.documentElement.getAttribute('data-style'));
+        })();
+    </script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/themes.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/shell.css') }}">
     <!--page-head-start-->
@@ -272,7 +292,7 @@
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path d="M4 7h16M4 12h10M4 17h6M17 14l2 2 3-4" />
                     </svg>
-                    <span class="nav-text">Stock Count</span>
+                    <span class="nav-text">Manual Count</span>
                 </a>
                 <a class="nav-link {{ 'active' if request.endpoint == 'admin.requests_list' }}" {% if request.endpoint == 'admin.requests_list' %}aria-current="page"{% endif %}
                     href="{{ url_for('admin.requests_list') }}">
@@ -678,7 +698,7 @@
                             <path d="M4 7h16M4 12h16M4 17h16" />
                         </svg>
                     </button>
-                    {# Phones only; kept in the DOM on desktop for screen readers. #}
+                    {# Fixed width on desktop, so the bar never shifts between pages. #}
                     <div class="topbar-title">
                         <h1>{% block heading %}{% endblock %}</h1>
                     </div>
@@ -738,6 +758,18 @@
                     </div>
                     <span class="topbar-divider" aria-hidden="true"></span>
                     {% block topbar_actions %}{% endblock %}
+                    {% if session.user_id %}
+                    {# Halo lives in the bar, not over the page, so it never covers a table or a button. #}
+                    <button type="button" class="theme-toggle halo-toggle" id="haloFabBtn" aria-haspopup="dialog" aria-expanded="false"
+                        aria-controls="haloPanel" aria-label="Ask Halo, the AI assistant" data-tip="Ask Halo">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 3a6 6 0 0 0-6 6c0 2.5 1.3 4 2 5v2a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2c.7-1 2-2.5 2-5a6 6 0 0 0-6-6z" />
+                            <path d="M10 21h4" />
+                        </svg>
+                        <span class="halo-toggle-label" aria-hidden="true">Ask Halo</span>
+                        <span class="halo-toggle-badge" aria-hidden="true"></span>
+                    </button>
+                    {% endif %}
                     <div class="notif-wrap" id="notifWrap" data-user="{{ session.username or '' }}">
                         <button type="button" class="notif-toggle" id="notifToggle" aria-label="Notifications"
                             aria-haspopup="true" aria-expanded="false">
@@ -824,7 +856,7 @@
                 {% if session.role == 'Admin' %}
                 {% set subnav_groups = [
                     [('Production Log', 'admin.production', ()), ('Bulk Batches', 'admin.bulk_batches', ()), ('Base Cost of Goods', 'admin.formulas', ()), ('Process Flow', 'admin.process_flow', ())],
-                    [('Low Stock', 'admin.low_stock', ()), ('Inventory Log', 'admin.movement_logs', ()), ('Discrepancies', 'admin.discrepancies', ()), ('Stock Count', 'admin.stock_count', ())],
+                    [('Low Stock', 'admin.low_stock', ()), ('Inventory Log', 'admin.movement_logs', ()), ('Discrepancies', 'admin.discrepancies', ()), ('Manual Count', 'admin.stock_count', ())],
                     [('Sales History', 'admin.sales_history', ()), ('Customers', 'admin.customers', ()), ('Credit Purchases', 'admin.credit_purchases', ())],
                     [('Branches', 'admin.branches', ()), ('Accounts', 'admin.users', ())],
                     [('Reports', 'admin.reports', ()), ('Branch Performance', 'admin.branch_performance', ())],
@@ -1000,12 +1032,17 @@
                                 <label class="digest-tile">
                                     <input type="checkbox" name="weekly" value="1" {{ 'checked' if digest_settings.weekly }}>
                                     <span class="digest-tile-box" aria-hidden="true"></span>
-                                    <span class="digest-tile-text"><strong>Weekly, on Monday</strong><small>Also sends last week's summary</small></span>
+                                    <span class="digest-tile-text"><strong>Weekly, on Monday</strong><small>Last week's summary and report PDF</small></span>
                                 </label>
                                 <label class="digest-tile">
                                     <input type="checkbox" name="monthly" value="1" {{ 'checked' if digest_settings.monthly }}>
                                     <span class="digest-tile-box" aria-hidden="true"></span>
-                                    <span class="digest-tile-text"><strong>Monthly, on the 1st</strong><small>Also sends last month's summary</small></span>
+                                    <span class="digest-tile-text"><strong>Monthly, on the 1st</strong><small>Last month's summary and report PDF</small></span>
+                                </label>
+                                <label class="digest-tile">
+                                    <input type="checkbox" name="yearly" value="1" {{ 'checked' if digest_settings.yearly }}>
+                                    <span class="digest-tile-box" aria-hidden="true"></span>
+                                    <span class="digest-tile-text"><strong>Yearly, on January 1</strong><small>Last year's report PDF</small></span>
                                 </label>
                             </div>
                         </details>
@@ -1025,7 +1062,7 @@
                             <div class="digest-who">
                                 <div class="digest-who-head"><strong>Branch managers</strong><small>Their own branch only. No profit.</small></div>
                                 {% for b in digest_settings.branches %}
-                                <label class="digest-field">{{ b.branch_name }}
+                                <label class="digest-field">{{ b.branch_name|place }}
                                     <input type="email" name="branch_to_{{ b.branch_id }}" maxlength="120" value="{{ b.email }}" placeholder="Leave empty for no copy" autocomplete="off">
                                 </label>
                                 {% endfor %}
@@ -1254,20 +1291,6 @@
                 </button>
             </form>
         </div>
-        <button type="button" class="halo-fab" id="haloFabBtn" aria-haspopup="dialog" aria-expanded="false"
-            aria-controls="haloPanel" aria-label="Ask Halo, the AI assistant" title="Ask Halo">
-            <span class="halo-fab-badge" aria-hidden="true"></span>
-            <svg aria-hidden="true" class="halo-fab-icon halo-fab-icon-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="1.8">
-                <path
-                    d="M12 3a6 6 0 0 0-6 6c0 2.5 1.3 4 2 5v2a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2c.7-1 2-2.5 2-5a6 6 0 0 0-6-6z" />
-                <path d="M10 21h4" />
-            </svg>
-            <svg aria-hidden="true" class="halo-fab-icon halo-fab-icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="2">
-                <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-        </button>
     </div>
     {% endif %}
 

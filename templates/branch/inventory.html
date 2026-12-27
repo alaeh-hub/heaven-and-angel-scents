@@ -36,6 +36,21 @@
 {% endblock %}
 
 {% block content %}
+{% if bulk_rows %}
+<div class="card">
+  <div class="card-header"><h2>mL on hand</h2><span class="hint">sent by the main office</span></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Scent</th><th>SKU</th><th class="num">mL</th></tr></thead>
+      <tbody>
+        {% for b in bulk_rows %}
+        <tr><td class="item-name" data-label="Scent">{{ b.item_name }}</td><td class="mono" data-label="SKU">{{ b.sku }}</td><td class="num mono" data-label="mL">{{ b.stock_qty }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
 <div class="card">
   {% if rows %}
   <!-- AFTER -->
@@ -46,7 +61,7 @@
           <circle cx="11" cy="11" r="7" />
           <path d="m21 21-4.3-4.3" />
         </svg>
-        <input type="text" class="smart-search-input" placeholder="Search by name or SKU…" autocomplete="off">
+        <input type="text" class="smart-search-input" placeholder="Search by name or SKU…" aria-label="Search by name or SKU" autocomplete="off">
       </div>
       <div class="table-filter">
         <select class="smart-filter-select" data-filter-key="unit">

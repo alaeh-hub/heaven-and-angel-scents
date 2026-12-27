@@ -75,7 +75,7 @@
           <circle cx="11" cy="11" r="7" />
           <path d="m21 21-4.3-4.3" />
         </svg>
-        <input type="text" class="smart-search-input" placeholder="Search by delivery #…" autocomplete="off">
+        <input type="text" class="smart-search-input" placeholder="Search by delivery #…" aria-label="Search by delivery #" autocomplete="off">
       </div>
     </div>
     <div class="table-wrap">
@@ -103,7 +103,7 @@
               <div class="item-sub item-sub-badge">
                 {{ m.status_badge(r.status) }}
                 <span class="mono">{{ r.requested_at.strftime('%b %d, %Y') }}</span>
-                {% if r.status in ('Pending', 'Partially Fulfilled', 'In Transit') %}<span class="mono">{{ r.total_remaining }} remaining</span>{% endif %}
+                {% if r.status in ('Pending', 'Partially Fulfilled', 'In Transit') %}<span class="mono">{{ r.total_remaining|qty_ml(r.remaining_ml) }} remaining</span>{% endif %}
               </div>
             </td>
             <td class="num mono" data-label="Items">{{ r.item_count }}</td>
@@ -115,7 +115,7 @@
               {% elif r.status == 'In Transit' %}
               <a href="{{ url_for('branch.receive_stock') }}" class="btn btn-accent btn-sm">Confirm receipt</a>
               {% elif r.status == 'Partially Fulfilled' %}
-              <span class="cell-hint">{{ r.total_remaining }} remaining, awaiting another dispatch</span>
+              <span class="cell-hint">{{ r.total_remaining|qty_ml(r.remaining_ml) }} remaining, awaiting another dispatch</span>
               {% elif r.status == 'Fulfilled' %}
               <a href="{{ url_for('branch.receipt', request_id=r.request_id) }}" class="btn btn-ghost btn-sm" target="_blank" data-generate-file>Receipt</a>
               {% else %}

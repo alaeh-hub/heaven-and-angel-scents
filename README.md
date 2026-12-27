@@ -23,7 +23,7 @@ This repository is an active operational application. The system currently inclu
 - Helpful empty states on every table, chart and list, and forms whose live notes never make the layout jump
 - Bulk sales import/export via Excel, with the same stock and validation rules as manual entry, and an optional Receipt column to group rows into one receipt
 - One-click helpers: **Mark paid** on Credit Purchases (with how long each buyer has owed), **Fill from low stock** and **Repeat last request** on Request Stock, **Repeat** on a formula batch, and a low-stock alert level for raw materials
-- A **Stock Count** page (HQ) to set a wrong stock number to the physical count: bottles, materials, scent oils and bulk batches, stock only, logged
+- A **Manual Count** page (HQ) to set a wrong stock number to the physical count: bottles, materials, scent oils and bulk batches, stock only, logged
 - Date, payment, type and text filters (kept in the link) on Sales History, the Inventory Log and the Admin Log; the top-bar search (Ctrl K) also finds products, customers and receipt numbers
 - Customer phone numbers and notes (HQ only; also in the Customers report and Halo for admins), and a "not back in 30/60/90 days" list for follow-ups
 - An optional **daily summary email** (Settings > Backup): an HTML email with yesterday's sales, comparisons, top and slowest products, low-stock items and credit by name, gross profit (HQ only), voids and open items with buttons; section toggles, extra recipients, a branch-only copy per branch manager, and optional Monday (last week) and 1st-of-month (last month) versions
@@ -58,7 +58,7 @@ The app is designed around a retail and wholesale perfume operation:
 - HQ manages production batches, turning raw materials into bottled and bulk stock, with cost-of-goods tracked per batch.
 - Branches place stock requests to HQ and receive fulfilled deliveries, with received/damaged quantities reconciled on arrival.
 - Sales and refills are recorded per branch with payment method tracking (cash and credit).
-- A refill draws from the scent's *bulk* stock rather than decrementing a bottled SKU, and is HQ-only since branches don't hold bulk.
+- A refill draws from the scent's *bulk* stock rather than decrementing a bottled SKU, and is HQ-only. A freebie can be bottles or, at HQ, mL. A **Mix** refill blends two scents, half each, at one typed price. In the Excel import it is one row with both codes, such as `A10+A13`. Leftover batches of one scent can be combined on Bulk Batches, and a new batch can be poured straight into one.
 - Packages (bundles of products) can be sold to partners or resellers at wholesale pricing.
 - Partner inquiries are kept as a separate lead/opportunity workflow, distinct from branch retail sales.
 - Financial reporting combines branch sales, partner orders, COGS, and operational stock movement history.
@@ -86,7 +86,7 @@ The app is a single Flask application with several route blueprints, a shared da
 | `heaven_angel/services/backup.py` | Consistent database snapshots, backup archives, and validated in-app restore |
 | `heaven_angel/services/backup_jobs.py` | Backup reminders, schedule tracking, and optional automatic email backups |
 | `heaven_angel/services/list_filters.py`, `sale_filters.py`, `movement_filters.py` | URL filters shared by the long list pages (`templates/_filters.html` draws the bar) |
-| `heaven_angel/services/stock_count.py`, `routes/admin/stock_count.py` | The Stock Count page: set one stock number to the counted value (stock only, never money) |
+| `heaven_angel/services/stock_count.py`, `routes/admin/stock_count.py` | The Manual Count page: set one stock number to the counted value (stock only, never money) |
 | `heaven_angel/services/daily_digest.py`, `routes/admin/digest.py` | The daily, weekly and monthly summary emails (HTML + text, per-branch copies): content, scheduler thread, and the Settings controls |
 | `heaven_angel/routes/quick_search.py` | Record search behind the top-bar search: products, customers, receipt numbers (scoped by role and branch) |
 | `heaven_angel/services/receipts.py` | PDF sale receipt generation, including the signed QR verification code. An order of several scents is printed as one page per slip, 10 products to a slip, each page as tall as its content |
@@ -192,7 +192,7 @@ The Tools page gives HQ calculators for everyday numbers: unit converter, alcoho
 Branches (and HQ) record sales through `heaven_angel/services/sale_stock.py`'s shared logic, so manual entry and Excel bulk import both move stock identically:
 
 - **Sale / Freebie** — the product's own stock at that location decreases.
-- **Refill** — the customer brings their own bottle; no bottled unit leaves stock, but the scent's *bulk* product is drawn down instead (HQ-only, since branches don't stock bulk).
+- **Refill** — the customer brings their own bottle; no bottled unit leaves stock, but the scent's *bulk* product is drawn down instead (HQ only).
 - Payment methods include cash and credit entries.
 - Every sale produces a PDF receipt with a signed, scannable QR code (see `heaven_angel/services/receipts.py` / `heaven_angel/routes/scan.py`).
 - **Several scents on one receipt.** On the New sale dialog, "Add to receipt" builds a list of scents with one customer, payment method, type and date. The scents are recorded together, all or none, as separate sales rows tied by `sales.order_id` (the first row's id), so stock, voids and reports still work per product. A sale of one scent has no `order_id` and behaves as before.
@@ -202,7 +202,7 @@ Branches (and HQ) record sales through `heaven_angel/services/sale_stock.py`'s s
 
 ### 4a. Reports and documents
 
-Admin and Branch each get a report builder: report cards in group tabs with search, choice chips for options, date presets, a plain-words summary of what will be produced, and a live row count before you download. There are 28 report types (including material prices, scent oils, shipments and the Monthly Summary), each as PDF or Excel. The Monthly Summary is a portrait A4 page for one month: total sales, total capital (the cost of goods produced), cost of goods sold and net profit at the top, then sales and refills, sales by location, production, materials bought and the stock left at the end of the month, with a footer on the page; the Reports page has a Quick reports card with Weekly (each day of a Monday-to-Sunday week), Monthly and Yearly (each month of a year) rows, each with a picker (last week, last month and this year by default) and PDF and Excel buttons. **Download everything** (under the report builder, Admin and Branch) puts every report into one PDF or one Excel workbook for a chosen period (last month, this month, last 30 days, this year or all time), leaving out the plain logs (production, cost of goods, inventory, admin and login) and starting with the Weekly (last week), Monthly and Yearly summaries for Admin, grouped, behind a contents page (bookmarks in the PDF, a linked Contents sheet in Excel) that also lists what was left out for having no rows (`services/reports/bundle.py`). Weekly and Yearly are portrait A4 too, with the period's headline totals on top (`pdf_period.py`); they run from that card, not the report builder. The Materials report lists scent oil purchases too, the Scent Oils report shows oil stock, price, value and purchases per scent, and every "raw materials purchased" figure (dashboard, Reports page, Financial Summary and the AI assistant) includes oil bought per scent.
+Admin and Branch each get a report builder: report cards in group tabs with search, choice chips for options, date presets, a plain-words summary of what will be produced, and a live row count before you download. There are 28 report types (including material prices, scent oils, shipments and the Monthly Summary), each as PDF or Excel. The Monthly Summary is a portrait A4 page for one month: total sales, total capital (the cost of goods produced), cost of goods sold and gross profit at the top, then sales and refills, sales by location, production, materials bought and the stock left at the end of the month, with a footer on the page; the Reports page has a Quick reports card with Weekly (each day of a Monday-to-Sunday week), Monthly and Yearly (each month of a year) rows, each with a picker (last week, last month and this year by default) and PDF and Excel buttons. **Download everything** (under the report builder, Admin and Branch) puts every report into one PDF or one Excel workbook for a chosen period (last month, this month, last 30 days, this year or all time), leaving out the plain logs (production, cost of goods, inventory, admin and login) and starting with the Weekly (last week), Monthly and Yearly summaries for Admin, grouped, behind a contents page (bookmarks in the PDF, a linked Contents sheet in Excel) that also lists what was left out for having no rows (`services/reports/bundle.py`). Weekly and Yearly are portrait A4 too, with the period's headline totals on top (`pdf_period.py`); they run from that card, not the report builder. The Materials report lists scent oil purchases too, the Scent Oils report shows oil stock, price, value and purchases per scent, and every "raw materials purchased" figure (dashboard, Reports page, Financial Summary and the AI assistant) includes oil bought per scent.
 
 All printed documents follow one plain style: sentence-case headings, hairline rules, no outer boxes and a restrained accent. This covers the report PDFs, the Excel reports, the sale receipt and the goods-received (delivery) receipt. The Products export keeps its header in row 1 and data from row 2 so a downloaded file can be edited and imported again.
 
@@ -264,7 +264,7 @@ Together they make it possible to answer both operational and administrative "wh
 - Light and dark mode work in every interface style. The sidebar wordmark is deepened to bronze on light surfaces, placeholder text and disabled buttons are kept readable, and chart and sparkline colours follow the theme live (no reload) and are kept at least 3:1 against what they are drawn on (`static/js/app/charts.js`).
 - The top bar sheds its extras as the room narrows (clock, shortcut hint, trend, "Today", full amount) so the bell, sound and theme buttons stay reachable on a tablet or with the sidebar pinned; on a phone the sales chip shows the compact amount.
 - The New sale dialog fits the screen without scrolling; the list of scents scrolls inside itself after about five rows.
-- On a phone the floating assistant button tucks away while the page scrolls down, hides while the menu is open, and the Halo panel opens full screen with its own close button. On Halo's full chat page there is no floating button.
+- Halo opens from the **Ask Halo** button in the top bar (an icon on narrow screens), so it never covers a table or a button. On a phone the panel is full screen with its own close button; on Halo's full chat page the button is hidden.
 - Empty states are centred (icon on top, text and action under it) at every width.
 - Touch screens get larger tap targets for report chips, tabs and mode switches, and the top-bar sales chip fits phones from 320px up (compact amount, count without the word "sales" on small phones).
 - Helper text is kept to one short sentence per note (`tests/test_ui_copy_and_mobile.py` fails if a template carries a paragraph over 130 characters).
@@ -512,3 +512,7 @@ This is a serious internal operations platform with real business workflows, acc
 Heaven & Angel Scents is a full inventory and branch operations system for a fragrance brand. It combines warehouse management, production and COGS tracking, branch retail operations (sales, refills, voids, bulk import), partner lead handling through a public portal, receipt generation with QR verification, financial and operational reporting, audit logging, and AI-assisted business support into a single Flask application.
 
 It is currently structured as a real-world internal business system with strong operational guardrails, role isolation, and traceable inventory and finance workflows.
+
+### Report emails
+
+With the daily summary on, the main inbox can also get the weekly report (Mondays), monthly report (the 1st) and yearly report (January 1) as PDFs. Turn each on in Settings, under Daily summary.

@@ -13,7 +13,7 @@ from heaven_angel.services.reports.pdf_monthly import MARGIN, _footer_canvas, _s
 TITLES = {"weekly_summary": ("Weekly Summary", "Day by day"), "yearly_summary": ("Yearly Summary", "Month by month")}
 # Table columns: key, head, type. Total capital is in the top band only, to keep the page readable.
 TABLE_COLUMNS = (("sales", "Total sales", "money"), ("cogs", "Cost of goods sold", "money"),
-                 ("profit", "Net profit", "money"), ("bottles", "Bottles sold", "int"))
+                 ("profit", "Gross profit", "money"), ("bottles", "Bottles sold", "int"))
 
 
 def _table(report, s, width, f):
@@ -68,7 +68,7 @@ def _build(report, f):
     totals = report["totals"] or {}
     sales = totals.get("sales", 0)
     money = {"Total sales": sales, "Cost of goods sold": totals.get("cogs", 0),
-             "Net profit": totals.get("profit", 0), "Total capital": totals.get("capital", 0)}
+             "Gross profit": totals.get("profit", 0), "Total capital": totals.get("capital", 0)}
     margin = f"{totals.get('profit', 0) / sales * 100:,.1f}%" if sales else "—"
     period = report["subtitle"]
     gen = report["generated_at"]

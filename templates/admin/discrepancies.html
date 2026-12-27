@@ -20,10 +20,10 @@
     min-width: 0;
   }
   .dc-ledger > div:first-child { border-left: 0; padding-left: 0; }
-  .dc-ledger .stat-value { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
-  .pg-note { margin: 0; padding: 0 var(--space-lg) var(--space-sm); font-size: 0.8125rem; color: var(--ink-faint); max-width: 60rem; }
+  .dc-ledger .stat-value { font-size: var(--text-2xl); font-variant-numeric: tabular-nums; }
+  .pg-note { margin: 0; padding: 0 var(--space-lg) var(--space-sm); font-size: var(--text-xs); color: var(--ink-faint); max-width: 60rem; }
   .pg-stack { margin-bottom: var(--space-lg); }
-  .dc-notes { font-size: 0.8125rem; }
+  .dc-notes { font-size: var(--text-xs); }
 
   @media (max-width: 680px) {
     .dc-ledger { grid-template-columns: minmax(0, 1fr); }
@@ -101,7 +101,7 @@
       <tbody>
         {% for s in summary %}
         <tr>
-          <td class="item-name" data-label="Branch">{{ s.branch_name }}</td>
+          <td class="item-name" data-label="Branch">{{ s.branch_name|place }}</td>
           <td class="num mono" data-label="Deliveries affected">{{ s.deliveries_affected }}</td>
           <td class="num mono {{ 'qty-down' if s.damaged_units }}" data-label="Damaged units">{{ s.damaged_units }}</td>
           <td class="num mono {{ 'qty-down' if s.shortfall_units }}" data-label="Shortfall units">{{ s.shortfall_units }}</td>
@@ -120,7 +120,7 @@
   <a class="tab {{ 'active' if branch_filter == 'all' }}" href="{{ url_for('admin.discrepancies') }}">All branches</a>
   {% for b in branch_list %}
   <a class="tab {{ 'active' if branch_filter == b.branch_id|string }}"
-    href="{{ url_for('admin.discrepancies', branch_id=b.branch_id) }}">{{ b.branch_name }}</a>
+    href="{{ url_for('admin.discrepancies', branch_id=b.branch_id) }}">{{ b.branch_name|place }}</a>
   {% endfor %}
 </div>
 
@@ -137,7 +137,7 @@
     <div class="table-toolbar">
       <div class="table-search">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="text" class="smart-search-input" placeholder="Search by branch, delivery #, item, or notes…" autocomplete="off">
+        <input type="text" class="smart-search-input" placeholder="Search by branch, delivery #, item, or notes…" aria-label="Search by branch, delivery #, item, or notes" autocomplete="off">
       </div>
     </div>
     <div class="table-wrap">
@@ -161,7 +161,7 @@
           {% for l in logs %}
           <tr data-search="{{ (l.branch_name ~ ' ' ~ (l.delivery_number or '') ~ ' ' ~ l.item_name ~ ' ' ~ l.movement_type ~ ' ' ~ (l.notes or ''))|lower }}">
             <td class="mono text-soft mobile-fold" data-label="When">{{ l.created_at.strftime('%b %d, %Y') }}</td>
-            <td data-label="Branch">{{ l.branch_name }}</td>
+            <td data-label="Branch">{{ l.branch_name|place }}</td>
             <td data-label="Delivery #">
               {% if l.reference_id %}
               <a href="{{ url_for('admin.review_request', request_id=l.reference_id) }}" class="mono item-name">{{ l.delivery_number or ('#' ~ l.reference_id) }}</a>

@@ -43,6 +43,9 @@ def register_template_helpers(app):
     """Register the Jinja filters and helpers."""
     app.template_filter("compact_peso")(compact_peso)
     app.template_filter("peso")(peso)
+    app.template_filter("place")(utils.place_name)
+    app.template_filter("unit_label")(utils.unit_label)
+    app.template_filter("qty_ml")(utils.qty_with_ml)
     # Used by the product_thumb() macro (templates/_macros.html) to render
     # a per-product initials avatar in place of a photo when none is set.
     app.jinja_env.globals["product_avatar"] = utils.product_avatar

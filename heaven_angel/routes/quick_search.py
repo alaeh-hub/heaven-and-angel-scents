@@ -11,6 +11,7 @@ from flask import Blueprint, jsonify, request, session, url_for
 from heaven_angel.db import query
 from heaven_angel.decorators import login_required
 from heaven_angel.extensions import limiter
+from heaven_angel.utils import place_name
 
 bp = Blueprint("quick_search", __name__, url_prefix="/quick-search")
 
@@ -48,19 +49,19 @@ def search():
         if sale:
             results.append({
                 "group": "Receipts", "title": f"Receipt SR-{sale['sale_id']:06d}",
-                "sub": f"{sale['branch_name']} · {sale['sold_at'].strftime('%b %d, %Y')}",
+                "sub": f"{place_name(sale['branch_name'])} · {sale['sold_at'].strftime('%b %d, %Y')}",
                 "url": url_for(f"{prefix}.sale_receipt", sale_id=sale["sale_id"]),
             })
 
     if is_admin:
         products = query(
             "SELECT sku, item_name FROM products WHERE item_name LIKE %s OR sku LIKE %s "
-            "ORDER BY item_name LIMIT %s", (like, like, _PER_GROUP))
+            "ORDER BY LEFT(sku, 1), CAST(SUBSTRING(sku, 2) AS UNSIGNED), sku LIMIT %s", (like, like, _PER_GROUP))
     else:
         products = query(
             "SELECT p.sku, p.item_name FROM branch_inventory bi JOIN products p ON p.sku = bi.sku "
             "WHERE bi.branch_id = %s AND p.unit <> 'BULK' AND (p.item_name LIKE %s OR p.sku LIKE %s) "
-            "ORDER BY p.item_name LIMIT %s", (branch_id, like, like, _PER_GROUP))
+            "ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku LIMIT %s", (branch_id, like, like, _PER_GROUP))
     for p in products:
         results.append({
             "group": "Products", "title": p["item_name"], "sub": p["sku"],

@@ -66,6 +66,7 @@ function initSettings() {
         if (!STYLES.includes(style)) return;
         if ((root.getAttribute('data-style') || 'classic') === style) { sync(); return; }
         store('uiStyle', style);
+        if (window.loadStyleFont) window.loadStyleFont(style);
         const apply = () => {
             root.setAttribute('data-style', style);
             sync();

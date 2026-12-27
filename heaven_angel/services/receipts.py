@@ -45,11 +45,12 @@ from reportlab.platypus import (
     HRFlowable, KeepTogether, Paragraph, Spacer, Table, TableStyle,
 )
 
+from heaven_angel.utils import unit_label
 from heaven_angel.services import brand_assets
 from heaven_angel.services.brand_assets import NumberedCanvas, logo_drawing, plain_document
 from heaven_angel.db import query
 from heaven_angel.services.reports.formatting import fmt_datetime
-from heaven_angel.utils import make_receipt_code
+from heaven_angel.utils import make_receipt_code, place_name
 
 INK = colors.HexColor("#17140D")
 INK_FAINT = colors.HexColor("#5B5445")
@@ -84,8 +85,8 @@ def _fetch_items(request_id):
     return query(
         """SELECT sri.*, p.item_name, p.variant, p.unit
            FROM stock_request_items sri
-           JOIN products p ON sri.sku = p.sku
-           WHERE sri.request_id = %s ORDER BY p.item_name""",
+           JOIN sale_catalog p ON sri.sku = p.sku
+           WHERE sri.request_id = %s ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku""",
         (request_id,),
     )
 
@@ -218,13 +219,21 @@ def build_receipt_pdf(request_id, branch_id=None):
 
     sku_to_name = {item["sku"]: item["item_name"] for item in items}
 
-    total_requested = sum(item["requested_qty"] for item in items)
-    total_dispatched = sum(item["dispatched_qty"] or 0 for item in items)
-    total_received = sum(item["received_qty"] or 0 for item in items)
-    total_damaged = sum(item["damaged_qty"] or 0 for item in items)
+    def split(field):
+        """(bottles, mL) of one quantity column."""
+        return tuple(sum(item[field] or 0 for item in items if (item["unit"] == "BULK") == bulk) for bulk in (False, True))
+
+    def both(pair):
+        """'5 + 500 mL', or just the part there is."""
+        bottles, ml = pair
+        return f"{bottles} + {ml} mL" if bottles and ml else f"{ml} mL" if ml else str(bottles)
+
+    requested, dispatched = split("requested_qty"), split("dispatched_qty")
+    received, damaged = split("received_qty"), split("damaged_qty")
     total_value = sum(item["requested_qty"] *
                       item["unit_price"] for item in items)
-    shortfall = total_dispatched - total_received - total_damaged
+    short = tuple(max(d - r - x, 0) for d, r, x in zip(dispatched, received, damaged))
+    shortfall = sum(short)
 
     s = _styles()
     buf = io.BytesIO()
@@ -313,7 +322,7 @@ def build_receipt_pdf(request_id, branch_id=None):
             Paragraph(
                 f"{esc(item['item_name'])}<br/><font size=7 color='#5B5445'>"
                 f"{esc(item['variant'])}, {esc(item['sku'])}</font>", s["item_cell"]),
-            Paragraph(esc(item["unit"]), s["row_cell"]),
+            Paragraph(esc(unit_label(item["unit"])), s["row_cell"]),
             Paragraph(str(item["requested_qty"]), s["row_cell_num"]),
             Paragraph(_fmt_qty(item["dispatched_qty"]), s["row_cell_num"]),
             Paragraph(_fmt_qty(item["received_qty"]), s["row_cell_num"]),
@@ -350,11 +359,11 @@ def build_receipt_pdf(request_id, branch_id=None):
 
     # Colour is for what needs a look: damaged units and anything unaccounted for.
     qty_row = [
-        qty_cell("Requested", total_requested),
-        qty_cell("Dispatched", total_dispatched),
-        qty_cell("Received", total_received),
-        qty_cell("Damaged", total_damaged, color=DANGER if total_damaged else INK),
-        qty_cell("Unaccounted", shortfall, color=DANGER if shortfall > 0 else INK),
+        qty_cell("Requested", both(requested)),
+        qty_cell("Dispatched", both(dispatched)),
+        qty_cell("Received", both(received)),
+        qty_cell("Damaged", both(damaged), color=DANGER if sum(damaged) else INK),
+        qty_cell("Unaccounted", both(short), color=DANGER if shortfall > 0 else INK),
     ]
     qty_table = Table([qty_row], colWidths=[doc.width / 5] * 5)
     qty_table.setStyle(TableStyle([
@@ -365,9 +374,9 @@ def build_receipt_pdf(request_id, branch_id=None):
 
     if shortfall > 0:
         story.append(Spacer(1, 6))
-        noun = "unit was" if shortfall == 1 else "units were"
+        noun = "was" if shortfall == 1 else "were"
         story.append(Paragraph(
-            f"<b>{shortfall} {noun} not accounted for.</b> {'It was' if shortfall == 1 else 'They were'} dispatched "
+            f"<b>{both(short)} {noun} not accounted for.</b> Dispatched "
             "but neither received nor reported damaged. This is flagged in the movement ledger for HQ follow-up.",
             s["note"],
         ))
@@ -579,7 +588,7 @@ def _render_sale_receipt(c, sale, receipt_code, top_y, dry=False, slip=None):
     rule()
 
     # ---- Sale details ----
-    kv("Branch", sale["branch_name"])
+    kv("Branch", place_name(sale["branch_name"]))
     if sale["payment_method"] == "Credit":
         kv("Payment", "Credit")
         if sale["buyer_username"]:
@@ -615,7 +624,9 @@ def _render_sale_receipt(c, sale, receipt_code, top_y, dry=False, slip=None):
             advance(10.5)
         detail = f"{item['variant']}, {item['unit']}, {item['sku']}"
         qty_label = f"{item['qty_sold']:,} mL" if item["unit"] == "BULK" else f"{item['qty_sold']:,}"
-        calc = f"{qty_label} × ₱{item['unit_price']:,.2f}"
+        # A mixed refill's share has no round price per mL, so only the mL is shown.
+        exact = item["unit_price"] == item["unit_price"].quantize(decimal.Decimal("0.01"))
+        calc = f"{qty_label} × ₱{item['unit_price']:,.2f}" if exact else f"{qty_label}, mixed"
         if stringWidth(detail, FONT_REGULAR, 7) + stringWidth(calc, FONT_REGULAR, 7) + 8 <= RECEIPT_CONTENT_WIDTH:
             if not dry:
                 c.setFont(FONT_REGULAR, 7)

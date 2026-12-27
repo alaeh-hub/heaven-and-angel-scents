@@ -31,9 +31,10 @@ from heaven_angel.services import appsettings
 from heaven_angel.services.finance import SALE_COST_EXPR, SALES_WITH_COST_SQL
 from heaven_angel.services.mailer import mask_email, send_plain_email
 from heaven_angel.services.reports import (
-    DISCREPANCY_ITEM_JOIN, DISCREPANCY_UNITS_SQL, LOW_STOCK_WHERE,
+    get_report, parse_report_filters, render_report_pdf,
+    DISCREPANCY_COUNT_SQL, DISCREPANCY_ITEM_JOIN, LOW_STOCK_WHERE,
 )
-from heaven_angel.utils import business_now, business_today
+from heaven_angel.utils import business_now, business_today, place_name
 
 DEFAULTS = {"auto": False, "hour": 7}
 _TICK_SECONDS = 600
@@ -57,7 +58,7 @@ SECTIONS = (
 )
 SECTION_KEYS = tuple(row[0] for row in SECTIONS)
 HQ_ONLY_SECTIONS = ("branches", "profit")
-KINDS = ("daily", "weekly", "monthly")
+KINDS = ("daily", "weekly", "monthly", "yearly")
 
 
 def digest_recipient(cfg):
@@ -97,7 +98,7 @@ def branch_rows():
 def get_settings():
     branches = branch_rows()
     keys = ["digest_auto", "digest_hour", "digest_last", "digest_weekly", "digest_monthly",
-            "digest_weekly_last", "digest_monthly_last", "digest_sections", "digest_skip_quiet",
+            "digest_weekly_last", "digest_monthly_last", "digest_yearly", "digest_yearly_last", "digest_sections", "digest_skip_quiet",
             "digest_extra_to"] + [f"digest_branch_to_{b['branch_id']}" for b in branches]
     saved = appsettings.get_many(keys)
     try:
@@ -112,6 +113,7 @@ def get_settings():
         "auto": saved.get("digest_auto") == "1", "hour": hour, "last": saved.get("digest_last"),
         "weekly": saved.get("digest_weekly") == "1", "monthly": saved.get("digest_monthly") == "1",
         "weekly_last": saved.get("digest_weekly_last"), "monthly_last": saved.get("digest_monthly_last"),
+        "yearly": saved.get("digest_yearly") == "1", "yearly_last": saved.get("digest_yearly_last"),
         "sections": picked, "skip_quiet": saved.get("digest_skip_quiet", "1") == "1",
         "extra_to": split_emails(saved.get("digest_extra_to", ""))[0],
         "branches": [dict(b, email=saved.get(f"digest_branch_to_{b['branch_id']}", "")) for b in branches],
@@ -119,10 +121,11 @@ def get_settings():
     }
 
 
-def save_settings(auto, hour, *, weekly=False, monthly=False, sections=None, skip_quiet=True,
+def save_settings(auto, hour, *, weekly=False, monthly=False, yearly=False, sections=None, skip_quiet=True,
                   extra_to=(), branch_to=None):
     values = {"digest_auto": "1" if auto else "0", "digest_hour": hour,
               "digest_weekly": "1" if weekly else "0", "digest_monthly": "1" if monthly else "0",
+              "digest_yearly": "1" if yearly else "0",
               "digest_skip_quiet": "1" if skip_quiet else "0",
               "digest_extra_to": ", ".join(extra_to)}
     if sections is not None:
@@ -227,6 +230,8 @@ def build_digest(day=None, *, kind="daily", branch_id=None):
             JOIN branches b ON b.branch_id = bi.branch_id
             WHERE {LOW_STOCK_WHERE}{low_cond}
             ORDER BY bi.stock_qty ASC, b.branch_name, p.item_name LIMIT {LOW_LIST_SIZE}""", low_extra)
+    for row in low_items:
+        row["branch_name"] = place_name(row["branch_name"])
     low_stock = query(
         f"""SELECT COUNT(*) AS c FROM branch_inventory bi JOIN products p ON p.sku = bi.sku
             WHERE {LOW_STOCK_WHERE}{low_cond}""", low_extra, fetchone=True)["c"]
@@ -251,7 +256,7 @@ def build_digest(day=None, *, kind="daily", branch_id=None):
     m_cond, m_extra = _bf("sml", branch_id)
     disc = query(
         f"""SELECT COUNT(DISTINCT sml.reference_id) AS deliveries,
-                   COALESCE(SUM({DISCREPANCY_UNITS_SQL}), 0) AS units
+                   COALESCE(SUM({DISCREPANCY_COUNT_SQL}), 0) AS units
             FROM stock_movement_logs sml {DISCREPANCY_ITEM_JOIN}
             WHERE sml.reference_type = 'STOCK_REQUEST' AND sml.movement_type IN ('DAMAGE', 'ADJUSTMENT')
               AND sml.created_at >= %s AND sml.created_at < %s{m_cond}""",
@@ -264,7 +269,7 @@ def build_digest(day=None, *, kind="daily", branch_id=None):
         counts = query(
             f"""SELECT COUNT(*) AS c FROM stock_movement_logs sml
                 WHERE sml.movement_type = 'ADJUSTMENT' AND sml.reference_type IS NULL
-                  AND sml.notes LIKE 'Stock count:%%' AND sml.created_at >= %s AND sml.created_at < %s{m_cond}""",
+                  AND (sml.notes LIKE 'Manual count:%%' OR sml.notes LIKE 'Stock count:%%') AND sml.created_at >= %s AND sml.created_at < %s{m_cond}""",
             (start, end) + m_extra, fetchone=True)["c"]
 
     r_cond, r_extra = _bf("sr", branch_id)
@@ -292,6 +297,8 @@ def build_digest(day=None, *, kind="daily", branch_id=None):
                FROM sales s JOIN branches b ON b.branch_id = s.branch_id
                WHERE s.sold_at >= %s AND s.sold_at < %s
                GROUP BY b.branch_id, b.branch_name ORDER BY revenue DESC""", (start, end))
+        for row in d["by_branch"]:
+            row["branch_name"] = place_name(row["branch_name"])
         d["branch_cards"] = _branch_cards(p, start, end)
     return d
 
@@ -341,7 +348,7 @@ def _branch_cards(p, start, end):
     for b in query("SELECT branch_id, branch_name, is_hq FROM branches ORDER BY is_hq DESC, branch_name"):
         i = b["branch_id"]
         card = {
-            "name": b["branch_name"],
+            "name": place_name(b["branch_name"]),
             "revenue": float(now.get(i, {}).get("revenue") or 0), "receipts": int(now.get(i, {}).get("receipts") or 0),
             "before": float(before.get(i, {}).get("revenue") or 0), "low": int(low.get(i, {}).get("c") or 0),
             "credit": float(credit.get(i, {}).get("owed") or 0), "voids": int(voids.get(i, {}).get("c") or 0),
@@ -485,7 +492,7 @@ def render_text(d, sections=None, base=""):
             lines.append(f"  - {_plural(d['discrepancy_units'], 'unit')} damaged or short on "
                          f"{_plural(d['discrepancy_deliveries'], 'delivery', 'deliveries')}")
         if d["stock_counts"]:
-            lines.append(f"  - {_plural(d['stock_counts'], 'stock count')} done")
+            lines.append(f"  - {_plural(d['stock_counts'], 'manual count')} done")
     lines += ["", "Needs attention"]
     items = attention_items(d)
     lines += [f"  - {t}" + (f"\n    {_link(base, path)}" if pick("attention") and _link(base, path) else "")
@@ -615,7 +622,7 @@ def render_html(d, sections=None, base=""):
             rows.append([_h(f"Damaged or short on {_plural(d['discrepancy_deliveries'], 'delivery', 'deliveries')}"),
                          _h(_plural(d["discrepancy_units"], "unit"))])
         if d["stock_counts"]:
-            rows.append([_h("Stock counts done"), _h(str(d["stock_counts"]))])
+            rows.append([_h("Manual counts done"), _h(str(d["stock_counts"]))])
         parts.append(_section("Activity", _table(rows)))
 
     items = attention_items(d)
@@ -624,7 +631,7 @@ def render_html(d, sections=None, base=""):
         if pick("attention") and base:
             seen, buttons = set(), []
             labels = {"/requests": "Stock requests", "/stock-requests": "Stock requests",
-                      "/low-stock": "Low stock", "/inventory": "Inventory", "/stock-count": "Stock count",
+                      "/low-stock": "Low stock", "/inventory": "Inventory", "/stock-count": "Manual count",
                       "/partners/inquiries": "Inquiries", "/credit-purchases": "Credit"}
             for _, path in items:
                 url = _link(base, path)
@@ -674,14 +681,30 @@ def _recipients_for(cfg, settings):
     return [o for o in out if o]
 
 
+def report_attachment(kind, today=None):
+    """(file name, PDF bytes) of the finished week's, month's or year's report."""
+    today = today or business_today()
+    if kind == "weekly":
+        args = {"week": (today - datetime.timedelta(days=7)).isoformat()}
+    elif kind == "monthly":
+        args = {"mode": "month", "month": (today.replace(day=1) - datetime.timedelta(days=1)).strftime("%Y-%m")}
+    else:
+        args = {"year": str(today.year - 1)}
+    report = get_report(f"{kind}_summary", parse_report_filters(args), actor_label="Automatic email")
+    label = args.get("week") or args.get("month") or args.get("year")
+    return f"Heaven and Angel {kind} report {label}.pdf", render_report_pdf(report).getvalue()
+
+
 def _send_one(cfg, settings, kind, branch_id, to, *, force):
     d = build_digest(kind=kind, branch_id=branch_id)
     if not force and kind == "daily" and settings["skip_quiet"] and not has_activity(d):
         return None, "skipped"
     base = link_base(cfg)
     sections = settings["sections"]
+    # The report PDF has profit in it, so only the HQ copy gets it.
+    attachments = [report_attachment(kind)] if branch_id is None and kind != "daily" else []
     ok, reason = send_plain_email(to, subject_for(d), render_text(d, sections, base),
-                                  html=render_html(d, sections, base))
+                                  html=render_html(d, sections, base), attachments=attachments)
     return ok, reason
 
 
@@ -696,6 +719,10 @@ def send_digest(*, force=False, kind="daily"):
         return False, "Email isn't set up (MAIL_SERVER, MAIL_DEFAULT_SENDER and a recipient are required)."
     try:
         settings = get_settings()
+        if kind == "yearly":     # no summary text for a year, just the report
+            name, data = report_attachment(kind)
+            return send_plain_email(_recipients_for(cfg, settings), f"Heaven & Angel: {name[:-4]}",
+                                    "Last year's report is attached.", attachments=[(name, data)])
         ok, reason = _send_one(cfg, settings, kind, None, _recipients_for(cfg, settings), force=force)
         if ok is False:
             return False, reason
@@ -742,11 +769,15 @@ def _due(kind, s, today):
         return s["auto"] and s["last"] != today.isoformat()
     if kind == "weekly":
         return s["auto"] and s["weekly"] and today.weekday() == 0 and s["weekly_last"] != today.isoformat()
+    if kind == "yearly":
+        return (s["auto"] and s["yearly"] and (today.month, today.day) == (1, 1)
+                and s["yearly_last"] != today.isoformat())
     return s["auto"] and s["monthly"] and today.day == 1 and s["monthly_last"] != today.isoformat()
 
 
 def _mark_sent(kind, today):
-    key = {"daily": "digest_last", "weekly": "digest_weekly_last", "monthly": "digest_monthly_last"}[kind]
+    key = {"daily": "digest_last", "weekly": "digest_weekly_last", "monthly": "digest_monthly_last",
+           "yearly": "digest_yearly_last"}[kind]
     appsettings.set_many({key: today.isoformat()})
 
 

@@ -152,7 +152,7 @@ def get_bulk_batches(args, ctx):
     active_only = args.get("active_only", True)
     sql = (
         "SELECT bb.batch_code, bb.base_code, bb.scent_name, bb.total_volume_ml, bb.remaining_ml, bb.cost_per_ml, "
-        "bb.total_cost, bb.chemist_cost, bb.labor_cost, bb.created_at, bb.formula_label, bb.notes, "
+        "bb.total_cost, bb.chemist_cost, bb.labor_cost, bb.created_at, bb.formula_label, bb.notes, bb.moved_ml, bb.packed_ready, "
         "EXISTS(SELECT 1 FROM bulk_batch_materials m WHERE m.batch_id = bb.batch_id AND m.is_packaging) AS has_packaging "
         "FROM bulk_batches bb"
     )
@@ -170,6 +170,9 @@ def get_bulk_batches(args, ctx):
             # otherwise they leave as bottles are produced.
             "packaging_recorded": bool(r["has_packaging"]),
             "total_volume_ml": float(r["total_volume_ml"] or 0), "remaining_ml": remaining,
+            # What it can hold: as made, plus or minus what was poured in or out.
+            "capacity_ml": float((r["total_volume_ml"] or 0) + r["moved_ml"]),
+            "empties_already_taken": r["packed_ready"],
             "cost_per_ml": float(r["cost_per_ml"] or 0), "total_cost": float(r["total_cost"] or 0),
             # total_cost on a formula batch includes chemist and labor (flat per bottle).
             "chemist_cost": float(r["chemist_cost"] or 0), "labor_cost": float(r["labor_cost"] or 0),

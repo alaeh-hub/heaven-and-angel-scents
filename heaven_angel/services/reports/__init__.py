@@ -21,7 +21,7 @@ Layout: definitions (the catalog) -> filters/totals -> builders_* (one query
 per report) -> registry.get_report(); pdf.py and excel.py render the result.
 """
 from heaven_angel.services.reports.constants import (  # noqa: F401
-    DISCREPANCY_ITEM_JOIN, DISCREPANCY_UNITS_SQL, LOW_STOCK_WHERE,
+    DISCREPANCY_COUNT_SQL, DISCREPANCY_ITEM_JOIN, DISCREPANCY_UNITS_SQL, LOW_STOCK_WHERE,
 )
 from heaven_angel.services.reports.definitions import REPORT_GROUPS, REPORT_TYPES, report_catalog  # noqa: F401
 from heaven_angel.services.reports.bundle import PERIODS, build_report_bundle  # noqa: F401

@@ -8,7 +8,7 @@ the code is the final truth, so if they ever disagree, fix whichever is wrong an
 | Role | Where | Can |
 |---|---|---|
 | Admin / HQ (branch id 1) | `/admin/*` | Everything: catalog, production, materials, formulas, packages, partners, users, reports, backups, audit log. Holds bulk and warehouse stock. |
-| Branch staff | `/branch/*` | Own branch only: inventory, sales, requests, receiving, customers, discrepancies, branch reports. Bottled stock only, never bulk. |
+| Branch staff | `/branch/*` | Own branch only: inventory, sales, requests, receiving, customers, discrepancies, branch reports. Bottles; can also request and hold mL (selling it is pending). |
 | Partner / reseller | `/partner-portal/<slug>/*` | No login. Browse packages, send inquiries. |
 | Anyone with a receipt | `/scan/*` | Verify a receipt by its code. |
 A Branch user must never see another branch's data or HQ-only data (reports, AI answers and exports included).
@@ -23,7 +23,7 @@ A Branch user must never see another branch's data or HQ-only data (reports, AI 
 
 ## Sales
 - Types: **Sale**, **Refill**, **Freebie**. Payment: **Cash** or **Credit** (credit = "utang", owed by `buyer_name`; also an employee taking product against pay).
-- Sale / Freebie reduce that product's stock at that location. **Refill** reduces the scent's **BULK** stock instead (HQ only).
+- Sale / Freebie reduce that product's stock at that location. **Refill** reduces the scent's **BULK** stock instead (HQ only). A **Freebie** can be bottles or, at HQ, mL. A **mixed refill** (Refill, then Mix) is two scents at one typed price: the bottle size (85 mL unless changed) is split in half (an odd mL goes to the first scent) and saved as two lines on one receipt, the price shared by mL, so totals match what was typed. A mix is its own receipt.
 - One receipt can hold up to 60 products; it prints 10 per slip. Several products on one order are saved all-or-none (`sales.order_id`).
 - Every sale has a signed QR receipt code (prefix `HAS`).
 - A **void** restores stock, keeps a permanent snapshot (`sale_voids`: who and why), and removes the sale row so totals fix themselves.
@@ -49,21 +49,22 @@ A Branch user must never see another branch's data or HQ-only data (reports, AI 
 - Default suppliers: BubbleMix (oil, fixative, moisturizer), Centralpack (alcohol, bottles), Alfamart - Lipa (distilled water), Shopee (stickers, plastic seals).
 
 ## Stock movement between locations
-1. A branch requests SKUs from HQ. 2. HQ dispatches (HQ stock drops, a movement log is written). 3. The branch receives and confirms received / damaged quantities. 4. The request is fulfilled and the receipt kept. All steps are transactional.
+1. A branch requests SKUs from HQ. 2. HQ dispatches (HQ stock drops, a movement log is written). 3. The branch receives and confirms received / damaged quantities. 4. The request is fulfilled and the receipt kept. All steps are transactional. A branch can also request **mL** of a scent: dispatch takes it from HQ's batches, receiving adds it to the branch (`branch_bulk_stock`, kept per batch so its cost follows), and short or damaged mL is not added. A delivery is never a sale or capital.
 
 ## Credit and customers
 - Credit stays owed until marked paid: **Mark paid** on Credit Purchases settles every unpaid credit sale of that buyer at that branch; Scan Receipt settles one receipt. Paid credit leaves the list.
 - A customer's phone and note are kept by name (`customer_contacts`); sales never change. They are HQ-only: the admin Customers page, the Customers report (HQ view) and Halo's customers tool (admins) show them; branch accounts never do.
 
-## Stock counts
-- The Stock Count page (HQ only) sets a stock number to what was counted: bottles, materials, scent oils, bulk batches. It changes stock only, never costs or capital. A bottle count writes an ADJUSTMENT to the Inventory Log dated now.
+## Manual counts
+- One save covers every item typed on the tab; empty boxes are left alone, and it is all or nothing.
+- The Manual Count page (HQ only) sets a stock number to what was counted: bottles, materials, scent oils, bulk batches. It changes stock only, never costs or capital. A bottle count writes an ADJUSTMENT to the Inventory Log dated now.
 
 ## Packages and partners
 - Packages are bundles sold to **Distributor** or **Reseller** partners at wholesale price (scope Distributor, Reseller, or Both). Only **Closed** package sales count in package revenue.
 - Partner inquiries are a separate lead workflow, not branch retail sales. Inquiry emails are retried if the first send failed.
 
 ## Reports and the AI
-- The report builder has 28 report types (PDF and Excel) for Admin and Branch, with a live row count. The Weekly Summary (each day) and Yearly Summary (each month) use the same money rules and list total sales, cost of goods sold, net profit, total capital and bottles sold per day or month. The Monthly Summary (portrait A4) uses the same money rules as the Financial Summary: total sales = register sales + Closed package orders, total capital = cost of goods produced in the period (same as the Reports page), the report also lists capital tied up in batches and raw materials purchased as separate lines, bottles sold = bottled pieces that left stock (refills excluded), net profit = total sales − cost of goods sold. It also shows stock left at month end: bottles are today's stock minus later movements; bulk mL is read from the bulk batches (what is left in them plus what was drawn out afterwards), because a batch never touches the stock list. Reports show the head office as "Main Warehouse" (no "HQ"). Production counts in the month it was logged; `scripts/move_production_month.py` re-dates runs logged late. Planned, not shown yet: a Partner package orders line, stock requests and partner inquiries. Cost/capital, COGS, chemist and labor, branch scope and bulk mL must agree between the page, the PDF, the Excel and Halo.
+- The report builder has 28 report types (PDF and Excel) for Admin and Branch, with a live row count. The Weekly Summary (each day) and Yearly Summary (each month) use the same money rules and list total sales, cost of goods sold, gross profit, total capital and bottles sold per day or month. The Monthly Summary (portrait A4) uses the same money rules as the Financial Summary: total sales = register sales + Closed package orders, total capital = cost of goods produced in the period (same as the Reports page), the report also lists capital tied up in batches and raw materials purchased as separate lines, bottles sold = bottled pieces that left stock (refills excluded), gross profit = total sales − cost of goods sold. It also shows stock left at month end: bottles are today's stock minus later movements; bulk mL is read from the bulk batches (what is left in them plus what was drawn out afterwards), because a batch never touches the stock list. Reports show the head office as "Main Warehouse" (no "HQ"), and so do every page, receipt, summary email and Halo (`utils.place_name`, the `place` template filter); the database row keeps "HQ Main Warehouse". Production counts in the month it was logged; `scripts/move_production_month.py` re-dates runs logged late. Planned, not shown yet: a Partner package orders line, stock requests and partner inquiries. Cost/capital, COGS, chemist and labor, branch scope and bulk mL must agree between the page, the PDF, the Excel and Halo.
 - Halo (AI) is read-mostly and role-scoped; it can propose stock drafts that a person confirms.
 
 ## Time, money, accounts
@@ -75,3 +76,20 @@ A Branch user must never see another branch's data or HQ-only data (reports, AI 
 - Emailed backups are one AES-256 `.enc` file sealed with `BACKUP_ZIP_PASSWORD` (not a locked zip; Gmail refuses those). Without the password nothing is sent.
 - Restore accepts the `.enc` as is, a plain backup zip, or a `.sql`. The Admin Log, login activity and app settings are kept as they are on restore.
 - Backup times follow Philippine time.
+
+## Combining bulk batches
+
+Leftovers of one scent go into its oldest batch, at a cost per mL weighted by the amounts. The other batches read empty. A batch being produced can be poured straight into one of its scent ("Pour into"); it is still recorded, then reads empty. Different scents cannot be combined. The list hides empty batches unless "Show empty" is ticked. A batch can hold its made size plus `moved_ml`.
+
+## Bulk sold
+
+"Bulk sold (mL)" counts only Sales made by the mL. Refills (mixes included) and freebies are not in it.
+The Monthly Summary shows the pesos of bottles sold, of bulk sold, and both together. Pieces and mL are never added as one quantity.
+It also shows "Refilled (mL)": what refills poured from the batches, with their pesos.
+The top bar's Today count adds up bottles (sales, refills, freebies); each mL line counts as 1.
+
+## Pouring batches together
+- Batches made for different bottle sizes are not mixed.
+- Liquid and all-in cost per mL are weighted by amount; poured liquid keeps the empties already taken for it.
+- Each pour is dated, so a past month's warehouse mL does not change.
+- mL sent to a branch is logged like bottles; in discrepancy totals an mL line counts as 1.

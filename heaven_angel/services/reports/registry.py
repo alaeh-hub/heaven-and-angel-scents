@@ -8,7 +8,7 @@ from heaven_angel.services.reports.totals import compute_totals, split_bulk_quan
 
 from heaven_angel.db import query
 from heaven_angel.utils import (
-    business_now,
+    business_now, place_name,
 )
 
 
@@ -55,11 +55,6 @@ _BUILDERS = {
 }
 
 
-def _plain_names(value):
-    """Reports call the head office 'Main Warehouse', without the 'HQ' in front."""
-    return value.replace("HQ Main Warehouse", "Main Warehouse") if isinstance(value, str) else value
-
-
 def get_report(report_type, filters, branch_scope=None, actor_label=""):
     """Build a report dict: title, subtitle, window_note, columns, rows, truncated.
 
@@ -80,15 +75,14 @@ def get_report(report_type, filters, branch_scope=None, actor_label=""):
     columns = split_bulk_quantities(columns, rows)
     for row in rows:
         for key, value in row.items():
-            if isinstance(value, str) and "HQ Main Warehouse" in value:
-                row[key] = _plain_names(value)
+            row[key] = place_name(value)
 
     scoped_branch_name = _branch_name(branch_scope) if branch_scope is not None else (
         _branch_name(filters.get("branch_id"))
         if report_type in BRANCH_FILTERED_TYPES and filters.get("branch_id") not in (None, "all")
         else None
     )
-    subtitle_bits = [_plain_names(scoped_branch_name)] if scoped_branch_name else []
+    subtitle_bits = [place_name(scoped_branch_name)] if scoped_branch_name else []
     if meta["windowed"]:
         subtitle_bits.append(window_note)
     subtitle = " · ".join(subtitle_bits) if subtitle_bits else window_note

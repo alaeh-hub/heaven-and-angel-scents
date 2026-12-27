@@ -21,7 +21,7 @@
   }
   .bp-ledger > div:first-child { border-left: 0; padding-left: 0; }
   .bp-ledger .kpi-label { font-size: var(--text-sm); }
-  .bp-ledger .kpi-value { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; margin-top: var(--space-3xs); }
+  .bp-ledger .kpi-value { font-size: var(--text-2xl); font-weight: 600; letter-spacing: -0.02em; margin-top: var(--space-3xs); }
   .bp-ledger .kpi-value.bp-top { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bp-ledger .kpi-meta { min-height: 0; margin-top: var(--space-2xs); }
   .bp-ledger .kpi-foot-link { margin-top: var(--space-2xs); }
@@ -29,7 +29,7 @@
   .bp-charts > * { min-width: 0; }
   .bp-charts .insight-card h2 { font-size: var(--text-lg); font-weight: 600; text-wrap: balance; }
   .bp-bars { height: 21rem; }
-  .bp-note { margin: 0; padding: 0 var(--space-lg) var(--space-sm); font-size: 0.8125rem; color: var(--ink-faint); }
+  .bp-note { margin: 0; padding: 0 var(--space-lg) var(--space-sm); font-size: var(--text-xs); color: var(--ink-faint); }
   .bp-rank { white-space: nowrap; }
 
   @media (max-width: 1000px) {
@@ -123,7 +123,7 @@
     <div class="table-toolbar">
       <div class="table-search">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="text" class="smart-search-input" placeholder="Search by branch…" autocomplete="off">
+        <input type="text" class="smart-search-input" placeholder="Search by branch…" aria-label="Search by branch" autocomplete="off">
       </div>
     </div>
     <div class="table-wrap">
@@ -148,7 +148,7 @@
           {% for r in rows %}
           <tr data-search="{{ r.branch_name|lower }}">
             <td class="num text-faint bp-rank" data-label="Rank">#{{ loop.index }}</td>
-            <td class="item-name" data-label="Branch">{{ r.branch_name }}</td>
+            <td class="item-name" data-label="Branch">{{ r.branch_name|place }}</td>
             <td class="num mono" data-label="Revenue">{{ r.revenue|peso }}</td>
             <td class="num mono" data-label="Units sold">{{ m.qty_split(r.units_sold, r.bulk_ml_sold) }}</td>
             <td class="num mono" data-label="Sales">{{ r.sales_count }}</td>

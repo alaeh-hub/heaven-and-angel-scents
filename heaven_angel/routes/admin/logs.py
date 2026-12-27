@@ -9,7 +9,7 @@ from heaven_angel.decorators import admin_required
 from heaven_angel.services import login_activity
 from heaven_angel.services.list_filters import date_sql, like_sql, read_filters
 from heaven_angel.services.movement_filters import MOVEMENT_TYPES, apply_movement_filters
-from heaven_angel.services.reports import (DISCREPANCY_ITEM_JOIN, DISCREPANCY_UNITS_SQL)
+from heaven_angel.services.reports import (DISCREPANCY_COUNT_SQL, DISCREPANCY_ITEM_JOIN, DISCREPANCY_UNITS_SQL)
 
 from heaven_angel.routes.admin._common import bp
 
@@ -58,9 +58,9 @@ def discrepancies():
         f"""SELECT b.branch_id, b.branch_name,
                   COUNT(DISTINCT sml.reference_id) AS deliveries_affected,
                   COALESCE(SUM(CASE WHEN sml.movement_type = 'DAMAGE'
-                                    THEN {DISCREPANCY_UNITS_SQL} ELSE 0 END), 0) AS damaged_units,
+                                    THEN {DISCREPANCY_COUNT_SQL} ELSE 0 END), 0) AS damaged_units,
                   COALESCE(SUM(CASE WHEN sml.movement_type = 'ADJUSTMENT'
-                                    THEN {DISCREPANCY_UNITS_SQL} ELSE 0 END), 0) AS shortfall_units
+                                    THEN {DISCREPANCY_COUNT_SQL} ELSE 0 END), 0) AS shortfall_units
            FROM branches b
            LEFT JOIN stock_movement_logs sml
              ON sml.branch_id = b.branch_id
@@ -77,10 +77,10 @@ def discrepancies():
     summary.sort(key=lambda s: (-s["total_units"], -s["damaged_units"], s["branch_name"]))
 
     # Detail log: like branch.py's discrepancies(), across branches, with per-branch tabs.
-    sql = f"""SELECT sml.*, p.item_name, b.branch_name, sr.delivery_number,
+    sql = f"""SELECT sml.*, CONCAT(p.item_name, IF(p.unit = 'BULK', ' (mL)', '')) AS item_name, b.branch_name, sr.delivery_number,
                      {DISCREPANCY_UNITS_SQL} AS units_lost
               FROM stock_movement_logs sml
-              JOIN products p ON sml.sku = p.sku
+              JOIN sale_catalog p ON sml.sku = p.sku
               JOIN branches b ON sml.branch_id = b.branch_id
               LEFT JOIN stock_requests sr
                 ON sml.reference_type = 'STOCK_REQUEST' AND sml.reference_id = sr.request_id

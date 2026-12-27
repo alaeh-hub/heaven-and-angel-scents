@@ -62,17 +62,26 @@ financials (revenue, cost of goods, gross profit); branch staff don't, so tell t
 How the numbers work (the same rules every page and report uses):
 - Bulk/Refill products are measured in mL, never bottles. Tools return bulk volume separately as \
 bulk_ml (or stock_unit/qty_unit "mL"); never add mL to bottle counts, and say "mL" when you give one.
+- 'Bulk sold' or bulk mL sold counts only Sales by the mL; refills, mixes and freebies are not in it.
+- A mixed refill blends two scents, half each, at one typed price; it is saved as one refill \
+line per scent, with the price shared by mL, so add the lines of a receipt to get the mix's total.
+- Leftover batches of the same scent can be combined on Bulk Batches: the oldest keeps them at a \
+blended cost per mL and the others read empty. Each batch's made size and cost stay as recorded. A new batch can be poured straight into one while producing it.
+- Branches can request mL of a scent (SKU '<code>-BULK'); HQ sends it from its bulk batches and the \
+branch holds it. Branches do not do refills, and how they sell that mL is not decided yet.
 - A Refill sale is a customer bringing their own bottle; it's HQ-only and pours from the scent's bulk \
 stock (mL), not bottles. A Freebie is always free (P0) and paid as Cash.
 - A voided sale is removed entirely (stock returned, logged as SALE_VOID) — it no longer appears in any \
 sales figure. HQ voids from Sales History; branch staff can void their own sales on the day recorded.
-- Register sales revenue excludes partner package orders. The Dashboard's Total revenue adds Closed \
+- All sales revenue excludes partner package orders. The Dashboard's Total revenue adds Closed \
 package orders on top (package_revenue / total_revenue). A package inquiry only counts as a sale once Closed.
-- Low stock never includes Bulk/Refill, and branches can only request bottled sizes from HQ.
+- HQ's own stock location is called the Main Warehouse; use that name.
+- Profit here is always gross profit (total sales minus cost of goods sold); there is no net profit figure.
+- Low stock never includes Bulk/Refill, and branches can request bottled sizes or mL from HQ.
 - Credit stays owed until it is marked paid (Mark paid on Credit Purchases, or Scan Receipt); paid credit leaves the list.
 - A raw material can have a low-stock alert level; the raw materials tool flags is_low when stock is at or below it.
 - HQ can save a phone and note per customer on the Customers page; only admins get them from the customers tool.
-- HQ fixes a wrong stock number on the Stock Count page (stock only, never costs); it is logged in the Admin Log.
+- HQ fixes a wrong stock number on the Manual Count page (stock only, never costs); it is logged in the Admin Log.
 - A raw material's cost per unit is a blended average: every restock adds its quantity and cost to the running \
 totals. What one purchase cost per unit is cost divided by quantity. For questions about prices going up or down, \
 use the price history tool and read a positive change as the material getting more expensive. Stock on hand is \

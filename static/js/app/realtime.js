@@ -127,7 +127,7 @@ function initNotificationBell() {
     return { add };
 }
 
-// Halo, the floating AI assistant widget (markup + CSS in base.html). Its DOM lives
+// Halo, the AI assistant panel opened from the top bar (markup in base.html, CSS in shell.css). Its DOM lives
 // outside .content, so this runs once per real page load and its state survives soft navs.
 function initHaloWidget() {
     const widget = document.getElementById('haloWidget');
@@ -166,7 +166,7 @@ function initHaloWidget() {
 
     function openPanel() {
         widget.classList.add('open');
-        widget.classList.remove('has-unread');
+        fab.classList.remove('has-unread');
         panel.hidden = false;
         panel.classList.add('opening');
         window.setTimeout(() => panel.classList.remove('opening'), 200);
@@ -179,13 +179,14 @@ function initHaloWidget() {
         widget.classList.remove('open');
         panel.hidden = true;
         fab.setAttribute('aria-expanded', 'false');
+        if (panel.contains(document.activeElement) || document.activeElement === document.body) fab.focus({ preventScroll: true });
     }
 
     fab.addEventListener('click', () => {
         if (isOpen()) closePanel(); else openPanel();
     });
 
-    // On phones the panel is full screen and the floating button is hidden, so this closes it.
+    // On phones the panel covers the top bar and its button, so this closes it.
     const closeBtn = document.getElementById('haloClose');
     if (closeBtn) closeBtn.addEventListener('click', closePanel);
 
@@ -221,7 +222,7 @@ function initHaloWidget() {
 
         // Only for an assistant/error reply that arrives after the panel was closed mid-request.
         if (role !== 'user' && !isOpen()) {
-            widget.classList.add('has-unread');
+            fab.classList.add('has-unread');
         }
 
         return row;
@@ -358,7 +359,7 @@ function initRealtime(notifBell) {
     }
 
     // Table search box and filters are carried across the swap, not reset.
-    const VIEW_CONTROLS = '.smart-search-input, .smart-filter-select';
+    const VIEW_CONTROLS = '.smart-search-input, .smart-filter-select, .list-filter input[name="q"]';
 
     function snapshotViewControls() {
         return Array.from(document.querySelectorAll(`.content ${VIEW_CONTROLS}`)).map((el) => el.value);

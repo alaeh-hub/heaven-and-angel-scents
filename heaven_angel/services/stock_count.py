@@ -12,10 +12,14 @@ D = decimal.Decimal
 KINDS = ("bottle", "material", "oil", "bulk")
 
 
+class NoChange(TransactionAborted):
+    """The counted number already matches the system."""
+
+
 def _change(system, counted):
     delta = D(counted) - D(system)
     if delta == 0:
-        raise TransactionAborted("The count is the same as the system. No change needed.")
+        raise NoChange("The count is the same as the system. No change needed.")
     return delta
 
 
@@ -39,7 +43,7 @@ def apply_count(cur, *, kind, ref, counted, reason, user_id):
             """INSERT INTO stock_movement_logs (branch_id, sku, change_qty, movement_type, notes,
                    created_by_user_id, before_qty, after_qty)
                VALUES (%s, %s, %s, 'ADJUSTMENT', %s, %s, %s, %s)""",
-            (ref["branch_id"], ref["sku"], int(delta), f"Stock count: {reason}"[:255], user_id, before, after))
+            (ref["branch_id"], ref["sku"], int(delta), f"Manual count: {reason}"[:255], user_id, before, after))
         return ref["sku"], before, after, "pcs"
     if kind == "material":
         cur.execute("SELECT material_name, unit, stock_qty FROM raw_materials WHERE material_id = %s FOR UPDATE",
@@ -61,14 +65,14 @@ def apply_count(cur, *, kind, ref, counted, reason, user_id):
         cur.execute("UPDATE scent_oils SET stock_qty = %s WHERE base_code = %s", (after, ref["code"]))
         return f"{ref['code']} oil", before, after, "mL"
     if kind == "bulk":
-        cur.execute("SELECT batch_code, scent_name, remaining_ml, total_volume_ml FROM bulk_batches "
+        cur.execute("SELECT batch_code, scent_name, remaining_ml, total_volume_ml + moved_ml AS capacity FROM bulk_batches "
                     "WHERE batch_id = %s FOR UPDATE", (ref["id"],))
         row = cur.fetchone()
         if not row:
             raise TransactionAborted("That batch no longer exists.")
         before, after = D(row["remaining_ml"]), D(counted)
-        if after > D(row["total_volume_ml"]):
-            raise TransactionAborted(f"That is more than the whole batch ({D(row['total_volume_ml']):g} mL).")
+        if after > D(row["capacity"]):
+            raise TransactionAborted(f"That is more than the whole batch ({D(row['capacity']):g} mL).")
         _change(before, after)
         cur.execute("UPDATE bulk_batches SET remaining_ml = %s WHERE batch_id = %s", (after, ref["id"]))
         return row["batch_code"] or f"batch #{ref['id']}", before, after, "mL"

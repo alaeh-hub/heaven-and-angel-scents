@@ -7,31 +7,31 @@
 {% block head %}
 <style>
   /* Hallmark · checked: 2026-11-13 · shape: app screen · genre: modern-minimal (locked, docs/ARCHITECTURE.md) · built: the project · redesign: full · v2.0.0 */
-  .tl-lead { max-width: 65ch; margin: 0 0 var(--space-lg); font-size: 0.875rem; color: var(--ink-soft); }
+  .tl-lead { max-width: 65ch; margin: 0 0 var(--space-lg); font-size: var(--text-sm); color: var(--ink-soft); }
   .tl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md); align-items: start; }
   .tl-col { display: grid; gap: var(--space-md); min-width: 0; }
-  .tl-card h2 { margin: 0 0 var(--space-3xs); font-size: 1.125rem; font-weight: 600; text-wrap: balance; }
-  .tl-sub { margin: 0 0 var(--space-md); font-size: 0.8125rem; color: var(--ink-faint); }
+  .tl-card h2 { margin: 0 0 var(--space-3xs); font-size: var(--text-lg); font-weight: 600; text-wrap: balance; }
+  .tl-sub { margin: 0 0 var(--space-md); font-size: var(--text-xs); color: var(--ink-faint); }
   .tl-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--space-sm); margin-bottom: var(--space-md); }
   .tl-fields .field { margin: 0; min-width: 0; }
   .tl-results { display: grid; }
-  .tl-res { display: flex; justify-content: space-between; gap: var(--space-md); padding: var(--space-xs) 0; border-top: 1px solid var(--border); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+  .tl-res { display: flex; justify-content: space-between; gap: var(--space-md); padding: var(--space-xs) 0; border-top: 1px solid var(--border); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
   .tl-res span:last-child { text-align: right; }
   .tl-res.strong { font-weight: 600; }
-  .tl-note { margin: var(--space-sm) 0 0; font-size: 0.8125rem; color: var(--ink-faint); }
+  .tl-note { margin: var(--space-sm) 0 0; font-size: var(--text-xs); color: var(--ink-faint); }
   .tl-scroll { overflow-x: auto; }
   .tl-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .tl-table th, .tl-table td { padding: var(--space-xs) var(--space-sm); border-bottom: 1px solid var(--border); font-size: 0.875rem; text-align: left; vertical-align: middle; }
-  .tl-table th { font-size: 0.8125rem; font-weight: 500; color: var(--ink-faint); }
+  .tl-table th, .tl-table td { padding: var(--space-xs) var(--space-sm); border-bottom: 1px solid var(--border); font-size: var(--text-sm); text-align: left; vertical-align: middle; }
+  .tl-table th { font-size: var(--text-xs); font-weight: 500; color: var(--ink-faint); }
   .tl-table th.num, .tl-table td.num { text-align: right; white-space: nowrap; }
   .tl-table tbody tr:last-child td { border-bottom: none; }
-  .tl-sublabel { display: block; font-size: 0.75rem; color: var(--ink-faint); }
+  .tl-sublabel { display: block; font-size: var(--text-2xs); color: var(--ink-faint); }
   .tl-table input.tl-rate { width: 6.5rem; max-width: 100%; text-align: right; }
   .tl-calc { min-width: 32rem; }
   .tl-calc th:nth-child(3), .tl-calc td:nth-child(3) { width: 9.5rem; }
-  .tl-formula-head { margin: 0 0 var(--space-sm); font-size: 0.875rem; font-weight: 500; }
+  .tl-formula-head { margin: 0 0 var(--space-sm); font-size: var(--text-sm); font-weight: 500; }
   .tl-formula-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); gap: var(--space-xl); align-items: start; }
-  .tl-alert { margin: 0 0 var(--space-md); color: var(--red-ink); font-size: 0.875rem; font-weight: 500; }
+  .tl-alert { margin: 0 0 var(--space-md); color: var(--red-ink); font-size: var(--text-sm); font-weight: 500; }
   .tl-reset { margin-top: var(--space-md); }
   @media (max-width: 56rem) { .tl-grid, .tl-formula-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); } }
 </style>

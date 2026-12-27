@@ -9,27 +9,12 @@
 {% block head %}
 <style>
   /* Hallmark · checked: 2026-10-29 · shape: app screen · genre: modern-minimal (inferred) · built: the project · redesign: full · v2.0.0 */
-  .pg-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    background: var(--scrim);
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-lg);
-  }
-  .pg-h { font-size: 1.125rem; margin-bottom: var(--space-2xs); text-wrap: balance; }
-  .pg-note { font-size: 0.875rem; color: var(--ink-soft); margin: 0 0 var(--space-md); }
-  .pg-actions { display: flex; gap: var(--space-xs); margin-top: var(--space-xs); }
-  .pg-actions .btn { flex: 1; }
   .pg-foot { padding: var(--space-2xs) var(--space-lg) var(--space-md); }
-  .pg-foot p { font-size: 0.875rem; color: var(--ink-faint); margin: 0; }
-  .pg-head-tools { display: flex; align-items: center; gap: var(--space-md); }
+  .pg-foot p { font-size: var(--text-sm); color: var(--ink-faint); margin: 0; }
   .pk-discount-chip {
     display: inline-flex;
     align-items: center;
-    font-size: 12px;
+    font-size: var(--text-2xs);
     font-weight: 600;
     color: var(--success);
     background: var(--success-soft);
@@ -52,14 +37,14 @@
      narrow box wrapped a long package name one character per line.
      Same pattern/fix as Admin Log's .al-table. */
   @media (min-width: 681px) {
-    .pk-all-table th:nth-child(1), .pk-all-table td:nth-child(1) { width: 19%; }
-    .pk-all-table th:nth-child(2), .pk-all-table td:nth-child(2) { width: 13%; }
-    .pk-all-table th:nth-child(3), .pk-all-table td:nth-child(3) { width: 7%; }
+    .pk-all-table th:nth-child(1), .pk-all-table td:nth-child(1) { width: 22%; }
+    .pk-all-table th:nth-child(2), .pk-all-table td:nth-child(2) { width: 12%; }
+    .pk-all-table th:nth-child(3), .pk-all-table td:nth-child(3) { width: 9%; }
     .pk-all-table th:nth-child(4), .pk-all-table td:nth-child(4) { width: 13%; }
-    .pk-all-table th:nth-child(5), .pk-all-table td:nth-child(5) { width: 13%; }
+    .pk-all-table th:nth-child(5), .pk-all-table td:nth-child(5) { width: 12%; }
     .pk-all-table th:nth-child(6), .pk-all-table td:nth-child(6) { width: 13%; }
     .pk-all-table th:nth-child(7), .pk-all-table td:nth-child(7) { width: 10%; }
-    .pk-all-table th:nth-child(8), .pk-all-table td:nth-child(8) { width: 12%; }
+    .pk-all-table th:nth-child(8), .pk-all-table td:nth-child(8) { width: 9%; }
   }
   .pg-split {
     display: grid;
@@ -110,21 +95,21 @@
     <div class="table-toolbar">
       <div class="table-search">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="text" class="smart-search-input" placeholder="Search by package name…" autocomplete="off">
+        <input type="text" class="smart-search-input" placeholder="Search by package name…" aria-label="Search by package name" autocomplete="off">
       </div>
     </div>
     <div class="table-wrap">
       <table class="smart-table table-fixed pk-all-table table-collapsible">
         <colgroup>
-          <col style="width:19%"><col style="width:13%"><col style="width:7%"><col style="width:13%">
-          <col style="width:13%"><col style="width:13%"><col style="width:10%"><col style="width:12%">
+          <col style="width:22%"><col style="width:12%"><col style="width:9%"><col style="width:13%">
+          <col style="width:12%"><col style="width:13%"><col style="width:10%"><col style="width:9%">
         </colgroup>
         <thead>
           <tr>
             <th>Package</th>
             <th>For</th>
             <th class="num">Items</th>
-            <th class="num">Reference value</th>
+            <th class="num">Full price</th>
             <th class="num">Discount</th>
             <th class="num">Order price</th>
             <th>Status</th>
@@ -146,7 +131,7 @@
               <span class="badge badge-{{ 'pending' if pkg.partner_scope == 'Both' else ('transit' if pkg.partner_scope == 'Distributor' else 'neutral') }}">{{ pkg.partner_scope }}</span>
             </td>
             <td class="num mono mobile-detail" data-label="Items">{{ pkg.item_count }}</td>
-            <td class="num mono mobile-detail" data-label="Reference value">{{ pkg.reference_total|peso }}</td>
+            <td class="num mono mobile-detail" data-label="Full price">{{ pkg.reference_total|peso }}</td>
             <td class="num mobile-detail" data-label="Discount"><span class="pk-discount-chip">{{ pkg.discount_percent|round(2) }}% off</span></td>
             <td class="num mono qty-up mobile-detail" data-label="Order price">{{ pkg.discounted_total|peso }}</td>
             <td class="mobile-fold" data-label="Status">
@@ -177,7 +162,7 @@
     </div>
   </div>
   <div class="pg-foot">
-    <p>Reference value is the full price; order price is after the discount.</p>
+    <p>Full price is before the discount; order price is after it.</p>
   </div>
   {% else %}
   {{ empty.state('No packages yet', 'A package bundles products for partners and branches. Create one with the form beside this list, then add products to it.', icon='box') }}
@@ -213,7 +198,7 @@
         </select>
       </div>
       <div class="field">
-        <label for="discount_percent">Discount off reference price (%)</label>
+        <label for="discount_percent">Discount off full price (%)</label>
         <input type="number" id="discount_percent" name="discount_percent" step="0.01" min="0" max="100" placeholder="15.00" required>
         <div class="help">Taken off the bundle’s combined price.</div>
       </div>

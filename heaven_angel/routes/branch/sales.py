@@ -74,8 +74,8 @@ def record_sale():
                 sale_type_prompt="Select whether this is a sale or a freebie.",
                 product_prompt="Select a product to sell.",
                 allow_refill=False,
-                # Refills pour from bulk, and bulk is only ever held at HQ.
-                refill_error="Refills are only recorded at HQ — branches don't hold bulk stock.")
+                # How a branch sells its mL is not decided yet (docs/PENDING.md).
+                refill_error="Refills are only recorded at HQ.")
         except sale_entry.SaleFormError as err:
             flash(str(err), "error")
             return redirect(url_for("branch.record_sale"))
@@ -96,7 +96,7 @@ def record_sale():
     inventory = query(
         """SELECT p.sku, p.item_name, p.variant, p.category, p.unit, p.price, bi.stock_qty
            FROM branch_inventory bi JOIN products p ON bi.sku = p.sku
-           WHERE bi.branch_id = %s AND bi.stock_qty > 0 ORDER BY p.item_name""",
+           WHERE bi.branch_id = %s AND bi.stock_qty > 0 ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku""",
         (bid,),
     )
     bulk_rate = query(
@@ -146,7 +146,7 @@ def sales_import_template():
     inventory = query(
         """SELECT p.sku, p.item_name, p.variant, p.unit, p.price, bi.stock_qty
            FROM branch_inventory bi JOIN products p ON bi.sku = p.sku
-           WHERE bi.branch_id = %s ORDER BY p.item_name""",
+           WHERE bi.branch_id = %s ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku""",
         (bid,),
     )
     buf = build_sales_import_template(inventory)
@@ -211,7 +211,7 @@ def sales_history():
     sale_entry.annotate_receipts(sales)
     totals = query(
         """SELECT COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN s.qty_sold ELSE 0 END),0) AS units,
-                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN s.qty_sold ELSE 0 END),0) AS bulk_ml,
+                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type = 'Sale' THEN s.qty_sold ELSE 0 END),0) AS bulk_ml,
                   COALESCE(SUM(s.qty_sold*s.unit_price),0) AS revenue
            FROM sales s JOIN sale_catalog p ON p.sku = s.sku WHERE s.branch_id = %s""",
         (bid,), fetchone=True,
@@ -241,7 +241,7 @@ def customers():
                       COUNT(*) AS purchase_count,
                       -- Bulk sales store qty_sold in mL: kept apart from bottles.
                       COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN sa.qty_sold ELSE 0 END), 0) AS total_units,
-                      COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN sa.qty_sold ELSE 0 END), 0) AS total_bulk_ml,
+                      COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND sa.sale_type = 'Sale' THEN sa.qty_sold ELSE 0 END), 0) AS total_bulk_ml,
                       COALESCE(SUM(sa.qty_sold * sa.unit_price), 0) AS total_spent,
                       MIN(sa.sold_at) AS first_sold_at,
                       MAX(sa.sold_at) AS last_purchase_at
@@ -285,7 +285,7 @@ def credit_purchases():
         """SELECT COALESCE(s.buyer_name, bu.username) AS buyer_name,
                   COUNT(*) AS transaction_count,
                   COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN s.qty_sold ELSE 0 END), 0) AS total_units,
-                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN s.qty_sold ELSE 0 END), 0) AS total_bulk_ml,
+                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type IN ('Sale', 'Refill', 'Freebie') THEN s.qty_sold ELSE 0 END), 0) AS total_bulk_ml,
                   COALESCE(SUM(s.qty_sold * s.unit_price), 0) AS total_amount,
                   MAX(s.sold_at) AS last_taken_at,
                   MIN(s.sold_at) AS oldest_at,

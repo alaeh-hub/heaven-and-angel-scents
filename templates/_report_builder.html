@@ -64,10 +64,10 @@
           <span class="rbx-label" id="lbl_branch_id">Branch</span>
           <select id="rb_branch_id" name="branch_id" aria-labelledby="lbl_branch_id">
             <option value="all">All branches</option>
-            {# Main Branch (id 1) is not in branch_list, so it is added here for report filters. #}
-            <option value="1">Main Branch (HQ Warehouse)</option>
+            {# The Main Warehouse (id 1) is not in branch_list, so it is added here for report filters. #}
+            <option value="1">Main Warehouse</option>
             {% for b in branch_list %}
-            <option value="{{ b.branch_id }}">{{ b.branch_name }}</option>
+            <option value="{{ b.branch_id }}">{{ b.branch_name|place }}</option>
             {% endfor %}
           </select>
         </div>

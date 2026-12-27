@@ -20,7 +20,7 @@ def dashboard():
     inventory = query(
         """SELECT p.sku, p.item_name, p.variant, p.unit, bi.stock_qty, bi.reorder_level
            FROM branch_inventory bi JOIN products p ON bi.sku = p.sku
-           WHERE bi.branch_id = %s ORDER BY p.item_name""",
+           WHERE bi.branch_id = %s ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku""",
         (bid,),
     )
     # BULK left out: branches can't request it, so a reorder flag is noise.
@@ -49,8 +49,10 @@ def dashboard():
     pending_requests = query(
         """SELECT sr.request_id, sr.delivery_number, sr.status, sr.requested_at,
                   COUNT(sri.item_id) AS item_count,
-                  COALESCE(SUM(sri.requested_qty), 0) AS total_qty,
-                  COALESCE(SUM(GREATEST(sri.requested_qty - COALESCE(sri.received_qty, 0), 0)), 0) AS total_remaining
+                  COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN 0 ELSE sri.requested_qty END), 0) AS total_qty,
+                  COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN sri.requested_qty ELSE 0 END), 0) AS total_ml,
+                  COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN 0 ELSE GREATEST(sri.requested_qty - COALESCE(sri.received_qty, 0), 0) END), 0) AS total_remaining,
+                  COALESCE(SUM(CASE WHEN RIGHT(sri.sku, 5) = '-BULK' THEN GREATEST(sri.requested_qty - COALESCE(sri.received_qty, 0), 0) ELSE 0 END), 0) AS remaining_ml
            FROM stock_requests sr
            LEFT JOIN stock_request_items sri ON sri.request_id = sr.request_id
             WHERE sr.branch_id = %s AND sr.status IN ('Pending', 'Partially Fulfilled', 'In Transit')
@@ -61,7 +63,7 @@ def dashboard():
 
     today_sales = query(
         """SELECT COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN s.qty_sold ELSE 0 END), 0) AS units,
-                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN s.qty_sold ELSE 0 END), 0) AS bulk_ml,
+                  COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type = 'Sale' THEN s.qty_sold ELSE 0 END), 0) AS bulk_ml,
                   COALESCE(SUM(s.qty_sold * s.unit_price), 0) AS revenue
            FROM sales s JOIN sale_catalog p ON p.sku = s.sku
            WHERE s.branch_id = %s AND DATE(s.sold_at) = CURDATE()""",

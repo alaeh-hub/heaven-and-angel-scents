@@ -9,8 +9,8 @@
 {% block head %}
 <style>
   /* Hallmark · checked: 2026-10-29 · shape: app screen · genre: modern-minimal (inferred) · built: the project · redesign: full · v2.0.0 */
-  .pg-note { margin: 0; padding: 0 var(--space-lg) var(--space-sm); font-size: 0.8125rem; color: var(--ink-faint); max-width: 60rem; }
-  .ml-notes { font-size: 0.8125rem; }
+  .pg-note { margin: 0; padding: 0 var(--space-lg) var(--space-sm); font-size: var(--text-xs); color: var(--ink-faint); max-width: 60rem; }
+  .ml-notes { font-size: var(--text-xs); }
 
   /* Fixed column widths, desktop table layout only: below 680px the
      generic .table-wrap td rule stacks cells full width. */
@@ -46,12 +46,8 @@
   </p>
   {{ flt.filter_bar(url_for('admin.movement_logs'), filters, filter_choices, {'branch_id': branch_filter if branch_filter != 'all' else ''}, 'Item, SKU or note', ', up to 1,000 entries') }}
   {% if logs %}
-  <div data-smart-table data-page-size="15">
+  <div data-smart-table data-search-from-filter data-page-size="15">
     <div class="table-toolbar">
-      <div class="table-search">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="text" class="smart-search-input" placeholder="Search by branch, item, or notes…" autocomplete="off">
-      </div>
     </div>
     <div class="table-wrap">
       <table class="smart-table table-fixed ml-table">
@@ -64,7 +60,7 @@
           {% for l in logs %}
           <tr data-search="{{ (l.branch_name ~ ' ' ~ l.item_name ~ ' ' ~ l.movement_type ~ ' ' ~ (l.notes or ''))|lower }}">
             <td class="mono text-soft mobile-fold" data-label="When">{{ l.created_at.strftime('%b %d, %Y') }}</td>
-            <td data-label="Branch">{{ l.branch_name }}</td>
+            <td data-label="Branch">{{ l.branch_name|place }}</td>
             <td data-label="Item">
               <div class="item-name">{{ l.item_name }}</div>
               <div class="item-sub item-sub-badge">

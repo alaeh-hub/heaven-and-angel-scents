@@ -20,14 +20,14 @@
     min-width: 0;
   }
   .ls-ledger > div:first-child { border-left: 0; padding-left: 0; }
-  .ls-ledger .stat-value { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+  .ls-ledger .stat-value { font-size: var(--text-2xl); font-variant-numeric: tabular-nums; }
   .ls-layout { display: grid; gap: var(--space-md); align-items: start; grid-template-columns: minmax(0, 1fr); }
   .ls-layout > * { min-width: 0; }
-  .ls-note { margin: 0; padding: var(--space-sm) var(--space-lg) var(--space-md); font-size: 0.8125rem; color: var(--ink-faint); }
-  .ls-level { min-width: 11rem; }
+  .ls-note { margin: 0; padding: var(--space-sm) var(--space-lg) var(--space-md); font-size: var(--text-xs); color: var(--ink-faint); }
+  .ls-level { min-width: 9rem; }
   .item-sub-unit { margin-left: var(--space-xs); }
   @media (min-width: 1100px) {
-    .ls-layout { grid-template-columns: minmax(20rem, 1fr) minmax(0, 3fr); }
+    .ls-layout { grid-template-columns: minmax(23rem, 1fr) minmax(0, 2.6fr); }
   }
   @media (max-width: 680px) {
     .ls-ledger { grid-template-columns: minmax(0, 1fr); }
@@ -66,13 +66,13 @@
   <div class="table-wrap">
     <table class="table-fixed">
       <colgroup>
-        <col style="width:34%"><col style="width:33%"><col style="width:33%">
+        <col style="width:46%"><col style="width:27%"><col style="width:27%">
       </colgroup>
       <thead>
         <tr>
           <th>Location</th>
-          <th class="num">Low stock SKUs</th>
-          <th class="num">Out of stock</th>
+          <th class="num">Low SKUs</th>
+          <th class="num">Out</th>
         </tr>
       </thead>
       <tbody>
@@ -96,7 +96,7 @@
   <a class="tab {{ 'active' if branch_filter == 'all' }}" href="{{ url_for('admin.low_stock') }}">All locations</a>
   {% for b in branch_list %}
   <a class="tab {{ 'active' if branch_filter == b.branch_id|string }}"
-    href="{{ url_for('admin.low_stock', branch_id=b.branch_id) }}">{{ b.branch_name }}</a>
+    href="{{ url_for('admin.low_stock', branch_id=b.branch_id) }}">{{ b.branch_name|place }}</a>
   {% endfor %}
 </div>
 
@@ -110,14 +110,14 @@
     <div class="table-toolbar">
       <div class="table-search">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="text" class="smart-search-input" placeholder="Search by location, name, or SKU…" autocomplete="off">
+        <input type="text" class="smart-search-input" placeholder="Search by location, name, or SKU…" aria-label="Search by location, name, or SKU" autocomplete="off">
       </div>
     </div>
     <div class="table-wrap">
       <table class="smart-table table-fixed">
         <colgroup>
-          <col style="width:18%"><col style="width:24%"><col style="width:12%">
-          <col style="width:12%"><col style="width:34%">
+          <col style="width:20%"><col style="width:33%"><col style="width:12%">
+          <col style="width:10%"><col style="width:25%">
         </colgroup>
         <thead>
           <tr>

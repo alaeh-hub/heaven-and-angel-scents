@@ -8,21 +8,8 @@
 
 {% block head %}
 <style>
+    .bb-empty-toggle { display:inline-flex; align-items:center; gap:var(--space-xs); margin:0 0 0 auto; }
   /* Hallmark · checked: 2026-10-29 · shape: app screen · genre: modern-minimal (inferred) · built: the project · redesign: full · v2.0.0 */
-  .pg-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    background: var(--scrim);
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-lg);
-  }
-  .pg-h { font-size: 1.125rem; margin-bottom: var(--space-2xs); text-wrap: balance; }
-  .pg-note { font-size: 0.875rem; color: var(--ink-soft); margin: 0 0 var(--space-md); }
-  .pg-actions { display: flex; gap: var(--space-xs); margin-top: var(--space-xs); }
-  .pg-actions .btn { flex: 1; }
   /* The batch code + Active/Depleted chips live under the name. The global
      .item-sub-badge is mobile-only (hidden on desktop because most tables
      have a separate Status column) — this table doesn't, so show it always. */
@@ -31,12 +18,12 @@
   }
   /* ---- Produce from a formula ---- */
   .fm-form { padding: 0 var(--space-lg) var(--space-lg); }
-  .fm-alert { margin: 0 var(--space-lg) var(--space-md); color: var(--red-ink); font-size: 0.875rem; font-weight: 500; }
+  .fm-alert { margin: 0 var(--space-lg) var(--space-md); color: var(--red-ink); font-size: var(--text-sm); font-weight: 500; }
   .fm-pick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--space-lg); align-items: start; }
   .fm-step .field, .fm-step select { margin: 0; }
-  .fm-step-label { display: block; margin-bottom: var(--space-xs); font-size: 0.875rem; font-weight: 500; color: var(--ink-soft); }
-  .fm-hint { margin: var(--space-xs) 0 0; font-size: 0.8125rem; color: var(--ink-faint); }
-  .fm-auto { margin: var(--space-xs) 0 0; font-size: 0.875rem; font-weight: 500; color: var(--ink); }
+  .fm-step-label { display: block; margin-bottom: var(--space-xs); font-size: var(--text-sm); font-weight: 500; color: var(--ink-soft); }
+  .fm-hint { margin: var(--space-xs) 0 0; font-size: var(--text-xs); color: var(--ink-faint); }
+  .fm-auto { margin: var(--space-xs) 0 0; font-size: var(--text-sm); font-weight: 500; color: var(--ink); }
   .fm-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); }
   .fm-step > .fm-seg + .fm-seg { margin-top: var(--space-xs); }
   #fmFormulaPicker { margin-top: var(--space-sm); }
@@ -53,7 +40,7 @@
   .fm-choice:disabled { opacity: .55; cursor: not-allowed; }
   .fm-choice-name { display: block; white-space: nowrap; }
   /* How many bottles that size makes: the figure the choice turns on. */
-  .fm-choice-sub { display: block; min-height: 1.1em; font-size: 0.75rem; font-weight: 400; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .fm-choice-sub { display: block; min-height: 1.1em; font-size: var(--text-2xs); font-weight: 400; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
   .fm-choice[aria-pressed="true"] .fm-choice-sub { color: var(--ink-soft); }
 
   .fm-summary { margin-top: var(--space-lg); padding-top: var(--space-lg); border-top: 1px solid var(--border); }
@@ -64,26 +51,26 @@
   .fm-table col:nth-child(4) { width: 14%; } .fm-table col:nth-child(5) { width: 16%; }
   .fm-table td, .fm-table th { font-variant-numeric: tabular-nums; }
   .fm-table tbody tr:hover td { background: color-mix(in srgb, var(--ink) 4%, transparent); }
-  .fm-sub { display: block; font-size: 0.75rem; color: var(--ink-faint); }
+  .fm-sub { display: block; font-size: var(--text-2xs); color: var(--ink-faint); }
   /* A row short of stock is marked on its own edge as well as in its stock cell. */
   .fm-table tr.fm-row-short td:first-child { box-shadow: inset 3px 0 0 var(--red-ink); }
   /* Chemist and labor are flat charges, not stock: the stock cell says so. */
-  .fm-flat td:nth-child(3) { color: var(--ink-faint); font-size: 0.8125rem; }
+  .fm-flat td:nth-child(3) { color: var(--ink-faint); font-size: var(--text-xs); }
   .fm-h3-label { font-weight: 400; color: var(--ink-faint); }
-  .fm-dl { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: var(--space-2xs) var(--space-lg); margin: 0; font-size: 0.875rem; }
+  .fm-dl { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: var(--space-2xs) var(--space-lg); margin: 0; font-size: var(--text-sm); }
   .fm-dl dt { color: var(--ink-faint); }
   .fm-dl dd { margin: 0; font-variant-numeric: tabular-nums; }
 
   .fm-result { display: grid; gap: var(--space-md); padding: var(--space-md); border-radius: var(--radius-lg); background: var(--surface-2); }
-  .fm-status { display: flex; align-items: flex-start; gap: var(--space-xs); margin: 0; font-size: 0.875rem; font-weight: 500; }
+  .fm-status { display: flex; align-items: flex-start; gap: var(--space-xs); margin: 0; font-size: var(--text-sm); font-weight: 500; }
   .fm-status svg { flex: 0 0 auto; width: 1rem; height: 1rem; margin-top: var(--space-3xs); }
   .fm-ok { color: var(--success); }
   .fm-short { color: var(--red-ink); }
   .fm-fig { font-size: 2.125rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; letter-spacing: -0.01em; }
-  .fm-fig-label { font-size: 0.8125rem; color: var(--ink-faint); }
-  .fm-headline { margin: 0; font-size: 0.875rem; color: var(--ink-soft); }
+  .fm-fig-label { font-size: var(--text-xs); color: var(--ink-faint); }
+  .fm-headline { margin: 0; font-size: var(--text-sm); color: var(--ink-soft); }
   .fm-totals { display: grid; }
-  .fm-total { display: flex; justify-content: space-between; gap: var(--space-md); padding: var(--space-xs) 0; border-top: 1px solid var(--border); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+  .fm-total { display: flex; justify-content: space-between; gap: var(--space-md); padding: var(--space-xs) 0; border-top: 1px solid var(--border); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
   .fm-total > span:first-child { display: inline-flex; align-items: center; gap: var(--space-xs); }
   /* Where the cost goes: one bar split in the same four parts as the lines under it. */
   .fm-bar { display: flex; height: 0.5rem; gap: 2px; border-radius: 999px; overflow: clip; }
@@ -101,7 +88,7 @@
   .fm-submit:disabled { opacity: .55; cursor: not-allowed; }
 
   .fm-setup { margin: 0 var(--space-lg) var(--space-lg); padding-top: var(--space-md); border-top: 1px solid var(--border); }
-  .fm-setup summary { cursor: pointer; font-size: 0.875rem; font-weight: 500; }
+  .fm-setup summary { cursor: pointer; font-size: var(--text-sm); font-weight: 500; }
   .fm-setup summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
   .fm-setup[open] summary { margin-bottom: var(--space-sm); }
   .fm-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-sm); margin-bottom: var(--space-md); }
@@ -126,13 +113,12 @@
     .fm-table col:nth-child(1) { width: 30%; } .fm-table col:nth-child(2) { width: 26%; }
     .fm-table col:nth-child(3) { width: 21%; } .fm-table col:nth-child(4) { width: 0; } .fm-table col:nth-child(5) { width: 23%; }
     .fm-table th:nth-child(4), .fm-table td:nth-child(4) { display: none; }
-    .fm-table th, .fm-table td { padding-inline: var(--space-3xs); font-size: 0.8125rem; overflow-wrap: anywhere; }
+    .fm-table th, .fm-table td { padding-inline: var(--space-3xs); font-size: var(--text-xs); overflow-wrap: anywhere; }
     .fm-table td { white-space: normal; }
   }
   @media (prefers-reduced-motion: reduce) { .fm-choice { transition: none; } .fm-choice:active { transform: none; } }
   .pg-foot { padding: var(--space-2xs) var(--space-lg) var(--space-md); }
-  .pg-foot p { font-size: 0.875rem; color: var(--ink-faint); margin: 0; }
-  .pg-head-tools { display: flex; align-items: center; gap: var(--space-md); }
+  .pg-foot p { font-size: var(--text-sm); color: var(--ink-faint); margin: 0; }
   /* ---- Add-row + line-item cart, same shape/reasoning as the Formulas
      page's own fm-add-row/fm-table (see templates/admin/formulas.html) —
      duplicated here rather than shared since this page's rows carry
@@ -162,7 +148,7 @@
   .bb-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   .bb-table th {
     text-align: left;
-    font-size: 12px;
+    font-size: var(--text-2xs);
     letter-spacing: 0;
     color: var(--ink-faint);
     padding: var(--space-xs) var(--space-md);
@@ -171,7 +157,7 @@
   .bb-table td {
     padding: var(--space-sm) var(--space-md);
     border-bottom: 1px solid var(--border);
-    font-size: 13px;
+    font-size: var(--text-xs);
     vertical-align: middle;
     overflow-wrap: anywhere;
   }
@@ -180,10 +166,10 @@
   .bb-qty-input { width: 100px; text-align: right; }
   .bb-remove {
     background: none; border: none; color: var(--danger);
-    cursor: pointer; font-size: 18px; line-height: 1; padding: var(--space-3xs) var(--space-xs);
+    cursor: pointer; font-size: var(--text-lg); line-height: 1; padding: var(--space-3xs) var(--space-xs);
   }
   .bb-remove:hover { background: var(--danger-soft); border-radius: var(--radius-sm); }
-  .bb-empty-row td { padding: var(--space-lg) var(--space-md); text-align: center; color: var(--ink-faint); font-size: 12.5px; }
+  .bb-empty-row td { padding: var(--space-lg) var(--space-md); text-align: center; color: var(--ink-faint); font-size: var(--text-xs); }
   .bb-total-row td { font-weight: 600; border-top: 1px solid var(--border-strong); }
   .bb-total-row .bb-total-label { text-align: right; }
 
@@ -192,7 +178,7 @@
     padding: var(--space-sm) var(--space-md);
     background: var(--surface-2);
     border-radius: var(--radius);
-    font-size: 0.875rem;
+    font-size: var(--text-sm);
   }
   .bb-preview-yields {
     display: flex;
@@ -204,7 +190,7 @@
     background: var(--surface);
     border-radius: var(--radius-sm);
     padding: var(--space-xs) var(--space-sm);
-    font-size: 0.75rem;
+    font-size: var(--text-2xs);
   }
 
   /* Highlighted calculation box — grand total / per-bottle / per-refill
@@ -226,18 +212,18 @@
     padding: var(--space-xs) 0 0;
   }
   .bb-calc-label {
-    font-size: 0.75rem;
+    font-size: var(--text-2xs);
     color: var(--ink-faint);
   }
   .bb-calc-value {
     font-variant-numeric: tabular-nums;
-    font-size: 1rem;
+    font-size: var(--text-md);
     font-weight: 600;
     margin-top: var(--space-3xs);
   }
   .bb-calc-sub {
     margin-top: var(--space-sm);
-    font-size: 12px;
+    font-size: var(--text-2xs);
     color: var(--ink-faint);
   }
 
@@ -260,9 +246,9 @@
     border-radius: var(--radius-sm);
     padding: var(--space-xs) var(--space-sm);
   }
-  .bb-yield-card .bb-yield-unit { font-size: 12px; color: var(--ink-faint); letter-spacing: 0; }
-  .bb-yield-card .bb-yield-count { font-size: 16px; font-weight: 600; margin-top: var(--space-3xs); }
-  .bb-yield-card .bb-yield-cost { font-size: 11.5px; color: var(--ink-faint); margin-top: var(--space-2xs); }
+  .bb-yield-card .bb-yield-unit { font-size: var(--text-2xs); color: var(--ink-faint); letter-spacing: 0; }
+  .bb-yield-card .bb-yield-count { font-size: var(--text-md); font-weight: 600; margin-top: var(--space-3xs); }
+  .bb-yield-card .bb-yield-cost { font-size: var(--text-2xs); color: var(--ink-faint); margin-top: var(--space-2xs); }
 
   .bb-detail-scroll { overflow-x: auto; }
 
@@ -324,21 +310,21 @@
     .bb-form .bb-table tbody td:nth-child(1) {
       grid-area: name;
       font-weight: 600;
-      font-size: 14px;
+      font-size: var(--text-sm);
       overflow-wrap: anywhere;
     }
     .bb-form .bb-table tbody td:nth-child(2) { grid-area: qty; }
     .bb-form .bb-table tbody td:nth-child(3) { grid-area: unit; }
     .bb-form .bb-table tbody td:nth-child(4) {
       grid-area: rate;
-      font-size: 12px;
+      font-size: var(--text-2xs);
       white-space: normal;
     }
     .bb-form .bb-table tbody td:nth-child(5) {
       grid-area: cost;
       text-align: right;
       font-weight: 600;
-      font-size: 14px;
+      font-size: var(--text-sm);
     }
     .bb-form .bb-table tbody td:nth-child(6) {
       grid-area: remove;
@@ -350,7 +336,7 @@
     .bb-form .bb-table tbody td:nth-child(3)::before {
       content: attr(data-label);
       display: block;
-      font-size: 11px;
+      font-size: var(--text-2xs);
       font-weight: 600;
       color: var(--ink-faint);
       margin-bottom: var(--space-2xs);
@@ -363,7 +349,7 @@
       align-items: center;
       justify-content: center;
       padding: 0;
-      font-size: 22px;
+      font-size: var(--text-xl);
       border-radius: var(--radius);
     }
 
@@ -393,7 +379,7 @@
 
     .bb-calc-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-xs); }
     .bb-calc-box { padding: var(--space-sm); }
-    .bb-calc-value { font-size: 15px; overflow-wrap: anywhere; }
+    .bb-calc-value { font-size: var(--text-sm); overflow-wrap: anywhere; }
     .bb-preview { padding: var(--space-sm); }
     .bb-preview-yield { max-width: 100%; overflow-wrap: anywhere; }
 
@@ -404,12 +390,12 @@
   .pg-disclosure > summary::-webkit-details-marker { display: none; }
   .pg-disclosure > summary svg { transition: transform var(--dur-micro, 0.15s) var(--ease-out); flex: none; }
   .pg-disclosure[open] > summary svg { transform: rotate(180deg); }
-  .bb-intro { font-size: 0.875rem; color: var(--ink-faint); padding: var(--space-2xs) var(--space-lg) var(--space-md); margin: 0; }
+  .bb-intro { font-size: var(--text-sm); color: var(--ink-faint); padding: var(--space-2xs) var(--space-lg) var(--space-md); margin: 0; }
   .bb-form { padding: 0 var(--space-lg) var(--space-lg); }
-  .bb-hint { font-size: 0.75rem; color: var(--ink-faint); margin: var(--space-2xs) 0 0; }
-  .bb-conflict { display: none; margin: var(--space-sm) 0 0; color: var(--danger); font-size: 0.875rem; font-weight: 600; }
+  .bb-hint { font-size: var(--text-2xs); color: var(--ink-faint); margin: var(--space-2xs) 0 0; }
+  .bb-conflict { display: none; margin: var(--space-sm) 0 0; color: var(--danger); font-size: var(--text-sm); font-weight: 600; }
   .bb-submit { width: 100%; margin-top: var(--space-md); }
-  .bb-h3 { font-size: 0.875rem; margin: var(--space-md) 0 var(--space-xs); }
+  .bb-h3 { font-size: var(--text-sm); margin: var(--space-md) 0 var(--space-xs); }
   .bb-plan-gap { margin-top: var(--space-xs); }
   @media (prefers-reduced-motion: reduce) { .pg-disclosure > summary svg { transition: none; } }
 </style>
@@ -456,7 +442,7 @@
   {% endif %}
 
 {# Keep the data block inside .content so live refresh sees changed numbers. #}
-  <script type="application/json" id="fmData">{{ {'catalog': formula_catalog_json, 'scent_oils': scent_oils_json} | tojson }}</script>
+  <script type="application/json" id="fmData">{{ {'catalog': formula_catalog_json, 'scent_oils': scent_oils_json, 'pour': pour_choices} | tojson }}</script>
   <form method="POST" action="{{ url_for('admin.produce_batch_formula') }}" class="fm-form" id="fmProduceForm">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="form_token" value="{{ form_token }}">
@@ -548,6 +534,12 @@
                 {% for n in (scent_choices|map(attribute='name')|list + batches|map(attribute='scent_name')|list)|unique|sort %}<option value="{{ n }}"></option>{% endfor %}
               </datalist>
             </div>
+            <div class="field" id="fmIntoField" style="display:none;">
+              <label for="fmInto">Pour into <span class="text-faint">(optional)</span></label>
+              <select id="fmInto" name="into_batch">
+                <option value="">Keep as a new batch</option>
+              </select>
+            </div>
             <div class="field">
               <label for="fmCode">Batch code <span class="text-faint">(optional)</span></label>
               <input type="text" id="fmCode" name="batch_code" placeholder="B-2026-09-A">
@@ -592,6 +584,21 @@
   <div class="card-header">
     <h2>Batches</h2>
     <span class="hint" id="batchesCount">{{ batches|length }} batch{{ 'es' if batches|length != 1 }}</span>
+    {% if batches|selectattr('depleted')|list %}
+    <label class="bb-empty-toggle"><input type="checkbox" data-show-empty> Show empty</label>
+    {% endif %}
+    {% if combinable %}
+    <form method="POST" action="{{ url_for('admin.combine_bulk_batches') }}" class="pg-head-tools"
+      data-confirm-dialog="Combine these batches into the oldest one?" data-confirm-ok="Combine">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <select name="base_code" aria-label="Scent to combine" required>
+        {% for code, r in combinable %}
+        <option value="{{ code }}">{{ r.name }}: {{ r.batches }} batches, {{ '%g'|format(r.ml|float) }} mL</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-ghost">Combine</button>
+    </form>
+    {% endif %}
   </div>
   {% if batches %}
   <div data-smart-table data-page-size="10" data-count-target="batchesCount" data-count-label="batch">
@@ -601,7 +608,7 @@
           <circle cx="11" cy="11" r="7" />
           <path d="m21 21-4.3-4.3" />
         </svg>
-        <input type="text" class="smart-search-input" placeholder="Search by scent or batch code…" autocomplete="off">
+        <input type="text" class="smart-search-input" placeholder="Search by scent or batch code…" aria-label="Search by scent or batch code" autocomplete="off">
       </div>
     </div>
     <div class="table-wrap table-airy">
@@ -621,7 +628,7 @@
         </thead>
         <tbody>
           {% for b in batches %}
-          <tr data-search="{{ (b.scent_name ~ ' ' ~ (b.batch_code or ''))|lower }}">
+          <tr data-search="{{ (b.scent_name ~ ' ' ~ (b.batch_code or ''))|lower }}"{% if b.depleted %} data-empty="1"{% endif %}>
             <td class="item-name mobile-inline-anchor" data-label="Batch">
               {{ b.scent_name }}
               <div class="item-sub item-sub-badge">
@@ -630,10 +637,10 @@
                 {% if b.target_unit %}<span class="badge badge-pending">{{ b.target_bottle_qty }}&times; {{ b.target_unit }}</span>{% endif %}
               </div>
             </td>
-            <td class="num" data-label="Size">{{ b.total_volume_ml|round(1)|string|replace('.0','') }} mL
+            <td class="num" data-label="Size">{{ (b.capacity_ml if b.moved_ml > 0 else b.total_volume_ml)|round(1)|string|replace('.0','') }} mL
               {% if b.input_unit != 'Milliliter' %}<div class="item-sub">{{ b.input_qty|round(3)|string|replace('.000','') }} {{ b.input_unit.lower() }}</div>{% endif %}
             </td>
-            <td data-label="Remaining">{{ m.fill_bar(b.remaining_ml, b.total_volume_ml, 'mL') }}</td>
+            <td data-label="Remaining">{{ m.fill_bar(b.remaining_ml, b.capacity_ml or 1, 'mL') }}</td>
             <td class="num mono" data-label="Cost / mL">₱{{ '%.6f'|format(b.all_in_cost_per_ml) }}</td>
             <td data-label="" class="mobile-inline-action">
               {% if b.repeat %}
@@ -687,7 +694,7 @@
       <div id="bdPlanBreakdown" class="bb-plan-gap"></div>
       <div id="bdPlanResults" class="bb-plan-gap"></div>
     </div>
-    <p class="text-faint" id="bdNoPlan" style="font-size:12.5px; margin:0 0 var(--space-md); display:none;">
+    <p class="text-faint" id="bdNoPlan" style="font-size:var(--text-xs); margin:0 0 var(--space-md); display:none;">
       No target size, so cost leaves out packaging.
     </p>
 
@@ -718,7 +725,7 @@
       data-confirm-dialog="Write off the leftover mL?" data-confirm-ok="Write off">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <h3 class="bb-h3">Write off what's left</h3>
-      <p class="text-faint" style="font-size:12.5px; margin:0 0 var(--space-xs);">
+      <p class="text-faint" style="font-size:var(--text-xs); margin:0 0 var(--space-xs);">
         Sets remaining mL to 0 and marks the batch Depleted.
       </p>
       <div class="field">
@@ -945,7 +952,19 @@
       b.addEventListener('click', function () { sizeInput.value = b.dataset.size; render(); });
     });
     // Choosing a scent picks its formula automatically; only the size is left to choose.
+    // Only the chosen scent's batches can take the new one.
+    function fillInto(code) {
+      var select = document.getElementById('fmInto');
+      var pour = JSON.parse(document.getElementById('fmData').textContent).pour || [];
+      var mine = pour.filter(function (b) { return b.scent === code; });
+      while (select.options.length > 1) select.remove(1);
+      mine.forEach(function (b) { select.add(new Option(b.label, b.id)); });
+      select.value = '';
+      document.getElementById('fmIntoField').style.display = mine.length ? '' : 'none';
+    }
+
     scentSelect.addEventListener('change', function () {
+      fillInto(scentSelect.value);
       var opt = scentSelect.options[scentSelect.selectedIndex];
       var v = scentSelect.value;
       scentCodeInput.value = '';

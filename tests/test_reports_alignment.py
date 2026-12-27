@@ -163,8 +163,8 @@ def test_monthly_summary_capital_and_supplier_spend_follow_the_pages(app, sql):
     with app.test_request_context():
         report = get_report("monthly_summary", parse_report_filters({"mode": "month", "month": "2020-01"}))
     figures = {r["figure"]: r["amount"] for r in report["rows"]}
-    assert figures["Total capital (cost of goods produced)"] == 0.0
-    assert figures["Capital tied up in batches (bulk batches made)"] == 0.0
+    assert figures["Total capital"] == 0.0
+    assert figures["Cost of bulk batches made"] == 0.0
 
 
 def test_weekly_and_yearly_summaries_list_every_day_and_month(app, client, sql):

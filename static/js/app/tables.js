@@ -611,9 +611,18 @@ async function runBulkAction(list, actionName, button) {
     setTimeout(() => window.location.reload(), failed ? 1500 : 2200);
 }
 
+// "batch" -> "batches", "branch" -> "branches", "SKU" -> "SKUs": the count line's plural.
+function countWord(word, count) {
+    if (count === 1) return word;
+    if (/(ch|sh|s|x|z)$/i.test(word)) return word + 'es';
+    return /[^aeiou]y$/i.test(word) ? word.slice(0, -1) + 'ies' : word + 's';
+}
+
 function initSmartTables() {
     document.querySelectorAll('[data-smart-table]').forEach((container) => {
-        const input = container.querySelector('.smart-search-input');
+        // A page with a filter bar has one search box: typing narrows the rows here, Enter or Apply searches every record.
+        const filterForm = 'searchFromFilter' in container.dataset ? document.querySelector('.list-filter') : null;
+        const input = filterForm ? filterForm.querySelector('input[name="q"]') : container.querySelector('.smart-search-input');
         // A link like /admin/products?q=A1-50ML (from the Ctrl K box) pre-fills the first table's search.
         if (input && !input.value && !document.querySelector('.list-filter') && !document.querySelector('.smart-search-input[data-q-applied]')) {
             const preset = new URLSearchParams(window.location.search).get('q');
@@ -662,6 +671,8 @@ function initSmartTables() {
             });
         }
 
+        // Opt-in: a [data-show-empty] tick box; unticked, rows marked data-empty stay out.
+        const showEmpty = (container.closest('.card') || container).querySelector('[data-show-empty]');
         let filtered = rows.slice();
         let page = 1;
 
@@ -743,10 +754,11 @@ function initSmartTables() {
             clearBtn = document.createElement('button');
             clearBtn.type = 'button';
             clearBtn.className = 'btn btn-ghost btn-sm smart-clear';
-            clearBtn.textContent = 'Clear search';
+            clearBtn.textContent = filterForm ? 'Search all records' : 'Clear search';
             clearBtn.hidden = true;
             noMatch.appendChild(clearBtn);
             clearBtn.addEventListener('click', () => {
+                if (filterForm) { filterForm.requestSubmit(); return; }
                 input.value = '';
                 page = 1;
                 animateNext = true;
@@ -756,8 +768,19 @@ function initSmartTables() {
         }
 
         let animateNext = false;
+        if (showEmpty) {
+            showEmpty.checked = readPref('ha-show-empty') === '1';
+            showEmpty.addEventListener('change', () => {
+                writePref('ha-show-empty', showEmpty.checked ? '1' : '0');
+                page = 1;
+                animateNext = true;
+                render();
+            });
+        }
         function render() {
-            const q = input ? input.value.trim().toLowerCase() : '';
+            // The words already searched on the server are not matched again against the shorter row text.
+            const typed = input ? input.value.trim() : '';
+            const q = filterForm && typed === input.defaultValue.trim() ? '' : typed.toLowerCase();
             const fval = filterSelect ? filterSelect.value : '';
             filtered = rows.filter((r) => {
                 // Plain substring first (cheap, e.g. an OR# or phone), then the smart matcher.
@@ -765,7 +788,8 @@ function initSmartTables() {
                 const matchesSearch = !q || text.indexOf(q) !== -1
                     || (window.SmartMatch ? window.SmartMatch.score(q, text, '') !== -1 : false);
                 const matchesFilter = !fval || (r.dataset[filterKey] || '') === fval;
-                return matchesSearch && matchesFilter;
+                const kept = !showEmpty || showEmpty.checked || r.dataset.empty !== '1';
+                return matchesSearch && matchesFilter && kept;
             });
 
             const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -805,7 +829,7 @@ function initSmartTables() {
                 const count = 'countDistinct' in container.dataset
                     ? new Set(filtered.map((r) => r.dataset.countKey || r)).size
                     : filtered.length;
-                const tail = ' ' + countLabel + (count !== 1 ? 's' : '');
+                const tail = ' ' + countWord(countLabel, count);
                 if (window.HAFx) window.HAFx.countTo(countTarget, count, tail);
                 else countTarget.textContent = count + tail;
             }

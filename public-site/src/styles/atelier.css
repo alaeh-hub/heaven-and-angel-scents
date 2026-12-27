@@ -719,12 +719,17 @@
 .catalog-item { display: grid; gap: 6px; align-content: start; }
 .catalog-tile { --tile-w: 100%; }
 .catalog-tile .bottle-tile { width: 100%; }
-.catalog-item .product-card-ask { margin: 0; padding: 0 2px; min-height: 40px; }
+.catalog-item .product-card-ask { margin: 0; padding: 0 2px; min-height: 44px; }
+.catalog-caption { padding: 6px 2px 0; min-width: 0; }
+.catalog-name { font-family: inherit; font-size: 17px; font-weight: 560; line-height: 1.3; letter-spacing: -0.01em; color: var(--ink); overflow-wrap: break-word; }
+.catalog-sub { font-size: 14px; color: var(--ink-2); }
+/* The caption carries the name, so the hover label stays out of the catalog. */
+.catalog-tile .bottle-tile-meta { display: none; }
 @media (hover: none) { .catalog-tile { --tile-w: 100%; } }
 
-/* Same hover as the home loop; narrower tiles need a taller tile and smaller shot so the label never touches the box. */
-.catalog-tile .bottle-tile { aspect-ratio: 4 / 5.5; }
-.catalog-tile .scent-frame { top: 14px; height: calc(100% - 104px); }
+/* Same hover as the home loop; the name sits under the tile, so the shot fills it. */
+.catalog-tile .bottle-tile { aspect-ratio: 4 / 5; }
+.catalog-tile .scent-frame { top: 14px; height: calc(100% - 28px); }
 
 /* ------------------------------------------------ phones: hero + shelf
    Copy goes above the hero's bottom fade (z-index 4), which covered the buttons. */

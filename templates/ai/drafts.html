@@ -3,7 +3,7 @@
 {% import "_empty.html" as empty %}
 {% block title %}AI Drafts{% endblock %}
 {% block eyebrow %}{{ 'Organization' if session.role == 'Admin' else session.branch_name }}{% endblock %}
-{% block heading %}AI-Proposed Stock Requests{% endblock %}
+{% block heading %}AI Drafts{% endblock %}
 
 {% block head %}
 <style>
@@ -212,10 +212,10 @@
           <tr
             data-search="{{ ((d.branch_name if session.role == 'Admin' else '') ~ ' ' ~ (d.created_by_username or 'Halo') ~ ' ' ~ (d.draft_items|map(attribute='item_name')|join(' ')) ~ ' ' ~ (d.reasoning or d.note or ''))|lower }}">
             <td class="mono text-soft mobile-fold" data-label="When">{{ d.created_at.strftime('%b %d, %Y %I:%M %p') }}</td>
-            {% if session.role == 'Admin' %}<td class="mobile-fold" data-label="Branch">{{ d.branch_name }}</td>{% endif %}
+            {% if session.role == 'Admin' %}<td class="mobile-fold" data-label="Branch">{{ d.branch_name|place }}</td>{% endif %}
             <td data-label="Proposed by" class="mobile-inline-anchor">
               <div class="item-name">{{ d.created_by_username or 'Halo' }}</div>
-              {% if session.role == 'Admin' %}<div class="item-sub">{{ d.branch_name }}</div>{% endif %}
+              {% if session.role == 'Admin' %}<div class="item-sub">{{ d.branch_name|place }}</div>{% endif %}
               <div class="item-sub item-sub-badge">
                 <span class="badge badge-{{ status_class }}">{{ d.status }}</span>
                 <span class="mono">{{ d.created_at.strftime('%b %d') }}</span>

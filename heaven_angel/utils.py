@@ -513,3 +513,30 @@ def parse_receipt_code(raw):
     if not hmac.compare_digest(expected, raw):
         return None
     return sale_id
+
+
+HQ_STORED_NAME, HQ_SHOWN_NAME = "HQ Main Warehouse", "Main Warehouse"
+
+
+def place_name(value):
+    """The head office reads 'Main Warehouse' everywhere people look; the database keeps 'HQ Main Warehouse'."""
+    return value.replace(HQ_STORED_NAME, HQ_SHOWN_NAME) if isinstance(value, str) else value
+
+
+def unit_label(unit):
+    """How a unit reads on screen: the bulk unit is plain mL."""
+    return "mL" if unit == "BULK" else unit
+
+
+def qty_with_ml(bottles, ml):
+    """A quantity that may mix bottles and mL, never added into one number."""
+    bottles, ml = int(bottles or 0), int(ml or 0)
+    if not ml:
+        return str(bottles)
+    return f"{bottles} + {ml:,} mL" if bottles else f"{ml:,} mL"
+
+
+def sku_key(sku):
+    """Sort key for product codes: A1, A2 ... A10, then H1."""
+    code = (sku or "").split("-")[0]
+    return (code[:1], int(code[1:]) if code[1:].isdigit() else 0, sku or "")

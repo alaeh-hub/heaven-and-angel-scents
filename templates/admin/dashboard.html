@@ -40,7 +40,7 @@
   }
   .db-ledger > div:first-child { border-left: 0; padding-left: 0; }
   .db-ledger .stat-label { margin-bottom: var(--space-3xs); }
-  .db-ledger .stat-value { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+  .db-ledger .stat-value { font-size: var(--text-2xl); font-variant-numeric: tabular-nums; }
   .db-ledger .stat-foot { margin-top: var(--space-3xs); }
   .db-pair { display: grid; gap: var(--space-md); margin-bottom: var(--space-lg); align-items: start; }
   .db-pair > * { min-width: 0; }
@@ -74,7 +74,7 @@
     <div class="kpi-spark" data-spark="{{ financials.spark_revenue|tojson|forceescape }}" data-tone="sales"></div>
   </div>
   <div class="db-fig">
-    <div class="kpi-label">Net profit</div>
+    <div class="kpi-label">Gross profit</div>
     <div class="kpi-value {{ 'success' if financials.profit >= 0 else 'danger' }}">{{ financials.profit|compact_peso }}</div>
     <div class="kpi-meta">
       {% if financials.profit_margin is not none %}<span class="kpi-chip kpi-chip-flat">{{ '%.1f'|format(financials.profit_margin) }}% margin</span>{% endif %}
@@ -88,7 +88,7 @@
   <div>
     <div class="stat-label">Branches</div>
     <div class="stat-value">{{ stats.branch_count }}</div>
-    <div class="stat-foot">receiving from Main Branch</div>
+    <div class="stat-foot">receiving from the Main Warehouse</div>
   </div>
   <div>
     <div class="stat-label">Pending requests</div>
@@ -115,12 +115,12 @@
       <a href="{{ url_for('admin.low_stock') }}" class="hint">View all low stock</a>
     </div>
     {% if low_stock %}
-    <div class="table-wrap">
+    <div class="table-wrap table-whole">
       <table class="table-fixed">
         <colgroup>
-          <col style="width:36%">
-          <col style="width:30%">
-          <col style="width:34%">
+          <col style="width:32%">
+          <col style="width:35%">
+          <col style="width:33%">
         </colgroup>
         <thead>
           <tr>
@@ -155,14 +155,14 @@
       <a href="{{ url_for('admin.requests_list') }}" class="hint">View all requests</a>
     </div>
     {% if recent_requests %}
-    <div class="table-wrap">
+    <div class="table-wrap table-whole">
       <table class="table-fixed">
         <colgroup>
+          <col style="width:27%">
+          <col style="width:25%">
+          <col style="width:12%">
+          <col style="width:12%">
           <col style="width:24%">
-          <col style="width:26%">
-          <col style="width:14%">
-          <col style="width:14%">
-          <col style="width:22%">
         </colgroup>
         <thead>
           <tr>
@@ -176,10 +176,10 @@
         <tbody>
           {% for r in recent_requests %}
           <tr>
-            <td data-label="Branch">{{ r.branch_name }}</td>
+            <td data-label="Branch">{{ r.branch_name|place }}</td>
             <td class="mono item-name" data-label="Delivery #">{{ r.delivery_number }}</td>
             <td class="num mono" data-label="Items">{{ r.item_count }}</td>
-            <td class="num mono" data-label="Qty">{{ r.total_qty }}</td>
+            <td class="num mono" data-label="Qty">{{ r.total_qty|qty_ml(r.total_ml) }}</td>
             <td data-label="Status">{{ m.status_badge(r.status) }}</td>
           </tr>
           {% endfor %}
@@ -200,7 +200,7 @@
     </div>
     {% if stock_by_branch %}
     {% set max_stock = stock_by_branch|map(attribute='total_stock')|map('int')|max or 1 %}
-    <div class="table-wrap">
+    <div class="table-wrap table-whole">
       <table class="table-fixed">
         <colgroup>
           <col style="width:30%">
@@ -217,7 +217,7 @@
         <tbody>
           {% for b in stock_by_branch %}
           <tr>
-            <td class="item-name" data-label="Branch">{{ b.branch_name }}</td>
+            <td class="item-name" data-label="Branch">{{ b.branch_name|place }}</td>
             <td data-label="Share">{{ m.fill_bar(b.total_stock|int, max_stock) }}</td>
             <td class="num mono" data-label="Bottles">{{ b.total_stock|int }}</td>
           </tr>
@@ -236,7 +236,7 @@
       <a href="{{ url_for('admin.movement_logs') }}" class="hint">Full ledger</a>
     </div>
     {% if recent_activity %}
-    <div class="table-wrap">
+    <div class="table-wrap table-whole">
       <table class="table-fixed">
         <colgroup>
           <col style="width:18%">
@@ -258,7 +258,7 @@
           {% for a in recent_activity %}
           <tr>
             <td class="mono text-soft mobile-fold" data-label="When">{{ a.created_at.strftime('%b %d') }}</td>
-            <td data-label="Branch">{{ a.branch_name }}</td>
+            <td data-label="Branch">{{ a.branch_name|place }}</td>
             <td data-label="Item">
               <div class="item-name">{{ a.item_name }}</div>
               <div class="item-sub item-sub-badge">

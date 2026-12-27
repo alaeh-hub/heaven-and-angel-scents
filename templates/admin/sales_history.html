@@ -37,7 +37,7 @@
   <a class="tab {{ 'active' if branch_filter == 'all' }}" href="{{ url_for('admin.sales_history') }}">All locations</a>
   {% for b in branches %}
   <a class="tab {{ 'active' if branch_filter == b.branch_id|string }}"
-    href="{{ url_for('admin.sales_history', branch_id=b.branch_id) }}">{{ b.branch_name }}{{ ' (HQ)' if b.is_hq }}</a>
+    href="{{ url_for('admin.sales_history', branch_id=b.branch_id) }}">{{ b.branch_name|place }}</a>
   {% endfor %}
 </div>
 
@@ -51,12 +51,8 @@
   </p>
   {{ flt.filter_bar(url_for('admin.sales_history'), filters, filter_choices, {'branch_id': branch_filter if branch_filter != 'all' else ''}, 'Item, SKU or customer', ', up to 1,000 sales') }}
   {% if sales %}
-  <div data-smart-table data-page-size="15">
+  <div data-smart-table data-search-from-filter data-page-size="15">
     <div class="table-toolbar">
-      <div class="table-search">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="text" class="smart-search-input" placeholder="Search by item, SKU, location or customer…" autocomplete="off">
-      </div>
     </div>
     <div class="table-wrap">
       <table class="smart-table table-fixed table-collapsible">
@@ -72,13 +68,13 @@
           {% for s in sales %}
           <tr data-search="{{ (s.item_name ~ ' ' ~ s.sku ~ ' ' ~ s.branch_name ~ ' ' ~ (s.customer_name or ''))|lower }}">
             <td class="tnum text-soft mobile-fold" data-label="Date">{{ s.sold_at.strftime('%b %d, %Y') }}</td>
-            <td class="mobile-detail" data-label="Location">{{ s.branch_name }}</td>
+            <td class="mobile-detail" data-label="Location">{{ s.branch_name|place }}</td>
             <td data-label="Item" class="mobile-inline-anchor">
               <div class="item-name">{{ s.item_name }}</div>
               <div class="item-sub mono">{{ s.sku }}{% if s.customer_name %}, {{ s.customer_name }}{% endif %}</div>
               <div class="item-sub item-sub-badge">
                 {{ m.sale_type_badge(s.sale_type) }}
-                <span class="tnum">{{ s.sold_at.strftime('%b %d') }}</span> <span>{{ s.branch_name }}</span>
+                <span class="tnum">{{ s.sold_at.strftime('%b %d') }}</span> <span>{{ s.branch_name|place }}</span>
               </div>
             </td>
             <td class="mobile-fold" data-label="Type">{{ m.sale_type_badge(s.sale_type) }}</td>
@@ -90,7 +86,7 @@
                 {{ m.receipt_button(s, 'admin.sale_receipt') }}
                 <button type="button" class="btn btn-ghost btn-sm btn-icon void-sale-btn" data-tip="Void" aria-label="Void"
                   data-url="{{ url_for('admin.void_sale_route', sale_id=s.sale_id) }}"
-                  data-label="{{ s.sale_type }} of {{ s.qty_sold }}{{ ' mL' if s.unit == 'BULK' }} × {{ s.item_name }} ({{ s.branch_name }}, {{ s.sold_at.strftime('%b %d') }})">{{ m.row_icon('void') }}<span class="btn-icon-label">Void</span></button>
+                  data-label="{{ s.sale_type }} of {{ s.qty_sold }}{{ ' mL' if s.unit == 'BULK' }} × {{ s.item_name }} ({{ s.branch_name|place }}, {{ s.sold_at.strftime('%b %d') }})">{{ m.row_icon('void') }}<span class="btn-icon-label">Void</span></button>
               </div>
             </td>
             <td data-label="" class="mobile-toggle-row">
@@ -137,7 +133,7 @@
         {% for v in voids %}
         <tr>
           <td class="tnum text-soft" data-label="Voided">{{ v.voided_at.strftime('%b %d, %Y') }}</td>
-          <td data-label="Location">{{ v.branch_name }}</td>
+          <td data-label="Location">{{ v.branch_name|place }}</td>
           <td data-label="Item">
             <div class="item-name">{{ v.item_name }}</div>
             <div class="item-sub tnum">{{ v.qty_sold }}{{ ' mL' if v.unit == 'BULK' }}, sold {{ v.sold_at.strftime('%b %d') if v.sold_at else 'date unknown' }}</div>

@@ -9,8 +9,8 @@
 {% block head %}
 <style>
   /* Hallmark · checked: 2026-10-29 · shape: app screen · genre: modern-minimal (inferred) · built: the project · redesign: full · v2.0.0 */
-  .pg-note { margin: 0; padding: 0 var(--space-lg) var(--space-sm); font-size: 0.8125rem; color: var(--ink-faint); max-width: 60rem; }
-  .al-details { font-size: 0.8125rem; }
+  .pg-note { margin: 0; padding: 0 var(--space-lg) var(--space-sm); font-size: var(--text-xs); color: var(--ink-faint); max-width: 60rem; }
+  .al-details { font-size: var(--text-xs); }
   .al-pager { display: flex; justify-content: space-between; padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--border); }
 
   /* Fixed column widths, desktop table layout only: below 680px the
@@ -46,12 +46,8 @@
   </p>
   {{ flt.filter_bar(url_for('admin.audit_log'), filters, [], {}, 'Who, action or target', ', up to 300 per page') }}
   {% if logs %}
-  <div data-smart-table data-page-size="15">
+  <div data-smart-table data-search-from-filter data-page-size="15">
     <div class="table-toolbar">
-      <div class="table-search">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="text" class="smart-search-input" placeholder="Search by admin, action, or target…" autocomplete="off">
-      </div>
     </div>
     <div class="table-wrap">
       <table class="smart-table table-fixed al-table">

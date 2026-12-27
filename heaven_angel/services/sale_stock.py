@@ -101,8 +101,7 @@ def apply_sale_stock(cur, *, sale_id, branch_id, product, qty, sale_type, notes,
     if sale_type == "Refill" or product["unit"] == "BULK":
         # Bulk sale or Refill: no bottle moves, the scent's bulk batches pay.
         if branch_id != HQ_BRANCH_ID:
-            raise TransactionAborted(
-                "Bulk sales and refills are only recorded at HQ — branches don't hold bulk stock.")
+            raise TransactionAborted("Bulk sales and refills are only recorded at HQ.")
         take_bulk_from_batches(
             cur, sale_id=sale_id, base_code=base_code_of(product), scent_name=product["item_name"],
             ml=bulk_ml_needed(product, qty))
@@ -161,7 +160,7 @@ def void_sale(cur, *, sale_id, reason, user_id, username, branch_id=None, today_
     for use in batch_usage:
         cur.execute(
             """UPDATE bulk_batches
-               SET remaining_ml = LEAST(total_volume_ml, remaining_ml + %s) WHERE batch_id = %s""",
+               SET remaining_ml = LEAST(total_volume_ml + moved_ml, remaining_ml + %s) WHERE batch_id = %s""",
             (use["ml"], use["batch_id"]),
         )
 

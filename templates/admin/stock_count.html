@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{# Stock Count: correct a stock number to match the physical count #}
+{# Manual Count: type what was counted for a whole tab and save once #}
 {% import "_empty.html" as empty %}
-{% block title %}Stock Count{% endblock %}
-{% block heading %}Stock Count{% endblock %}
+{% block title %}Manual Count{% endblock %}
+{% block heading %}Manual Count{% endblock %}
 
 {% block head %}
 <style>
@@ -12,7 +12,15 @@
   .sc-locations { padding: 0 var(--space-lg); }
   .sc-locations .tabs { margin-bottom: var(--space-md); }
   .tnum { font-variant-numeric: tabular-nums; }
-  .sc-help { font-size: var(--text-xs); color: var(--ink-faint); margin: var(--space-3xs) 0 0; }
+  .mc-card { width: min(72rem, 100%); display: flex; flex-direction: column; }
+  .mc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); column-gap: var(--space-lg);
+             max-height: 55vh; overflow-y: auto; margin-bottom: var(--space-md); }
+  .mc-row { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-2xs) 0; border-bottom: 1px solid var(--line); }
+  .mc-row[hidden] { display: none; }
+  .mc-name { flex: 1; min-width: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+  .mc-name small { display: block; color: var(--ink-faint); font-size: var(--text-xs); }
+  .mc-row input { width: 7rem; flex: none; text-align: right; }
+  @media (max-width: 640px) { .mc-list { max-height: 42vh; } }
 </style>
 {% endblock %}
 
@@ -26,7 +34,7 @@
 <div class="card mt-16">
   <div class="card-header">
     <h2>{{ kinds[kind] }}</h2>
-    <span class="hint">Set the number to what you counted</span>
+    {% if rows %}<button type="button" class="btn btn-accent btn-sm" data-call="openManualCount">Count all</button>{% endif %}
   </div>
   <p class="sc-note">Changes the stock number only. Costs, prices and capital stay as they are. Every change is logged.</p>
   {% if kind == 'bottle' %}
@@ -34,7 +42,7 @@
     <div class="tabs">
       <a class="tab {{ 'active' if not branch_filter }}" href="{{ url_for('admin.stock_count', kind='bottle') }}">All locations</a>
       {% for b in branches %}
-      <a class="tab {{ 'active' if branch_filter == b.branch_id|string }}" href="{{ url_for('admin.stock_count', kind='bottle', branch_id=b.branch_id) }}">{{ b.branch_name }}{{ ' (HQ)' if b.is_hq }}</a>
+      <a class="tab {{ 'active' if branch_filter == b.branch_id|string }}" href="{{ url_for('admin.stock_count', kind='bottle', branch_id=b.branch_id) }}">{{ b.branch_name|place }}</a>
       {% endfor %}
     </div>
   </div>
@@ -44,16 +52,16 @@
     <div class="table-toolbar">
       <div class="table-search">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="text" class="smart-search-input" placeholder="Search by name or SKU…" autocomplete="off">
+        <input type="text" class="smart-search-input" placeholder="Search by name or SKU…" aria-label="Search by name or SKU" autocomplete="off">
       </div>
     </div>
     <div class="table-wrap">
       <table class="smart-table table-fixed">
         <colgroup>
-          <col style="width:44%"><col style="width:20%"><col style="width:18%"><col style="width:18%">
+          <col style="width:55%"><col style="width:25%"><col style="width:20%">
         </colgroup>
         <thead>
-          <tr><th>Item</th><th>{{ 'Location' if kind == 'bottle' else '' }}</th><th class="num">In system</th><th></th></tr>
+          <tr><th>Item</th><th>{{ 'Location' if kind == 'bottle' else '' }}</th><th class="num">In system</th></tr>
         </thead>
         <tbody>
           {% for r in rows %}
@@ -62,16 +70,8 @@
               <div class="item-name">{{ r.name }}</div>
               {% if r.ref_sku %}<div class="item-sub mono">{{ r.ref_sku }}</div>{% endif %}
             </td>
-            <td class="text-soft" data-label="Location">{{ r.branch_name or '' }}</td>
+            <td class="text-soft" data-label="Location">{{ (r.branch_name or '')|place }}</td>
             <td class="num tnum" data-label="In system">{{ r.qty|round(3)|string|replace('.000','') }} {{ r.unit }}</td>
-            <td class="num" data-label="">
-              <button type="button" class="btn btn-ghost btn-sm" data-call="openStockCount"
-                data-kind="{{ kind }}" data-name="{{ r.name }}{{ ' · ' ~ r.branch_name if r.branch_name }}"
-                data-qty="{{ r.qty|round(3)|string|replace('.000','') }}" data-unit="{{ r.unit }}"
-                data-branch-id="{{ r.branch_id or '' }}" data-sku="{{ r.ref_sku or '' }}"
-                data-id="{{ r.ref_id or '' }}" data-code="{{ r.ref_code or '' }}"
-                data-max="{{ r.max_qty|round(3)|string|replace('.000','') if r.max_qty else '' }}">Count</button>
-            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -89,30 +89,36 @@
   {% endif %}
 </div>
 
-<div id="stockCountOverlay" class="pg-overlay">
-  <div class="card card-pad dlg-w-460">
-    <h2 class="pg-h">Set counted stock</h2>
-    <p class="text-faint pg-note" id="scName"></p>
-    <form method="POST" action="{{ url_for('admin.stock_count_adjust') }}" id="scForm"
-      data-confirm-dialog="Change the stock number?" data-confirm-ok="Save count">
+<div id="manualCountOverlay" class="pg-overlay">
+  <div class="card card-pad mc-card">
+    <h2 class="pg-h">Manual count: {{ kinds[kind]|lower }}</h2>
+    <p class="text-faint pg-note">Type only what you counted. Empty boxes stay as they are.</p>
+    <form method="POST" action="{{ url_for('admin.stock_count_adjust') }}" id="mcForm">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="hidden" name="kind" id="scKind">
-      <input type="hidden" name="branch_id" id="scBranch">
-      <input type="hidden" name="sku" id="scSku">
-      <input type="hidden" name="id" id="scId">
-      <input type="hidden" name="code" id="scCode">
+      <input type="hidden" name="kind" value="{{ kind }}">
       <input type="hidden" name="return_branch" value="{{ branch_filter }}">
       <div class="field">
-        <label for="scCounted">Counted <span id="scUnit"></span></label>
-        <input type="number" name="counted" id="scCounted" min="0" step="any" required>
-        <p class="sc-help" id="scNow"></p>
+        <input type="search" id="mcSearch" placeholder="Search by name or SKU…" aria-label="Search the count list" autocomplete="off">
+      </div>
+      <div class="mc-list">
+        {% for r in rows %}
+        {% set now = r.qty|round(3)|string|replace('.000','') %}
+        {% set key = (r.branch_id ~ '|' ~ r.ref_sku) if kind == 'bottle' else (r.ref_code if kind == 'oil' else r.ref_id) %}
+        <label class="mc-row" data-search="{{ (r.name ~ ' ' ~ (r.ref_sku or '') ~ ' ' ~ (r.branch_name or ''))|lower }}">
+          <span class="mc-name">{{ r.name }}<small>{% if r.ref_sku %}{{ r.ref_sku }}, {{ r.branch_name|place }}: {% endif %}{{ now }} {{ r.unit }} in system</small></span>
+          <input type="hidden" name="key" value="{{ key }}">
+          <input type="hidden" name="label" value="{{ r.name }}">
+          <input type="number" name="counted" min="0" step="{{ '1' if kind == 'bottle' else 'any' }}" placeholder="{{ now }}"
+            {% if r.max_qty %}max="{{ r.max_qty|round(3)|string|replace('.000','') }}"{% endif %}>
+        </label>
+        {% endfor %}
       </div>
       <div class="field">
-        <label for="scReason">Reason</label>
-        <input type="text" name="reason" id="scReason" maxlength="150" required placeholder="Physical count, broken bottle…">
+        <label for="mcReason">Reason</label>
+        <input type="text" name="reason" id="mcReason" maxlength="150" required placeholder="Physical count, broken bottle…">
       </div>
       <div class="pg-actions">
-        <button type="button" class="btn btn-ghost" id="scCancel">Cancel</button>
+        <button type="button" class="btn btn-ghost" id="mcCancel">Cancel</button>
         <button type="submit" class="btn btn-accent">Save count</button>
       </div>
     </form>
@@ -123,29 +129,43 @@
 {% block scripts %}
 <script nonce="{{ csp_nonce() }}">
   (function () {
-    var overlay = document.getElementById('stockCountOverlay');
-    if (!overlay) return;
-    var counted = document.getElementById('scCounted');
-    window.openStockCount = function (btn) {
-      var d = btn.dataset;
-      document.getElementById('scName').textContent = d.name;
-      document.getElementById('scKind').value = d.kind;
-      document.getElementById('scBranch').value = d.branchId;
-      document.getElementById('scSku').value = d.sku;
-      document.getElementById('scId').value = d.id;
-      document.getElementById('scCode').value = d.code;
-      document.getElementById('scUnit').textContent = '(' + d.unit + ')';
-      document.getElementById('scNow').textContent = 'The system says ' + d.qty + ' ' + d.unit + (d.max ? '; the batch held ' + d.max + ' mL at most.' : '.');
-      counted.step = d.kind === 'bottle' ? '1' : 'any';
-      if (d.max) counted.max = d.max; else counted.removeAttribute('max');
-      counted.value = d.qty;
-      document.getElementById('scReason').value = '';
+    var overlay = document.getElementById('manualCountOverlay');
+    var search = document.getElementById('mcSearch');
+    window.openManualCount = function () {
+      filter();
       openOverlay(overlay);
-      counted.focus();
-      counted.select();
+      search.focus();
     };
-    document.getElementById('scCancel').addEventListener('click', function () { closeOverlay(overlay); });
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeOverlay(overlay); });
+    // Hide the rows that don't match what was typed.
+    function filter() {
+      var q = search.value.trim().toLowerCase();
+      overlay.querySelectorAll('.mc-row').forEach(function (row) { row.hidden = row.dataset.search.indexOf(q) === -1; });
+    }
+    search.addEventListener('input', filter);
+    // What was typed is kept until a save works, so a refused save loses nothing.
+    var form = document.getElementById('mcForm');
+    var saved = 'manualCount:{{ kind }}:{{ branch_filter }}';
+    var keys = form.querySelectorAll('[name=key]');
+    var boxes = form.querySelectorAll('[name=counted]');
+    var reason = document.getElementById('mcReason');
+    form.addEventListener('submit', function () {
+      var typed = {};
+      boxes.forEach(function (box, i) { if (box.value) typed[keys[i].value] = box.value; });
+      sessionStorage.setItem(saved, JSON.stringify({ typed: typed, reason: reason.value }));
+    });
+    if (new URLSearchParams(location.search).has('retry')) {
+      var back = JSON.parse(sessionStorage.getItem(saved) || 'null');
+      if (back) {
+        boxes.forEach(function (box, i) { box.value = back.typed[keys[i].value] || ''; });
+        reason.value = back.reason;
+        window.openManualCount();
+      }
+    } else {
+      sessionStorage.removeItem(saved);
+    }
+    // Enter in the search box must not save.
+    search.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    document.getElementById('mcCancel').addEventListener('click', function () { closeOverlay(overlay); });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && overlay.style.display !== 'none') closeOverlay(overlay);
     });

@@ -26,6 +26,15 @@ DISCREPANCY_UNITS_SQL = (
 )
 
 
+# In totals an mL line counts once: mL can't be added to bottles.
+DISCREPANCY_COUNT_SQL = f"(CASE WHEN RIGHT(sml.sku, 5) = '-BULK' THEN 1 ELSE {DISCREPANCY_UNITS_SQL} END)"
+
+
+def sku_order(column):
+    """ORDER BY for product codes: A1, A2 ... A10, then H1 (by number, not as text)."""
+    return f"LEFT({column}, 1), CAST(SUBSTRING({column}, 2) AS UNSIGNED), {column}"
+
+
 MAX_ROWS = 1000
 
 

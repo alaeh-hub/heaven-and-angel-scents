@@ -37,7 +37,7 @@
   <a class="tab {{ 'active' if branch_filter == 'all' }}" href="{{ url_for('admin.credit_purchases') }}">All locations</a>
   {% for b in branches %}
   <a class="tab {{ 'active' if branch_filter == b.branch_id|string }}"
-    href="{{ url_for('admin.credit_purchases', branch_id=b.branch_id) }}">{{ b.branch_name }}{{ ' (HQ)' if b.is_hq }}</a>
+    href="{{ url_for('admin.credit_purchases', branch_id=b.branch_id) }}">{{ b.branch_name|place }}</a>
   {% endfor %}
 </div>
 
@@ -69,7 +69,7 @@
     <div class="table-toolbar">
       <div class="table-search">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="text" class="smart-search-input" placeholder="Search by name or branch…" autocomplete="off">
+        <input type="text" class="smart-search-input" placeholder="Search by name or branch…" aria-label="Search by name or branch" autocomplete="off">
       </div>
     </div>
     <div class="table-wrap">
@@ -95,14 +95,14 @@
           <tr data-search="{{ (r.buyer_name or '')|lower }} {{ r.branch_name|lower }}">
             <td class="cp-rank text-faint" data-label="Rank">#{{ loop.index }}</td>
             <td class="item-name" data-label="Name">{{ r.buyer_name or 'No name' }}</td>
-            <td data-label="Branch">{{ r.branch_name }}</td>
+            <td data-label="Branch">{{ r.branch_name|place }}</td>
             <td class="num" data-label="Transactions">{{ r.transaction_count }}</td>
             <td class="num" data-label="Units">{{ m.qty_split(r.total_units, r.total_bulk_ml) }}</td>
             <td class="num" data-label="Total owed">{{ r.total_amount|peso }}</td>
             <td class="tnum text-soft" data-label="Owed since">{{ r.oldest_at.strftime('%b %d, %Y') }}<br><span class="text-faint" style="font-size:var(--text-xs);">{{ 'today' if r.days_owed == 0 else r.days_owed ~ ' days' }}</span></td>
             <td class="num" data-label="Action">
               <form method="POST" action="{{ url_for('admin.settle_credit_buyer') }}" class="m-0" data-no-soft-submit data-bulk-form
-                data-confirm-dialog="Mark as paid?" data-confirm-detail="{{ (r.buyer_name or 'No name') }} paid {{ r.total_amount|peso }} at {{ r.branch_name }}." data-confirm-ok="Mark paid">
+                data-confirm-dialog="Mark as paid?" data-confirm-detail="{{ (r.buyer_name or 'No name') }} paid {{ r.total_amount|peso }} at {{ r.branch_name|place }}." data-confirm-ok="Mark paid">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="branch_id" value="{{ r.branch_id }}">
                 <input type="hidden" name="buyer" value="{{ r.buyer_name or '' }}">

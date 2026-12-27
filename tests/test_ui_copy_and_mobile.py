@@ -1,5 +1,5 @@
 """Phone/tablet guards: helper text stays short, empty states stay centred, and Halo has a
-close button on phones and no floating button on its full page.
+close button on phones and no floating button anywhere.
 
 The text check reads templates (no database): a visible text block this long should be one short sentence.
 """
@@ -67,8 +67,8 @@ def test_halo_has_a_close_button_for_phones():
     base = (ROOT / "templates" / "base.html").read_text(encoding="utf-8")
     assert 'id="haloClose"' in base
     shell = (ROOT / "static" / "css" / "shell.css").read_text(encoding="utf-8")
-    assert "body:has(.chat-back) .halo-widget" in shell          # no floating button on the full chat page
-    assert ".halo-widget.open .halo-fab" in shell                # hidden while the full-screen panel is open
+    assert "body:has(.chat-back) .halo-widget" in shell          # no second chat on the full chat page
+    assert "halo-fab" not in base + shell                        # nothing floats over the page any more
 
 
 # ---- fixes from the second phone pass -------------------------------------------------------
