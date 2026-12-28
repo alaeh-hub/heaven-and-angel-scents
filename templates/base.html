@@ -487,7 +487,7 @@
                     </svg>
                     <span class="nav-text">Dashboard</span>
                 </a>
-                <a class="nav-link has-subs {{ 'active' if request.endpoint in ('branch.inventory', 'branch.movement_logs', 'branch.discrepancies') }}" {% if request.endpoint in ('branch.inventory', 'branch.movement_logs', 'branch.discrepancies') %}aria-current="true"{% endif %}
+                <a class="nav-link has-subs {{ 'active' if request.endpoint in ('branch.inventory', 'branch.movement_logs', 'branch.discrepancies', 'branch.stock_count') }}" {% if request.endpoint in ('branch.inventory', 'branch.movement_logs', 'branch.discrepancies', 'branch.stock_count') %}aria-current="true"{% endif %}
                     href="{{ url_for('branch.inventory') }}">
                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path d="M20.5 7.3 12 12l-8.5-4.7M12 12v9M3.5 7.3V16.7L12 21l8.5-4.3V7.3L12 3z" />
@@ -515,6 +515,13 @@
                             d="M12 9v4M12 17h.01M10.3 3.9 2.5 17a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
                     </svg>
                     <span class="nav-text">Discrepancies</span>
+                </a>
+                <a class="nav-link nav-sub {{ 'active' if request.endpoint == 'branch.stock_count' }}" {% if request.endpoint == 'branch.stock_count' %}aria-current="page"{% endif %}
+                    href="{{ url_for('branch.stock_count') }}">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M4 7h16M4 12h10M4 17h6M17 14l2 2 3-4" />
+                    </svg>
+                    <span class="nav-text">Manual Count</span>
                 </a>
             </nav>
             <nav class="nav-group" aria-label="Supply Chain">
@@ -865,7 +872,7 @@
                 ] %}
                 {% else %}
                 {% set subnav_groups = [
-                    [('My Inventory', 'branch.inventory', ()), ('Inventory Log', 'branch.movement_logs', ()), ('Discrepancies', 'branch.discrepancies', ())],
+                    [('My Inventory', 'branch.inventory', ()), ('Inventory Log', 'branch.movement_logs', ()), ('Discrepancies', 'branch.discrepancies', ()), ('Manual Count', 'branch.stock_count', ())],
                     [('Request', 'branch.request_stock', ()), ('History', 'branch.requests_list', ())],
                     [('Sales History', 'branch.sales_history', ()), ('Customers', 'branch.customers', ()), ('Credit Purchases', 'branch.credit_purchases', ())],
                 ] %}
@@ -1203,7 +1210,7 @@
     {% else %}
     {% set m_tabs = [
         ('Home', 'branch.dashboard', ('branch.dashboard',), 'M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'),
-        ('Stock', 'branch.inventory', ('branch.inventory', 'branch.movement_logs', 'branch.discrepancies', 'branch.receive_stock'), 'M3.5 8 12 4l8.5 4v8L12 20l-8.5-4zM3.5 8 12 12m8.5-4L12 12m0 8v-8'),
+        ('Stock', 'branch.inventory', ('branch.inventory', 'branch.movement_logs', 'branch.discrepancies', 'branch.receive_stock', 'branch.stock_count'), 'M3.5 8 12 4l8.5 4v8L12 20l-8.5-4zM3.5 8 12 12m8.5-4L12 12m0 8v-8'),
         ('Sell', 'branch.record_sale', ('branch.record_sale',), 'M4 5h2l2 10h9l2-7H7M10 19.5h.01M17 19.5h.01'),
         ('Orders', 'branch.requests_list', ('branch.requests_list', 'branch.request_stock'), 'M7 4h10a1 1 0 0 1 1 1v15l-3-2-3 2-3-2-3 2V5a1 1 0 0 1 1-1zM9 9h6M9 12.5h4'),
     ] %}

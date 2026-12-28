@@ -30,6 +30,7 @@ def report_products(filters, branch_scope):
         f"""SELECT p.sku, p.item_name, p.variant, p.unit, p.price,
                    COALESCE(SUM(bi.stock_qty), 0) AS total_stock
             FROM products p LEFT JOIN branch_inventory bi ON p.sku = bi.sku
+                 AND bi.branch_id IN (SELECT branch_id FROM branches WHERE is_hq = TRUE)
             WHERE 1=1 {where}
             GROUP BY p.sku ORDER BY {sku_order('p.sku')} LIMIT {MAX_ROWS}""",
         tuple(params),
@@ -41,7 +42,7 @@ def report_products(filters, branch_scope):
         ("sku", "SKU", "str"), ("item_name", "Item",
                                 "str"), ("variant", "Variant", "badge:variant"),
         ("unit", "Unit", "str"), ("price", "HQ Price", "money"),
-        ("total_stock", "Total Stock (all branches)", "int"),
+        ("total_stock", "HQ Stock", "int"),
     ]
     return columns, rows, len(rows) == MAX_ROWS, "Snapshot as of now"
 
@@ -530,7 +531,8 @@ def report_bulk_batches(filters, branch_scope):
         r["batch_code"] = r["batch_code"] or "—"
         r["total_volume_ml"] = float(r["total_volume_ml"])
         r["remaining_ml"] = float(r["remaining_ml"])
-        r["used_ml"] = r["total_volume_ml"] + float(r["moved_ml"]) - r["remaining_ml"]
+        r["moved_ml"] = float(r["moved_ml"])
+        r["used_ml"] = r["total_volume_ml"] + r["moved_ml"] - r["remaining_ml"]
         r["total_cost"] = float(r["total_cost"])
         r["cost_per_ml"] = float(r["cost_per_ml"])
         r["chemist_cost"] = float(r["chemist_cost"] or 0)
@@ -551,6 +553,7 @@ def report_bulk_batches(filters, branch_scope):
         ("size_entered", "Size", "str"),
         ("materials_used", "Materials Used", "str"),
         ("total_volume_ml", "Volume (mL)", "num"),
+        ("moved_ml", "Combined (mL)", "num"),
         ("used_ml", "Bottled (mL)", "num"),
         ("remaining_ml", "Remaining (mL)", "num"),
         ("bottles_left", "Bottles Left", "str"),

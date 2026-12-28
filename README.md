@@ -35,7 +35,7 @@ This repository is an active operational application. The system currently inclu
 - Helpful empty states on every table, chart and list, and forms whose live notes never make the layout jump
 - Bulk sales import/export via Excel, with the same stock and validation rules as manual entry, and an optional Receipt column to group rows into one receipt
 - One-click helpers: **Mark paid** on Credit Purchases (with how long each buyer has owed), **Fill from low stock** and **Repeat last request** on Request Stock, **Repeat** on a formula batch, and a low-stock alert level for raw materials
-- A **Manual Count** page (HQ) to set a wrong stock number to the physical count: bottles, materials, scent oils and bulk batches, stock only, logged
+- A **Manual Count** page to set a wrong stock number to the physical count, stock only, logged: HQ counts the warehouse (bottles, materials, scent oils, bulk batches), each branch counts its own bottles
 - Date, payment, type and text filters (kept in the link) on Sales History, the Inventory Log and the Admin Log; the top-bar search (Ctrl K) also finds products, customers and receipt numbers
 - Customer phone numbers and notes (HQ only; also in the Customers report and Halo for admins), and a "not back in 30/60/90 days" list for follow-ups
 - An optional **daily summary email** (Settings > Backup): an HTML email with yesterday's sales, comparisons, top and slowest products, low-stock items and credit by name, gross profit and stock value on hand (HQ only), scent oils below one batch, the logo, voids and open items with buttons; section toggles, extra recipients, a branch-only copy per branch manager, and optional Monday (last week) and 1st-of-month (last month) versions
@@ -98,7 +98,7 @@ The app is a single Flask application with several route blueprints, a shared da
 | `heaven_angel/services/backup.py` | Consistent database snapshots, backup archives, and validated in-app restore |
 | `heaven_angel/services/backup_jobs.py` | Backup reminders, schedule tracking, and optional automatic email backups |
 | `heaven_angel/services/list_filters.py`, `sale_filters.py`, `movement_filters.py` | URL filters shared by the long list pages (`templates/_filters.html` draws the bar) |
-| `heaven_angel/services/stock_count.py`, `routes/admin/stock_count.py` | The Manual Count page: set one stock number to the counted value (stock only, never money) |
+| `heaven_angel/services/stock_count.py`, `routes/manual_count.py`, `routes/admin/stock_count.py`, `routes/branch/stock_count.py` | The Manual Count page: set one stock number to the counted value (stock only, never money) |
 | `heaven_angel/services/daily_digest.py`, `routes/admin/digest.py` | The daily, weekly and monthly summary emails (HTML + text, per-branch copies): content, scheduler thread, and the Settings controls |
 | `heaven_angel/routes/quick_search.py` | Record search behind the top-bar search: products, customers, receipt numbers (scoped by role and branch) |
 | `heaven_angel/services/receipts.py` | PDF sale receipt generation, including the signed QR verification code. An order of several scents is printed as one page per slip, 10 products to a slip, each page as tall as its content |

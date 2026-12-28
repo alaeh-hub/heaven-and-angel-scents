@@ -57,7 +57,7 @@ A Branch user must never see another branch's data or HQ-only data (reports, AI 
 
 ## Manual counts
 - One save covers every item typed on the tab; empty boxes are left alone, and it is all or nothing.
-- The Manual Count page (HQ only) sets a stock number to what was counted: bottles, materials, scent oils, bulk batches. It changes stock only, never costs or capital. A bottle count writes an ADJUSTMENT to the Inventory Log dated now.
+- The Manual Count page sets a stock number to what was counted. Each location counts only its own: HQ the warehouse (bottles, materials, scent oils, bulk batches), a branch its own bottles. HQ cannot change a branch's count. It changes stock only, never costs or capital. A bottle count writes an ADJUSTMENT to the Inventory Log dated now.
 
 ## Packages and partners
 - Packages are bundles sold to **Distributor** or **Reseller** partners at wholesale price (scope Distributor, Reseller, or Both). Only **Closed** package sales count in package revenue.

@@ -100,6 +100,14 @@
     .prod-table tbody tr:hover .product-thumb,
     .prod-table tbody tr:hover .product-thumb-empty { transform: none; }
   }
+  /* A fixed width: the search box must not move when a longer or shorter location is picked. */
+  .prod-location { width: 11.75rem; }
+  /* Room for both filters and Columns on one line: the search box gives way first. */
+  @media (min-width: 681px) {
+    .prod-location ~ .table-filter { min-width: 7rem; width: 7rem; }
+    .table-toolbar:has(.prod-location) .table-search { flex: 1 1 8rem; min-width: 8rem; }
+  }
+  @media (max-width: 680px) { .prod-location { width: auto; } }
 </style>
 {% endblock %}
 
@@ -131,6 +139,14 @@
           </svg>
           <input type="text" class="smart-search-input" placeholder="Search by name or SKU…" aria-label="Search by name or SKU" autocomplete="off">
         </div>
+        <div class="table-filter prod-location">
+          <select id="stockLocation" aria-label="Stock of which location">
+            {% for b in branches %}
+            <option value="{{ b.branch_id }}" {{ 'selected' if location == b.branch_id|string }}>{{ b.branch_name|place }}</option>
+            {% endfor %}
+            <option value="all" {{ 'selected' if location == 'all' }}>All locations</option>
+          </select>
+        </div>
         <div class="table-filter">
           <select class="smart-filter-select" data-filter-key="unit">
             <option value="">All units</option>
@@ -152,7 +168,7 @@
               <th>Variant</th>
               <th>Unit</th>
               <th class="num">Price</th>
-              <th class="num">Total stock</th>
+              <th class="num">Stock</th>
               <th></th>
             </tr>
           </thead>
@@ -179,7 +195,7 @@
               <td class="mobile-fold" data-label="Variant">{{ m.variant_badge(p.variant) }}</td>
               <td class="mono text-soft mobile-fold" data-label="Unit" data-nowrap>{{ p.unit }}</td>
               <td class="num mono" data-label="Price">{{ p.price|peso }}</td>
-              <td class="num mono" data-label="Total stock">{{ p.total_stock }}</td>
+              <td class="num mono" data-label="Stock" data-stock='{{ p.stock_by|tojson }}'>{{ p.stock }}</td>
               <td data-label="" class="mobile-inline-action">
                 <button type="button" class="btn btn-ghost btn-sm btn-icon" data-tip="Edit" aria-label="Edit" data-call="openEditProduct" data-row-primary
                   data-sku="{{ p.sku }}" data-item-name="{{ p.item_name }}" data-variant="{{ p.variant }}"
@@ -422,7 +438,7 @@
   })();
 
   // Catalog table polish: rows stagger in (via Motion) instead of just
-  // appearing, and "Total stock" counts up from 0 (via anime.js) the
+  // appearing, and "Stock" counts up from 0 (via anime.js) the
   // same way dashboard stat tiles already do — see initStatCountUp() in
   // main.js, which this mirrors but scoped to .prod-table only (that
   // shared function targets .stat-value, not table cells). Re-staggers
@@ -459,13 +475,13 @@
       if (!window.anime || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       // Same on a phone: no per-cell count-up (it rewrote 30 table cells every frame).
       if (window.matchMedia('(max-width: 760px)').matches) return;
-      document.querySelectorAll('.prod-table td[data-label="Total stock"]').forEach(function (el) {
+      document.querySelectorAll('.prod-table td[data-label="Stock"]').forEach(function (el) {
         var raw = el.textContent.trim();
         if (!/^\d+$/.test(raw)) return;
         var target = parseInt(raw, 10);
         if (!target) return;
         var counter = { val: 0 };
-        window.anime.animate(counter, {
+        el._count = window.anime.animate(counter, {
           val: target,
           duration: 700,
           ease: 'outExpo',
@@ -503,6 +519,39 @@
     } else {
       initialReveal();
     }
+
+    // Picking a location swaps the numbers in place: they count from the old value to the new one
+    // while the rows ease in, and the address keeps the choice for a refresh.
+    var locationSelect = document.getElementById('stockLocation');
+    function showLocation() {
+      var key = locationSelect.value;
+      var still = window.matchMedia('(prefers-reduced-motion: reduce), (max-width: 760px)').matches;
+      tbody.querySelectorAll('td[data-stock]').forEach(function (cell) {
+        var target = JSON.parse(cell.dataset.stock)[key] || 0;
+        var from = parseInt(cell.textContent, 10) || 0;
+        if (cell._count) cell._count.pause();
+        if (still || !window.anime || from === target || cell.parentNode.style.display === 'none') {
+          cell.textContent = String(target);
+          return;
+        }
+        var counter = { val: from };
+        cell._count = window.anime.animate(counter, {
+          val: target,
+          duration: 500,
+          ease: 'outCubic',
+          onUpdate: function () { cell.textContent = String(Math.round(counter.val)); },
+          onComplete: function () { cell.textContent = String(target); },
+        });
+      });
+      if (!still && window.Motion) {
+        var cells = visibleRows().map(function (row) { return row.querySelector('td[data-stock]'); }).filter(Boolean);
+        window.Motion.animate(cells, { opacity: [0.25, 1] }, { duration: 0.35, delay: window.Motion.stagger(0.025) });
+      }
+      var url = new URL(window.location.href);
+      url.searchParams.set('location', key);
+      window.history.replaceState(window.history.state, '', url);
+    }
+    if (locationSelect) locationSelect.addEventListener('change', showLocation);
 
     var restaggerTimer = null;
     container.addEventListener('input', function (e) {

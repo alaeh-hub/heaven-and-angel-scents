@@ -152,6 +152,31 @@ def test_stock_count_is_admin_only(client, sql):
     assert client.post("/admin/stock-count/adjust", data={"kind": "bottle"}).status_code == 403
 
 
+def test_each_location_counts_only_its_own_bottles(client, sql):
+    """HQ cannot change a branch's bottles; the branch counts its own and nobody else's."""
+    sku = make_product(sql, price="50.00")
+    make_inventory(sql, HQ, sku, stock_qty=10)
+    _admin(client, sql)
+    branch_id = make_branch(sql)
+    make_inventory(sql, branch_id, sku, stock_qty=15)
+
+    client.post("/admin/stock-count/adjust", data={
+        "kind": "bottle", "key": f"{branch_id}|{sku}", "counted": "1", "reason": "Physical count"})
+    assert get_inventory_qty(sql, branch_id, sku) == 15
+
+    client.post("/logout")
+    user = make_user(sql, role="Branch", branch_id=branch_id)
+    login(client, user["username"], user["password"], "Branch")
+    page = client.get("/branch/stock-count").get_data(as_text=True)
+    assert "15 pcs in system" in page and "10 pcs in system" not in page
+    client.post("/branch/stock-count/adjust", data={
+        "kind": "bottle", "key": f"{HQ}|{sku}", "counted": "1", "reason": "Physical count"})
+    client.post("/branch/stock-count/adjust", data={
+        "kind": "bottle", "key": f"{branch_id}|{sku}", "counted": "12", "reason": "Physical count"})
+    assert get_inventory_qty(sql, HQ, sku) == 10
+    assert get_inventory_qty(sql, branch_id, sku) == 12
+
+
 def test_manual_count_saves_many_items_at_once_or_none(client, sql):
     """Empty boxes are left alone; one bad number saves nothing."""
     _admin(client, sql)

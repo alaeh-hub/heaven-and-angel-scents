@@ -321,6 +321,12 @@ function enhanceSelect(select) {
         position();
         const activeEl = optionElFor(activeIndex);
         if (activeEl && activeEl.scrollIntoView) activeEl.scrollIntoView({ block: 'nearest' });
+        // Short lists ease in one option after another. Opacity only: nothing moves or resizes.
+        const items = optionEls();
+        if (window.Motion && items.length <= 12 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            window.Motion.animate(Array.from(items), { opacity: [0, 1] },
+                { duration: 0.22, delay: window.Motion.stagger(0.03) });
+        }
         if (searchInput && isSearchable()) {
             searchInput.focus({ preventScroll: true });
             // Panel just became visible; retry once if the browser refused focus.
@@ -667,6 +673,8 @@ function enhanceDateInput(input) {
         const y1 = hi ? hi.y : Math.max(today.getFullYear() + 5, p ? p.y : 0);
         const y = p ? p.y : (selY.value === '' ? null : +selY.value);
         const m = p ? p.m : (selM.value === '' ? null : +selM.value);
+        // Read before the lists are emptied, or a day picked before the month and year is lost.
+        const day = p ? String(p.d) : (selD ? selD.value : '');
 
         selY.replaceChildren();
         option(selY, '', 'Year');
@@ -684,7 +692,7 @@ function enhanceDateInput(input) {
         }
         selY.value = y === null ? '' : String(y);
         selM.value = m === null ? '' : String(m);
-        if (selD) selD.value = p ? String(p.d) : (selD.value || '');
+        if (selD) selD.value = day;
         [selM, selD, selY].forEach((s) => { if (s) s.disabled = input.disabled; });
         wrap.classList.toggle('dp-disabled', input.disabled);
     }

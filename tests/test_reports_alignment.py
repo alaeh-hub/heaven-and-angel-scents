@@ -250,6 +250,50 @@ def test_material_costing_agrees_with_base_cost_page(app):
         assert abs(parts[0] + parts[1] - parts[2]) < 0.01
 
 
+def test_products_report_counts_hq_stock_only(app, sql):
+    """All Products and its report show what HQ has; a branch's bottles are not added in."""
+    sku = make_product(sql)
+    make_inventory(sql, make_branch(sql), sku, stock_qty=15, reorder_level=1)
+    with app.test_request_context():
+        report = get_report("products", parse_report_filters({"search": sku}))
+    assert [r["total_stock"] for r in report["rows"] if r["sku"] == sku] == [0]
+
+
+def test_all_products_stock_follows_the_location_filter(app, client, sql):
+    """All Products counts the warehouse by default; a branch or all locations can be picked."""
+    import re
+
+    from factories import login, make_user
+    sku = make_product(sql)
+    make_inventory(sql, 1, sku, stock_qty=4, reorder_level=1)
+    branch_id = make_branch(sql)
+    make_inventory(sql, branch_id, sku, stock_qty=15, reorder_level=1)
+    user = make_user(sql, role="Admin", branch_id=None)
+    login(client, user["username"], user["password"], "Admin")
+    for query_string, expected in (("", "4"), (f"?location={branch_id}", "15"), ("?location=all", "19")):
+        page = client.get(f"/admin/products{query_string}").get_data(as_text=True)
+        row = next(r for r in page.split("<tr")[1:] if sku in r)
+        assert re.search(r'data-label="Stock"[^>]*>(\d+)<', row).group(1) == expected
+
+
+def test_renaming_a_product_renames_its_scent_oil_and_batches(client, sql):
+    """The oil and bulk batches of a scent follow the product's new name."""
+    from factories import login, make_user
+    sku = make_product(sql)
+    code = sku  # a test SKU has no size suffix, so it is its own product code
+    cur = sql.cursor()
+    cur.execute("INSERT INTO scent_oils (base_code, scent_name) VALUES (%s, 'Old Name')", (code,))
+    sql.commit()
+    cur.close()
+    user = make_user(sql, role="Admin", branch_id=None)
+    login(client, user["username"], user["password"], "Admin")
+    client.post("/admin/products/edit", data={"sku": sku, "item_name": "New Name", "variant": "Male", "price": "170"})
+    cur = sql.cursor()
+    cur.execute("SELECT scent_name FROM scent_oils WHERE base_code = %s", (code,))
+    assert cur.fetchone()[0] == "New Name"
+    cur.close()
+
+
 def test_report_bundle_is_one_pdf_or_one_workbook(app, client, sql):
     """Download everything: one PDF or one Excel file with a contents page, not a ZIP."""
     import io

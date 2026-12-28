@@ -326,6 +326,7 @@ function initRealtime(notifBell) {
         { match: /^\/admin\/requests\/\d+\/?$/, scopes: ['requests'] },
         { match: /^\/admin\/(low-stock|discrepancies)\/?$/, scopes: ['inventory', 'movement_logs'] },
         { match: /^\/admin\/stock-count\/?$/, scopes: ['inventory', 'movement_logs', 'materials', 'production'] },
+        { match: /^\/branch\/stock-count\/?$/, scopes: ['inventory', 'movement_logs'] },
         { match: /^\/admin\/(sales-history|customers|credit-purchases|record-sale)\/?$/, scopes: ['sales'] },
         { match: /^\/ai\/drafts\/?$/, scopes: ['ai_drafts'] },
         { match: /^\/admin\/?$/, scopes: ['requests', 'inventory', 'movement_logs', 'production', 'sales', 'partner_inquiries', 'materials'] },

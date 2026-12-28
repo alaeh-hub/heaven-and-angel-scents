@@ -9,6 +9,7 @@ from heaven_angel.routes.branch import (  # noqa: F401  (imported for route regi
     inventory,
     reports,
     sales,
+    stock_count,
     stock_requests,
 )
 

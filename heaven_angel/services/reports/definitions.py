@@ -83,7 +83,7 @@ _PRESENTATION = {
     "shipments":          ("Stock and deliveries", "Each delivery shipment: sent, received and damaged units."),
     "inventory_log":      ("Stock and deliveries", "Every stock movement: production, dispatch, sales, adjustments."),
     "discrepancies":      ("Stock and deliveries", "Damaged or short units found on deliveries."),
-    "products":           ("Materials and production", "The product catalog with prices and total stock."),
+    "products":           ("Materials and production", "The product catalog with prices and HQ stock."),
     "production_log":     ("Materials and production", "Production runs: what was made, how many, which batch."),
     "materials":          ("Materials and production", "Every material and scent oil purchase and restock, with cost per unit."),
     "material_prices":    ("Materials and production", "How each material's price moved, biggest changes first."),

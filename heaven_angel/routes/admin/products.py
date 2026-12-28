@@ -187,18 +187,34 @@ def products():
                       "check the server log.", "error")
         return redirect(url_for("admin.products"))
 
+    # The stock column counts one location: the warehouse unless another (or "all") is picked.
+    branches = query("SELECT branch_id, branch_name, is_hq FROM branches ORDER BY is_hq DESC, branch_name")
+    location = request.args.get("location", "")
+    if location != "all" and location not in {str(b["branch_id"]) for b in branches}:
+        location = str(branches[0]["branch_id"]) if branches else "all"
     catalog = query(
-        """SELECT p.*, COALESCE(SUM(bi.stock_qty), 0) AS total_stock
-           FROM products p
-           LEFT JOIN branch_inventory bi ON p.sku = bi.sku
-           GROUP BY p.sku ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku"""
-    )
+        """SELECT * FROM products
+           ORDER BY LEFT(sku, 1), CAST(SUBSTRING(sku, 2) AS UNSIGNED), sku""")
+    # Every location's number goes with the page, so switching location needs no reload.
+    held = {}
+    for r in query("SELECT sku, branch_id, stock_qty FROM branch_inventory"):
+        held.setdefault(r["sku"], {})[str(r["branch_id"])] = int(r["stock_qty"])
+    for row in catalog:
+        counts = {str(b["branch_id"]): held.get(row["sku"], {}).get(str(b["branch_id"]), 0) for b in branches}
+        counts["all"] = sum(counts.values())
+        row["stock_by"], row["stock"] = counts, counts[location]
     # SKU counts are by base code (A1-85ML and A1-50ML are one product).
     for row in catalog:
         row["base_code"] = base_code_from_sku(row["sku"], row["unit"])
     return render_template(
-        "admin/products.html", catalog=catalog, unit_choices=BOTTLE_UNITS,
+        "admin/products.html", catalog=catalog, unit_choices=BOTTLE_UNITS, branches=branches, location=location,
     )
+
+
+def _carry_scent_name(base_code, name):
+    """Give a scent's oil and bulk batches the product's name."""
+    execute("UPDATE scent_oils SET scent_name = %s WHERE base_code = %s", (name, base_code))
+    execute("UPDATE bulk_batches SET scent_name = %s WHERE base_code = %s", (name[:100], base_code))
 
 
 # POST: edit a product's name, variant, price and image (not its unit).
@@ -251,11 +267,12 @@ def edit_product():
             _delete_product_image(new_image_path)
         flash("Couldn't save that product - check the name length and that the price isn't too large.", "error")
         return redirect(url_for("admin.products"))
+    _carry_scent_name(base_code_from_sku(sku, product["unit"]), item_name)
     # Delete the old file only after the row is updated, so a crash can't leave a dead reference.
     if old_image_path and old_image_path != image_path:
         _delete_product_image(old_image_path)
 
-    notify_all(["products", "inventory"])
+    notify_all(["products", "inventory", "materials", "production"])
     log_action("edit_product", target=sku,
                details=f"{item_name} ({variant}, {product['unit']}) — ₱{price:,.2f}")
     flash_done(f"{item_name} ({sku}) updated.", title="Product updated")
@@ -477,6 +494,7 @@ def import_products():
                     "UPDATE products SET item_name = %s, variant = %s, price = %s WHERE sku = %s",
                     (item_name, variant, price, sku),
                 )
+                _carry_scent_name(base_code, item_name)
                 updated += 1
             else:
                 with transaction() as conn:
