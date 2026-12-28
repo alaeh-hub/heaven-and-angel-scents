@@ -145,7 +145,7 @@ def _inquiry_items_with_stock(inquiry_ids):
             FROM partner_inquiry_items pii
             LEFT JOIN branch_inventory bi ON bi.branch_id = %s AND bi.sku = pii.sku
             WHERE pii.inquiry_id IN ({placeholders})
-            ORDER BY pii.item_name""",
+            ORDER BY LEFT(pii.sku, 1), CAST(SUBSTRING(pii.sku, 2) AS UNSIGNED), pii.sku""",
         (HQ_BRANCH_ID, *inquiry_ids),
     )
     out = {}
@@ -202,7 +202,7 @@ def fulfill_inquiry(inquiry_id):
                 raise TransactionAborted("That order has already been fulfilled.")
             cur.execute(
                 """SELECT sku, item_name, unit, qty FROM partner_inquiry_items
-                   WHERE inquiry_id = %s ORDER BY item_name FOR UPDATE""",
+                   WHERE inquiry_id = %s ORDER BY LEFT(sku, 1), CAST(SUBSTRING(sku, 2) AS UNSIGNED), sku FOR UPDATE""",
                 (inquiry_id,),
             )
             items = cur.fetchall()

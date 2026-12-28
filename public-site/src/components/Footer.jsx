@@ -117,15 +117,6 @@ export default function Footer({ children }) {
           className="footer-body"
           style={reveal ? { opacity, scale, y } : undefined}
         >
-          <svg className="footer-mega" viewBox="0 0 1500 250" aria-hidden="true" focusable="false">
-            <defs>
-              <linearGradient id="footer-mega-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#d9b64b" stopOpacity="0.1" />
-                <stop offset="1" stopColor="#d9b64b" stopOpacity="0.025" />
-              </linearGradient>
-            </defs>
-            <text x="750" y="200" textAnchor="middle">Heaven &amp; Angel</text>
-          </svg>
           <div className="container">
             <div className="footer-grid">
               <div className="footer-brand">

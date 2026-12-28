@@ -57,7 +57,7 @@ def _package_previews(package_ids):
         f"""SELECT pi.package_id, p.item_name, p.variant, p.image_path
             FROM package_items pi JOIN products p ON p.sku = pi.sku
             WHERE pi.package_id IN ({placeholders})
-            ORDER BY pi.package_id, pi.qty DESC, p.item_name""",
+            ORDER BY pi.package_id, LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku""",
         tuple(package_ids),
     )
     previews = {}
@@ -134,7 +134,7 @@ def api_package_detail(slug, package_id):
     items = query(
         """SELECT p.item_name, p.variant, p.unit, p.image_path, p.price, pi.qty
            FROM package_items pi JOIN products p ON pi.sku = p.sku
-           WHERE pi.package_id = %s ORDER BY p.item_name""",
+           WHERE pi.package_id = %s ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku""",
         (package_id,),
     )
     pkg["reference_total"] = sum(

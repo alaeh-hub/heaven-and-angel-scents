@@ -57,6 +57,7 @@ caddy-local-root.crt
 static/video/*.mp4
 # ...except the small clip the public site plays (keep it web-sized)
 !static/video/craft-perfume.mp4
+!static/video/hero-*.mp4
 
 # Mascot source art; only the built atlases in static/mascots/ are needed
 characters/

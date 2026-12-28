@@ -8,6 +8,15 @@ from heaven_angel.routes import ai as ai_routes
 from heaven_angel.services import error_alerts
 
 
+@pytest.mark.no_db
+def test_the_test_run_cannot_send_real_email():
+    """The real .env mail settings must never reach a test: these tests raise errors on purpose."""
+    from heaven_angel.app import create_app
+    config = create_app().config
+    assert not config["MAIL_SERVER"] and not config["MAIL_PASSWORD"]
+    assert not error_alerts.alert_recipient(config)
+
+
 @pytest.fixture()
 def boom_app():
     """A fresh app with routes that fail on purpose (routes must be added before the first request)."""

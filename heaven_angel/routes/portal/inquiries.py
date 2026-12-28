@@ -368,7 +368,7 @@ def inquire(slug, package_id):
     items = query(
         """SELECT pi.sku, pi.qty, p.item_name, p.unit, p.price
            FROM package_items pi JOIN products p ON p.sku = pi.sku
-           WHERE pi.package_id = %s ORDER BY p.item_name""",
+           WHERE pi.package_id = %s ORDER BY LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku""",
         (package_id,),
     )
     reference_total = sum((i["qty"] * i["price"] for i in items), decimal.Decimal("0"))

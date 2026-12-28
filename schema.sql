@@ -2012,7 +2012,7 @@ INSERT IGNORE INTO products (sku, item_name, variant, category, unit, price) VAL
     ('A14-85ML', 'Lacoste Essential', 'Male', 'Bottled', '85ML', 85.00),
     ('A1-85ML', 'Lacoste Red', 'Male', 'Bottled', '85ML', 85.00),
     ('H11-85ML', 'Lacoste Touch of Pink', 'Female', 'Bottled', '85ML', 85.00),
-    ('H12-85ML', 'One Direction Our Moment', 'Female', 'Bottled', '85ML', 85.00),
+    ('H12-85ML', 'Valaya', 'Female', 'Bottled', '85ML', 85.00),
     ('A6-85ML', 'Paco Rabbane Invictus', 'Male', 'Bottled', '85ML', 85.00),
     ('H7-85ML', 'Paris Hilton Heiress', 'Female', 'Bottled', '85ML', 85.00),
     ('A3-85ML', 'Ralph Lauren Polo Sport', 'Male', 'Bottled', '85ML', 85.00),

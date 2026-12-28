@@ -6,7 +6,7 @@ import { thumb } from '../../content/scentImages.js';
 import Reveal from '../Reveal.jsx';
 
 /** "About the brand": story, photos and three facts; copy in content/about.js. */
-const PICKS = [SCENTS[0], SCENTS.find((s) => s.variant === 'Male'), SCENTS[4]].filter(Boolean);
+const PICKS = ['H1', 'A1', 'H5'].map((code) => SCENTS.find((s) => s.code === code)).filter(Boolean);
 
 export default function About() {
   const { main, detail } = ABOUT.photos;

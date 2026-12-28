@@ -19,6 +19,7 @@ advisory lock makes sure only one worker sends. Every mail has an HTML part and 
 plain-text part so any inbox shows it.
 """
 import datetime
+import os
 import re
 import threading
 import time
@@ -34,6 +35,7 @@ from heaven_angel.services.reports import (
     get_report, parse_report_filters, render_report_pdf,
     DISCREPANCY_COUNT_SQL, DISCREPANCY_ITEM_JOIN, LOW_STOCK_WHERE,
 )
+from heaven_angel.services.reports.stock_now import stock_sections
 from heaven_angel.utils import business_now, business_today, place_name
 
 DEFAULTS = {"auto": False, "hour": 7}
@@ -44,6 +46,9 @@ _EMAIL_RE = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$")
 MAX_EXTRA_RECIPIENTS = 5
 LIST_SIZE = 5            # rows in the top / slowest / debtor lists
 LOW_LIST_SIZE = 15
+LOGO_CID = "ha-logo"
+_LOGO_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                          "static", "img", "apple-touch-icon.png")
 
 # Optional sections (the headline sales line is always there). Key, label shown in Settings.
 SECTIONS = (
@@ -53,11 +58,12 @@ SECTIONS = (
     ("low_items", "Low-stock items by name", "Which products, where, and how many are left"),
     ("credit", "Credit owed, by name", "Who owes the most and who waited longest"),
     ("profit", "Gross profit", "Sales minus cost of goods (HQ copy only)"),
+    ("stock", "Stock value on hand", "Materials, oils, bulk and bottles (HQ copy only)"),
     ("activity", "Voids, discrepancies, counts", "Voided sales, damaged or short deliveries, counts"),
     ("attention", "Open items with buttons", "What needs action, with links to the page"),
 )
 SECTION_KEYS = tuple(row[0] for row in SECTIONS)
-HQ_ONLY_SECTIONS = ("branches", "profit")
+HQ_ONLY_SECTIONS = ("branches", "profit", "stock")
 KINDS = ("daily", "weekly", "monthly", "yearly")
 
 
@@ -207,7 +213,7 @@ def build_digest(day=None, *, kind="daily", branch_id=None):
         f"""SELECT p.item_name, p.unit, SUM(s.qty_sold) AS qty, SUM(s.qty_sold * s.unit_price) AS revenue
             FROM sales s JOIN products p ON p.sku = s.sku
             WHERE s.sold_at >= %s AND s.sold_at < %s{cond}
-            GROUP BY s.sku, p.item_name, p.unit ORDER BY qty DESC, revenue DESC LIMIT {LIST_SIZE}""",
+            GROUP BY s.sku, p.item_name, p.unit ORDER BY p.unit = 'BULK', qty DESC, revenue DESC LIMIT {LIST_SIZE}""",
         (start, end) + extra)
     bcond, bextra = _bf("bi", branch_id)
     slow_from = end - datetime.timedelta(days=30)
@@ -229,7 +235,7 @@ def build_digest(day=None, *, kind="daily", branch_id=None):
             FROM branch_inventory bi JOIN products p ON p.sku = bi.sku
             JOIN branches b ON b.branch_id = bi.branch_id
             WHERE {LOW_STOCK_WHERE}{low_cond}
-            ORDER BY bi.stock_qty ASC, b.branch_name, p.item_name LIMIT {LOW_LIST_SIZE}""", low_extra)
+            ORDER BY bi.stock_qty ASC, b.branch_name, LEFT(p.sku, 1), CAST(SUBSTRING(p.sku, 2) AS UNSIGNED), p.sku LIMIT {LOW_LIST_SIZE}""", low_extra)
     for row in low_items:
         row["branch_name"] = place_name(row["branch_name"])
     low_stock = query(
@@ -289,6 +295,7 @@ def build_digest(day=None, *, kind="daily", branch_id=None):
         "stock_counts": int(counts), "pending_requests": pending,
         "by_branch": [], "branch_cards": [], "cogs": None, "profit": None,
         "low_materials": 0, "new_inquiries": 0, "last_backup": None,
+        "low_oils": 0, "oil_batch_ml": None, "stock_value": [],
     }
     if is_hq:
         d.update(_hq_only(start, end, revenue))
@@ -301,6 +308,14 @@ def build_digest(day=None, *, kind="daily", branch_id=None):
             row["branch_name"] = place_name(row["branch_name"])
         d["branch_cards"] = _branch_cards(p, start, end)
     return d
+
+
+def _smallest_batch_ml():
+    """mL of oil the smallest formula batch takes: a scent with less than this cannot be mixed."""
+    from heaven_angel.routes.admin.batch_formulas import load_formula_config
+
+    sizes = [size for spec in load_formula_config()["formulas"].values() for size in spec["sizes"]]
+    return min(sizes) if sizes else None
 
 
 def _hq_only(start, end, revenue):
@@ -319,7 +334,12 @@ def _hq_only(start, end, revenue):
     backup = query(
         "SELECT created_at FROM admin_actions WHERE action = 'BACKUP_EMAIL' ORDER BY created_at DESC LIMIT 1",
         fetchone=True)
+    oil_batch_ml = _smallest_batch_ml()
+    low_oils = 0 if oil_batch_ml is None else query(
+        "SELECT COUNT(*) AS c FROM scent_oils WHERE stock_qty < %s", (oil_batch_ml,), fetchone=True)["c"]
     return {"cogs": cogs, "profit": revenue - cogs, "low_materials": low_materials,
+            "low_oils": low_oils, "oil_batch_ml": oil_batch_ml,
+            "stock_value": stock_sections()[1],  # the same totals the summary reports print
             "new_inquiries": new_inquiries, "last_backup": backup["created_at"] if backup else None}
 
 
@@ -412,6 +432,9 @@ def attention_items(d, base=""):
                       "/admin/low-stock" if hq else "/branch/inventory"))
     if d["low_materials"]:
         items.append((f"{d['low_materials']} raw material(s) running low", "/admin/stock-count"))
+    if d["low_oils"]:
+        items.append((f"{_plural(d['low_oils'], 'scent oil')} below one batch ({d['oil_batch_ml']} mL)",
+                      "/admin/materials"))
     if d["new_inquiries"]:
         items.append((f"{_plural(d['new_inquiries'], 'new partner inquiry', 'new partner inquiries')}",
                       "/admin/partners/inquiries"))
@@ -436,6 +459,17 @@ def subject_for(d):
     who = f"{d['branch_name']}, " if d["branch_name"] else ""
     lead = d["label"].lower() if d["branch_name"] else d["label"]
     return f"{who}{lead}: {_peso0(d['revenue'])} from {_plural(d['receipts'], 'receipt')}"
+
+
+def _sold_text(row):
+    """A top seller's quantity: bulk lines are mL, the rest are bottles."""
+    return f"{int(row['qty'])} mL" if row["unit"] == "BULK" else f"{int(row['qty'])} sold"
+
+
+def _stock_value_text(figure):
+    """(quantity, pesos) of one stock total; either may be empty."""
+    count = "" if figure["count"] is None else f"{figure['count']:,}"
+    return count, "" if figure["amount"] is None else _peso(figure["amount"])
 
 
 def _chosen(d, sections, key):
@@ -478,7 +512,7 @@ def render_text(d, sections=None, base=""):
     if pick("products"):
         if d["top_products"]:
             lines += ["", "Top sellers"]
-            lines += [f"  {i}. {r['item_name']} ({r['unit']}): {int(r['qty'])} sold, {_peso(r['revenue'])}"
+            lines += [f"  {i}. {r['item_name']} ({r['unit']}): {_sold_text(r)}, {_peso(r['revenue'])}"
                       for i, r in enumerate(d["top_products"], 1)]
         if d["slow_products"]:
             lines += ["", "Slowest movers (last 30 days, still in stock)"]
@@ -493,6 +527,11 @@ def render_text(d, sections=None, base=""):
                          f"{_plural(d['discrepancy_deliveries'], 'delivery', 'deliveries')}")
         if d["stock_counts"]:
             lines.append(f"  - {_plural(d['stock_counts'], 'manual count')} done")
+    if pick("stock") and d["stock_value"]:
+        lines += ["", "Stock on hand now"]
+        for figure in d["stock_value"]:
+            count, amount = _stock_value_text(figure)
+            lines.append(f"  - {figure['figure']}: " + ", ".join(v for v in (count, amount) if v))
     lines += ["", "Needs attention"]
     items = attention_items(d)
     lines += [f"  - {t}" + (f"\n    {_link(base, path)}" if pick("attention") and _link(base, path) else "")
@@ -570,6 +609,7 @@ def render_html(d, sections=None, base=""):
     who = f" · {_h(d['branch_name'])}" if d["branch_name"] else ""
     parts.append(
         f'<tr><td style="background:{_INK};padding:22px 28px">'
+        f'<img src="cid:{LOGO_CID}" width="44" height="44" alt="" style="display:block;margin-bottom:12px;border:0">'
         f'<div style="font:600 11px {_FONT};letter-spacing:.14em;text-transform:uppercase;color:{_GOLD}">'
         f'Heaven &amp; Angel Scents{who}</div>'
         f'<div style="font:600 20px {_FONT};color:#fff;margin-top:4px">{_h(d["title"])}</div></td></tr>')
@@ -607,7 +647,7 @@ def render_html(d, sections=None, base=""):
         parts.append(_section("Each branch", _table(rows)))
     if pick("products"):
         if d["top_products"]:
-            rows = [[_h(f"{i}. {r['item_name']} ({r['unit']})"), _h(f"{int(r['qty'])} sold"), _h(_peso(r["revenue"]))]
+            rows = [[_h(f"{i}. {r['item_name']} ({r['unit']})"), _h(_sold_text(r)), _h(_peso(r["revenue"]))]
                     for i, r in enumerate(d["top_products"], 1)]
             parts.append(_section("Top sellers", _table(rows)))
         if d["slow_products"]:
@@ -625,6 +665,10 @@ def render_html(d, sections=None, base=""):
             rows.append([_h("Manual counts done"), _h(str(d["stock_counts"]))])
         parts.append(_section("Activity", _table(rows)))
 
+    if pick("stock") and d["stock_value"]:
+        rows = [[_h(f["figure"])] + [_h(v) for v in _stock_value_text(f)] for f in d["stock_value"]]
+        parts.append(_section("Stock on hand now", _table(rows)))
+
     items = attention_items(d)
     if items:
         inner = "".join(f'<div style="font:14px/1.5 {_FONT};color:{_INK};padding:3px 0">• {_h(t)}</div>' for t, _ in items)
@@ -632,7 +676,7 @@ def render_html(d, sections=None, base=""):
             seen, buttons = set(), []
             labels = {"/requests": "Stock requests", "/stock-requests": "Stock requests",
                       "/low-stock": "Low stock", "/inventory": "Inventory", "/stock-count": "Manual count",
-                      "/partners/inquiries": "Inquiries", "/credit-purchases": "Credit"}
+                      "/partners/inquiries": "Inquiries", "/credit-purchases": "Credit", "/materials": "Materials"}
             for _, path in items:
                 url = _link(base, path)
                 if url and url not in seen:
@@ -695,6 +739,12 @@ def report_attachment(kind, today=None):
     return f"Heaven and Angel {kind} report {label}.pdf", render_report_pdf(report).getvalue()
 
 
+def _logo():
+    """The header's icon, sent inside the email."""
+    with open(_LOGO_PATH, "rb") as f:
+        return [(LOGO_CID, f.read())]
+
+
 def _send_one(cfg, settings, kind, branch_id, to, *, force):
     d = build_digest(kind=kind, branch_id=branch_id)
     if not force and kind == "daily" and settings["skip_quiet"] and not has_activity(d):
@@ -704,7 +754,7 @@ def _send_one(cfg, settings, kind, branch_id, to, *, force):
     # The report PDF has profit in it, so only the HQ copy gets it.
     attachments = [report_attachment(kind)] if branch_id is None and kind != "daily" else []
     ok, reason = send_plain_email(to, subject_for(d), render_text(d, sections, base),
-                                  html=render_html(d, sections, base), attachments=attachments)
+                                  html=render_html(d, sections, base), attachments=attachments, images=_logo())
     return ok, reason
 
 

@@ -8,7 +8,7 @@ from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
 
 from heaven_angel.services.brand_assets import plain_document
 from heaven_angel.services.reports.formatting import BORDER, INK, fmt_cell
-from heaven_angel.services.reports.pdf_monthly import MARGIN, _footer_canvas, _styles, _summary_band, _title_block
+from heaven_angel.services.reports.pdf_monthly import MARGIN, _footer_canvas, _stock_block, _styles, _summary_band, _title_block
 
 TITLES = {"weekly_summary": ("Weekly Summary", "Day by day"), "yearly_summary": ("Yearly Summary", "Month by month")}
 # Table columns: key, head, type. Total capital is in the top band only, to keep the page readable.
@@ -50,7 +50,7 @@ def render_period_summary_pdf(report):
     """Return a BytesIO portrait A4 PDF for a weekly_summary or yearly_summary report dict;
     one page: the text and spacing shrink step by step until it fits."""
     buf = None
-    for f in (1.0, 0.94, 0.88, 0.82, 0.76, 0.7):
+    for f in (1.0, 0.94, 0.88, 0.82, 0.76, 0.7, 0.64, 0.58):
         buf, pages = _build(report, f)
         if pages == 1:
             break
@@ -76,6 +76,8 @@ def _build(report, f):
 
     story = _title_block(doc, s, f, title, period)
     story += _summary_band(doc, s, f, money, margin, totals.get("bottles", 0))
+    if report.get("stock_figures"):
+        story.append(_stock_block(report["stock_figures"], s, doc.width, f))
     story += [Paragraph(heading.upper(), s["h"]), Spacer(1, 6 * f), _table(report, s, doc.width, f)]
     footer = f"Heaven & Angel Scents  ·  {title}  ·  {period}  ·  {generated}"
     doc.build(story, canvasmaker=_footer_canvas(footer))

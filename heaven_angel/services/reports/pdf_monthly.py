@@ -9,15 +9,16 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus import HRFlowable, KeepTogether, Paragraph, Spacer, Table, TableStyle
 
-from heaven_angel.services.brand_assets import NumberedCanvas, logo_drawing, plain_document, register_fonts
-from heaven_angel.services.reports.formatting import ACCENT, ACCENT_INK, BORDER, INK, INK_FAINT, fmt_cell
+from heaven_angel.services.brand_assets import BrandLockup, NumberedCanvas, plain_document, register_fonts
+from heaven_angel.services.reports.formatting import ACCENT, ACCENT_INK, BORDER, INK, INK_FAINT, TOTAL_FILL_HEX, fmt_cell
 
 register_fonts()
 
 MARGIN = 16 * mm
 GOLD_LIGHT = colors.HexColor("#E9D9A6")   # figure labels on the dark Gross profit tile
 # Bold lines inside a section: the line that is the total of the ones around it.
-BOLD_PREFIXES = ("All sales", "Total bottles")
+BOLD_PREFIXES = ("All sales", "Total bottles", "Total materials")
+STOCK_BLOCK = "Stock on hand now"
 
 
 def _styles(f):
@@ -100,22 +101,19 @@ def _section(name, rows, s, width, count_w, amount_w):
     ]
     for i in bold_rows:
         style.append(("LINEABOVE", (0, i), (-1, i), 0.9, INK))
+        if name == STOCK_BLOCK:
+            style.append(("BACKGROUND", (0, i), (-1, i), colors.HexColor("#" + TOTAL_FILL_HEX)))
     table.setStyle(TableStyle(style))
     return KeepTogether([Paragraph(name.upper(), s["h"]), Spacer(1, 4), table, Spacer(1, 14 * s["f"])])
 
 
 def _title_block(doc, s, f, title, period):
     """The header: label, title and period on the left, the brand on the right, a gold rule, then 'Summary'."""
-    name_w = stringWidth("Heaven & Angel Scents", "IBMPlexSans-Bold", 10) + 4
-    brand = Table([[logo_drawing(18), Paragraph("Heaven &amp; Angel Scents", s["brand"])]],
-                  colWidths=[24, name_w], hAlign="RIGHT")
-    brand.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                               ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                               ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+    brand = BrandLockup()
     left = [Paragraph("BUSINESS REPORT", s["eyebrow"]), Spacer(1, 4),
             Paragraph(title, s["title"]), Paragraph(period, s["period"])]
-    header = Table([[left, brand]], colWidths=[doc.width - 24 - name_w, 24 + name_w])
-    header.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
+    header = Table([[left, brand]], colWidths=[doc.width - brand.width, brand.width])
+    header.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                                 ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
                                 ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
     story = [header, Spacer(1, 8), HRFlowable(width="100%", thickness=2, color=ACCENT, spaceAfter=12 * f),
@@ -147,11 +145,17 @@ def _summary_band(doc, s, f, money, margin, bottles):
     return [band, Spacer(1, 18 * f)]
 
 
+def _stock_block(figures, s, width, f):
+    """What is on hand now, in pesos and quantities."""
+    widest = max(stringWidth(fmt_cell(r["amount"] or 0, "money"), "IBMPlexSans-Bold", 10 * f) for r in figures)
+    return _section(STOCK_BLOCK, figures, s, width, 100 * f, widest + 24 * f)
+
+
 def render_monthly_summary_pdf(report):
     """Return a BytesIO portrait A4 PDF for the monthly_summary report dict; always one page when it can
     fit: the text and spacing shrink step by step until it does."""
     buf = None
-    for f in (1.0, 0.94, 0.88, 0.82, 0.76, 0.7):
+    for f in (1.0, 0.94, 0.88, 0.82, 0.76, 0.7, 0.64, 0.58):
         buf, pages = _build(report, f)
         if pages == 1:
             break
@@ -186,6 +190,8 @@ def _build(report, f):
     widest = max((stringWidth(fmt_cell(r["amount"], "money"), "IBMPlexSans-Bold", 10 * f)
                   for rows in sections.values() for r in rows if r["amount"] is not None), default=0)
     amount_w, count_w = widest + 24 * f, 100 * f
+    if report.get("stock_figures"):
+        story.append(_stock_block(report["stock_figures"], s, doc.width, f))
     for name, rows in sections.items():
         story.append(_section(name, rows, s, doc.width, count_w, amount_w))
 

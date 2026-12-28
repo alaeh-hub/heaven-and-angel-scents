@@ -15,9 +15,11 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas as pdfcanvas
-from reportlab.platypus import BaseDocTemplate, Frame, Image, PageTemplate
+from reportlab.platypus import BaseDocTemplate, Flowable, Frame, Image, PageTemplate
 
 FOOTER_INK = colors.HexColor("#5B5445")
+BRAND_INK = colors.HexColor("#17140F")
+BRAND_GOLD = colors.HexColor("#A07C1C")
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _ICON_PATH = os.path.join(_ROOT, "static", "img", "apple-touch-icon.png")
@@ -77,6 +79,40 @@ def logo_drawing(size):
     cell or draw directly onto a canvas like any other flowable. The
     180px source is ~400 dpi at the 26-40pt sizes the PDFs use."""
     return Image(_ICON_PATH, width=size, height=size)
+
+
+class BrandLockup(Flowable):
+    """The report letterhead: the icon, "Heaven & Angel" beside it and a widely spaced "SCENTS" under the
+    name, the two lines together exactly as tall as the icon."""
+    ICON, GAP = 36, 9
+    NAME, SUB = "Heaven & Angel", "SCENTS"
+    NAME_SIZE, SUB_SIZE, SUB_SPACING = 13.5, 7.5, 4.2
+
+    def __init__(self):
+        Flowable.__init__(self)
+        self.regular, self.bold = register_fonts()
+        name_w = pdfmetrics.stringWidth(self.NAME, self.bold, self.NAME_SIZE)
+        sub_w = (pdfmetrics.stringWidth(self.SUB, self.bold, self.SUB_SIZE)
+                 + self.SUB_SPACING * (len(self.SUB) - 1))
+        self.width = self.ICON + self.GAP + max(name_w, sub_w)
+        self.height = self.ICON
+
+    def wrap(self, *_):
+        return self.width, self.height
+
+    def draw(self):
+        c, x = self.canv, self.ICON + self.GAP
+        c.drawImage(_ICON_PATH, 0, 0, width=self.ICON, height=self.ICON, mask="auto")
+        c.setFillColor(BRAND_INK)
+        c.setFont(self.bold, self.NAME_SIZE)
+        c.drawString(x, 19.5, self.NAME)
+        line = c.beginText(x, 5)
+        line.setFont(self.bold, self.SUB_SIZE)
+        line.setFillColor(BRAND_GOLD)
+        line.setCharSpace(self.SUB_SPACING)
+        line.textOut(self.SUB)
+        line.setCharSpace(0)  # the spacing would otherwise carry into later text
+        c.drawText(line)
 
 
 class NumberedCanvas(pdfcanvas.Canvas):

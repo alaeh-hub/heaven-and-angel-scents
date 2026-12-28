@@ -29,6 +29,11 @@ os.environ.setdefault("PARTNER_PORTAL_SLUG", "pytest-portal-slug")
 os.environ.setdefault("GEMINI_API_KEY", "")
 # Rate limits off, or the suite itself exhausts them (e.g. login's 10 per minute).
 os.environ.setdefault("RATELIMIT_ENABLED", "0")
+# No real email from tests. The app loads .env itself, which would hand it the real mail server and inboxes
+# (tests raise errors, run backups and send inquiries). Set, not setdefault: a blank value here wins over .env.
+for _key in ("MAIL_SERVER", "MAIL_USERNAME", "MAIL_PASSWORD", "MAIL_DEFAULT_SENDER", "PARTNER_INQUIRY_NOTIFY_EMAIL",
+             "BACKUP_NOTIFY_EMAIL", "ERROR_ALERT_EMAIL"):
+    os.environ[_key] = ""
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_SQL = REPO_ROOT / "schema.sql"

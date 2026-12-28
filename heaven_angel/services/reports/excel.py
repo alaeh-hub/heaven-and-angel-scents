@@ -6,7 +6,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from heaven_angel.services.reports.constants import MAX_ROWS
-from heaven_angel.services.reports.formatting import badge_colors, sentence_case
+from heaven_angel.services.reports.formatting import TOTAL_FILL_HEX, badge_colors, sentence_case
 
 
 
@@ -49,6 +49,7 @@ _MUTED = "5B5445"
 # Reports that print upright on A4 (the one-page summaries); every other report prints landscape.
 PORTRAIT_REPORTS = {"monthly_summary", "weekly_summary", "yearly_summary"}
 _HAIRLINE = Border(bottom=Side(style="hair", color="B8AF98"))
+_TOTAL_FILL = PatternFill("solid", fgColor=TOTAL_FILL_HEX)
 
 
 
@@ -65,13 +66,48 @@ def render_report_excel(report):
     """Return a BytesIO .xlsx for a report dict built by get_report().
 
     The same plain document as the PDF: the title and what it covers on top, one table with sentence
-    case heads over a single dark rule and hairlines between rows, no fills, and a bold Total row."""
+    case heads over a single dark rule and hairlines between rows, no fills, and a bold Total row.
+    A summary's stock lists follow as sheets of their own."""
     wb = Workbook()
-    ws = wb.active
-    ws.title = report["title"][:31] or "Report"
-    ws.sheet_view.showGridLines = False
     wb.properties.creator = "Heaven & Angel Scents"
     wb.properties.title = f"{report['title']} report"
+    _fill_sheet(wb.active, report)
+    for section in (report.get("stock") or []) + (report.get("sections") or []):
+        _fill_sheet(wb.create_sheet(), section)
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return buf
+
+
+def _stock_block(ws, top, figures):
+    """A summary's stock totals, under its table: figure, quantity, value."""
+    for c, head in enumerate(("Stock on hand now", "Quantity", "Value"), start=1):
+        cell = ws.cell(row=top, column=c, value=head)
+        cell.font = Font(name="Calibri", size=10, bold=True, color=_INK)
+        cell.border = Border(bottom=Side(style="medium", color=_INK))
+        cell.alignment = Alignment(horizontal="left" if c == 1 else "right")
+    for r, figure in enumerate(figures, start=top + 1):
+        for c, (value, number_format) in enumerate(
+                ((figure["figure"], None), (figure["count"], "#,##0"), (figure["amount"], XL_MONEY_FMT)), start=1):
+            cell = ws.cell(row=r, column=c, value=value)
+            cell.font = Font(name="Calibri", size=10, bold=figure["figure"].startswith("Total"), color=_INK)
+            cell.border = _HAIRLINE
+            if figure["figure"].startswith("Total"):
+                cell.fill = _TOTAL_FILL
+            if number_format:
+                cell.number_format = number_format
+                cell.alignment = Alignment(horizontal="right")
+    longest = max(len(f["figure"]) for f in figures) + 3
+    ws.column_dimensions["A"].width = max(ws.column_dimensions["A"].width, longest)
+    for letter in ("B", "C"):
+        ws.column_dimensions[letter].width = max(ws.column_dimensions[letter].width, 16)
+
+
+def _fill_sheet(ws, report):
+    """Draw one report dict on a worksheet."""
+    ws.title = report["title"][:31] or "Report"
+    ws.sheet_view.showGridLines = False
 
     # Some reports' columns carry a 4th PDF width weight; Excel sizes each column from its own content.
     columns = [c[:3] for c in report["columns"]]
@@ -92,10 +128,7 @@ def render_report_excel(report):
         ws.cell(row=header_row_idx, column=1, value="No data matches the selected filters.").font = Font(
             name="Calibri", size=10, color=_MUTED)
         ws.column_dimensions["A"].width = 40
-        buf = io.BytesIO()
-        wb.save(buf)
-        buf.seek(0)
-        return buf
+        return
 
     # ---- heads: sentence case, bold, one dark rule under them, aligned like their numbers ----
     col_widths = []
@@ -171,6 +204,8 @@ def render_report_excel(report):
             cell = ws.cell(row=total_row_idx, column=c)
             cell.border = Border(top=Side(style="medium", color=_INK))
             cell.font = Font(name="Calibri", size=10, bold=True, color=_INK)
+            if report.get("report_type") == "stock_now":
+                cell.fill = _TOTAL_FILL
             if c == 1:
                 cell.value = "Total"
             elif key in totals:
@@ -194,6 +229,8 @@ def render_report_excel(report):
     if report["truncated"]:
         note += f" Results were capped at {MAX_ROWS:,} rows. Narrow the filters for a complete report."
     ws.cell(row=footer_row, column=1, value=note).font = Font(name="Calibri", size=9, color=_MUTED)
+    if report.get("stock_figures"):
+        _stock_block(ws, footer_row + 2, report["stock_figures"])
 
     # Printing: landscape, one page wide, the heads repeat on every page, the brand in the page header.
     ws.page_setup.orientation = "portrait" if report["report_type"] in PORTRAIT_REPORTS else "landscape"
@@ -207,8 +244,3 @@ def render_report_excel(report):
     ws.oddHeader.right.size = 9
     ws.oddFooter.right.text = "Page &P of &N"
     ws.oddFooter.right.size = 9
-
-    buf = io.BytesIO()
-    wb.save(buf)
-    buf.seek(0)
-    return buf

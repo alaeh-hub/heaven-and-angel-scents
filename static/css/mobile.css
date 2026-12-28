@@ -17,8 +17,7 @@
     --m-radius: var(--radius-lg);
     --m-field: 3rem;
     --m-inset-b: env(safe-area-inset-bottom, 0px);
-    --m-sheet-top: 2.5rem;
-    --m-sheet-radius: 1.25rem;
+    --m-dialog-radius: 1.25rem;
   }
 
   html,
@@ -733,20 +732,23 @@
 
   /* ================ DIALOGS (phones only) ================
      Form dialogs (.pg-overlay .rs-dialog .void-overlay .pi-modal-overlay .temp-overlay),
-     Settings (.settings-overlay, full screen), confirm (.confirm-overlay, short sheet),
-     Halo and bell (.halo-panel .notif-panel). Form and confirm dialogs rise from the
-     bottom as sheets with a grip, pinned title and pinned action bar. */
+     Settings (.settings-overlay) and confirm (.confirm-overlay) float in the middle with a
+     margin on every side, so the page stays visible around them. Title and action bar stay
+     pinned. Halo and the bell (.halo-panel .notif-panel) are panels, not dialogs. */
 
-  /* The scrim and the way a sheet sits. */
+  /* The scrim and the margin around a dialog. It already clears the home bar, so nothing
+     inside has to (--m-inset-b is zero there). */
   html body .pg-overlay,
   html body .void-overlay,
   html body .rs-dialog,
   html body .pi-modal-overlay,
   html body .temp-overlay,
+  html body .settings-overlay,
   html body .confirm-overlay {
-    align-items: flex-end;
-    justify-content: stretch;
-    padding: var(--m-sheet-top) 0 0;
+    --m-inset-b: 0px;
+    align-items: center;
+    justify-content: center;
+    padding: calc(var(--m-gutter) + env(safe-area-inset-top, 0px)) var(--m-gutter) calc(var(--m-gutter) + env(safe-area-inset-bottom, 0px));
   }
 
   html body .pg-overlay > .card,
@@ -757,49 +759,14 @@
     position: relative;
     width: 100%;
     max-width: none;
-    max-height: calc(100dvh - var(--m-sheet-top));
+    max-height: 100%;
     margin: 0;
-    padding: var(--space-md) var(--space-md) calc(var(--space-md) + var(--m-inset-b));
+    padding: var(--space-md);
     overflow-y: auto;
     overscroll-behavior: contain;
-    border: 0;
-    border-top: 1px solid var(--border-strong);
-    border-radius: var(--m-sheet-radius) var(--m-sheet-radius) 0 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--m-dialog-radius);
     box-shadow: var(--shadow-lg);
-  }
-
-  /* The grip: says "this sheet can be dismissed", sits above the title. */
-  html body .pg-overlay > .card::before,
-  html body .void-overlay > .card::before,
-  html body .rs-dialog > .card::before,
-  html body .pi-modal-overlay > .card::before,
-  html body .temp-overlay > .card::before,
-  html body .confirm-dialog::before {
-    content: "";
-    display: block;
-    width: 2.25rem;
-    height: 0.25rem;
-    margin: calc(var(--space-2xs) * -1) auto var(--space-sm);
-    border-radius: var(--radius-pill);
-    background: var(--color-edge);
-    opacity: 0.55;
-  }
-
-  html body .rs-dialog > .card::before {
-    display: none;
-  }
-
-  html body .rs-dialog-head::before {
-    content: "";
-    position: absolute;
-    top: var(--space-xs);
-    left: 50%;
-    width: 2.25rem;
-    height: 0.25rem;
-    margin-left: -1.125rem;
-    border-radius: var(--radius-pill);
-    background: var(--color-edge);
-    opacity: 0.55;
   }
 
   /* Titles: a clear head, the note under it quiet. */
@@ -889,22 +856,23 @@
   /* The sale and upload forms end in one primary button: pinned the same way. */
   html body .rs-dialog .rs-submit {
     position: sticky;
-    bottom: calc((var(--space-md) + var(--m-inset-b)) * -1);
+    bottom: 0;
     z-index: 2;
     width: 100%;
     min-height: 3rem;
     margin-top: var(--space-md);
-    box-shadow: 0 0 0 var(--space-sm) var(--surface), 0 var(--m-inset-b) 0 var(--space-sm) var(--surface);
+    box-shadow: 0 0 0 calc(var(--space-md) + var(--space-3xs)) var(--surface);
   }
 
-  /* ---------- Confirm: a short sheet with one big thumb target ---------- */
+  /* ---------- Confirm: a short dialog with one big thumb target ---------- */
   html body .confirm-dialog {
     width: 100%;
     max-width: none;
-    padding: var(--space-md) var(--space-md) calc(var(--space-md) + var(--m-inset-b));
-    border: 0;
-    border-top: 1px solid var(--border-strong);
-    border-radius: var(--m-sheet-radius) var(--m-sheet-radius) 0 0;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: var(--space-md);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--m-dialog-radius);
   }
 
   html body .confirm-dialog-title {
@@ -930,25 +898,19 @@
     min-height: 3rem;
   }
 
-  /* ---------- Settings: a whole screen, chips for sections ---------- */
-  html body .settings-overlay {
-    padding: 0;
-    align-items: stretch;
-  }
-
+  /* ---------- Settings: as tall as the margin allows, chips for sections ---------- */
   html body .settings-dialog {
     width: 100%;
-    height: 100dvh;
-    max-height: none;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
+    height: 100%;
+    max-height: 100%;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--m-dialog-radius);
   }
 
   html body .settings-head {
     min-height: var(--m-bar);
     box-sizing: border-box;
-    padding: calc(var(--space-xs) + env(safe-area-inset-top, 0px)) var(--space-md) var(--space-xs);
+    padding: var(--space-xs) var(--space-md);
   }
 
   html body .settings-head h2 {

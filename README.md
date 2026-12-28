@@ -2,6 +2,18 @@
 
 A Flask-based operations platform for a perfume brand with a central warehouse, multiple retail branches, resale partners, and internal staff users. This is the system actually used day-to-day to manage inventory, production, branch sales, stock requests, partner leads, receipts, and reporting in one place — not a demo or starter template.
 
+## Public site
+
+The partner portal, open to anyone: no account needed.
+
+![Home page with the two bottles and the View packages button](docs/screenshots/public-home.jpg)
+
+| The collection | How it works |
+| --- | --- |
+| ![All scents, filtered by men and women](docs/screenshots/public-products.jpg) | ![Three steps: browse, inquire, reorder](docs/screenshots/public-how-it-works.jpg) |
+| **About** | **On a phone** |
+| ![About the brand](docs/screenshots/public-about.jpg) | <img src="docs/screenshots/public-phone.jpg" alt="Home page on a phone" width="240"> |
+
 ## Current project status
 
 This repository is an active operational application. The system currently includes:
@@ -26,7 +38,7 @@ This repository is an active operational application. The system currently inclu
 - A **Manual Count** page (HQ) to set a wrong stock number to the physical count: bottles, materials, scent oils and bulk batches, stock only, logged
 - Date, payment, type and text filters (kept in the link) on Sales History, the Inventory Log and the Admin Log; the top-bar search (Ctrl K) also finds products, customers and receipt numbers
 - Customer phone numbers and notes (HQ only; also in the Customers report and Halo for admins), and a "not back in 30/60/90 days" list for follow-ups
-- An optional **daily summary email** (Settings > Backup): an HTML email with yesterday's sales, comparisons, top and slowest products, low-stock items and credit by name, gross profit (HQ only), voids and open items with buttons; section toggles, extra recipients, a branch-only copy per branch manager, and optional Monday (last week) and 1st-of-month (last month) versions
+- An optional **daily summary email** (Settings > Backup): an HTML email with yesterday's sales, comparisons, top and slowest products, low-stock items and credit by name, gross profit and stock value on hand (HQ only), scent oils below one batch, the logo, voids and open items with buttons; section toggles, extra recipients, a branch-only copy per branch manager, and optional Monday (last week) and 1st-of-month (last month) versions
 - Light and dark mode in 15 interface styles, checked for readability at desktop, tablet and phone widths
 - In-app database backup, restore, reminders, and optional scheduled email
   delivery, with an optional scheduled off-host copy
@@ -202,7 +214,7 @@ Branches (and HQ) record sales through `heaven_angel/services/sale_stock.py`'s s
 
 ### 4a. Reports and documents
 
-Admin and Branch each get a report builder: report cards in group tabs with search, choice chips for options, date presets, a plain-words summary of what will be produced, and a live row count before you download. There are 28 report types (including material prices, scent oils, shipments and the Monthly Summary), each as PDF or Excel. The Monthly Summary is a portrait A4 page for one month: total sales, total capital (the cost of goods produced), cost of goods sold and gross profit at the top, then sales and refills, sales by location, production, materials bought and the stock left at the end of the month, with a footer on the page; the Reports page has a Quick reports card with Weekly (each day of a Monday-to-Sunday week), Monthly and Yearly (each month of a year) rows, each with a picker (last week, last month and this year by default) and PDF and Excel buttons. **Download everything** (under the report builder, Admin and Branch) puts every report into one PDF or one Excel workbook for a chosen period (last month, this month, last 30 days, this year or all time), leaving out the plain logs (production, cost of goods, inventory, admin and login) and starting with the Weekly (last week), Monthly and Yearly summaries for Admin, grouped, behind a contents page (bookmarks in the PDF, a linked Contents sheet in Excel) that also lists what was left out for having no rows (`services/reports/bundle.py`). Weekly and Yearly are portrait A4 too, with the period's headline totals on top (`pdf_period.py`); they run from that card, not the report builder. The Materials report lists scent oil purchases too, the Scent Oils report shows oil stock, price, value and purchases per scent, and every "raw materials purchased" figure (dashboard, Reports page, Financial Summary and the AI assistant) includes oil bought per scent.
+Admin and Branch each get a report builder: report cards in group tabs with search, choice chips for options, date presets, a plain-words summary of what will be produced, and a live row count before you download. There are 28 report types (including material prices, scent oils, shipments and the Monthly Summary), each as PDF or Excel. The Monthly Summary is a portrait A4 page for one month: total sales, total capital (the cost of goods produced), cost of goods sold and gross profit at the top, then sales and refills, sales by location, production, materials bought and the stock left at the end of the month, with a footer on the page; the Reports page has a Quick reports card with Weekly (each day of a Monday-to-Sunday week), Monthly and Yearly (each month of a year) rows, each with a picker (last week, last month and this year by default) and PDF and Excel buttons. **Download everything** (under the report builder, Admin and Branch) puts every report into one PDF or one Excel workbook for a chosen period (last month, this month, last 30 days, this year or all time), leaving out the plain logs (production, cost of goods, inventory, admin and login) and starting with the Weekly (last week), Monthly and Yearly summaries for Admin, grouped, behind a contents page (bookmarks in the PDF, a linked Contents sheet in Excel) that also lists what was left out for having no rows (`services/reports/bundle.py`). Weekly and Yearly are portrait A4 too, with the period's headline totals on top (`pdf_period.py`); they run from that card, not the report builder. The Weekly, Monthly and Yearly summaries end with all stock on hand when they are made (bottles per location, bulk batches, mL at branches, scent oils, materials): landscape pages in the PDF, extra sheets in Excel (`stock_now.py`). **Material Costing** shows the system costs beside the batch averages, how the alcohol is mixed, every formula with what it needs and costs, cost per bottle by scent and all material prices (`costing.py`). The Materials report lists scent oil purchases too, the Scent Oils report shows oil stock, price, value and purchases per scent, and every "raw materials purchased" figure (dashboard, Reports page, Financial Summary and the AI assistant) includes oil bought per scent.
 
 All printed documents follow one plain style: sentence-case headings, hairline rules, no outer boxes and a restrained accent. This covers the report PDFs, the Excel reports, the sale receipt and the goods-received (delivery) receipt. The Products export keeps its header in row 1 and data from row 2 so a downloaded file can be edited and imported again.
 
@@ -428,7 +440,12 @@ Before pushing, run `python scripts/check.py`. It runs ruff and the whole suite 
 The public site's product imagery is checked in as optimized WebP files
 under `static/img/scents/` (including the `-s` and `-m` thumbnail copies the
 site loads), with the H1 and A3 hero label textures under
-`static/img/scene/`. Commit and deploy those folders with the site; the
+`static/img/scene/`. The hero animation is a video rendered ahead of time
+(`static/video/hero-1080.mp4` and `hero-1440.mp4`, plus
+`static/img/scene/hero-still.webp`); after changing the scene
+(`PerfumeScene.jsx`) or a hero label, run `npm run render:hero` in
+`public-site/` (needs ffmpeg and Edge or Chrome, about 5 minutes). Commit and
+deploy those folders with the site; the
 product list lives in `public-site/src/content/scents.js`. The full-size
 source renders are kept outside the repository.
 

@@ -1,0 +1,95 @@
+/* GENTLE CORNERS: buttons, filter, chips and fields curve a little, cards a
+   little more. Loaded last (main.jsx). `!important` beats the per-breakpoint
+   and skeleton inline radii.
+   Fully round on purpose: bottle bubbles, spinners, slider/scroll thumbs, dots. */
+
+:root {
+  --r-ctl: 8px; /* controls */
+  --r-card: 12px; /* cards, panels, pictures */
+}
+
+/* ---------------------------------------------------------------- controls */
+.btn,
+.icon-btn,
+.nav-links,
+.nav-links::after,
+.nav-menu-btn,
+.craft-toggle,
+.pkg-cta,
+.pkg-cta::after,
+.shop-card-arrow,
+.footer-socials a,
+.to-top,
+.closing-channel,
+.gallery-nav,
+.page-btn,
+.page-pill,
+.pagination,
+.toast,
+.segmented,
+.chip,
+.input,
+.select-btn,
+.select-panel,
+.contact-pref-options,
+.inquiry-error,
+.inquiry-ref strong {
+  border-radius: var(--r-ctl) !important;
+}
+
+/* Inside a rounded bar, the curve is a step smaller so the two stay parallel. */
+.nav-link,
+.nav-link-pill,
+.nav-link-hover,
+.segmented-item,
+.segmented-pill,
+.select-option,
+.contact-pref-option,
+.contact-pref-pill,
+.collection-cta-links .link-arrow {
+  border-radius: calc(var(--r-ctl) - 2px) !important;
+}
+
+/* ------------------------------------------------------------------ cards */
+.shop-card,
+.product-card,
+.other-card,
+.summary,
+.summary-earn,
+.earn-panel,
+.quote,
+.bottle-tile,
+.empty,
+.contents,
+.contents-row,
+.contents-row-bg,
+.contents-thumb,
+.gallery-stage,
+.gallery-thumb,
+.gallery-thumb-ring,
+.craft-frame,
+.about-photo,
+.catalog-skeleton,
+.inquiry,
+.skeleton {
+  border-radius: var(--r-card) !important;
+}
+
+.product-card-media { border-radius: var(--r-card) var(--r-card) 0 0 !important; }
+.sheet { border-radius: var(--r-card) var(--r-card) 0 0 !important; }
+
+/* The package cards touch each other: only the grid's outer corners curve. */
+.pkg-grid {
+  border-radius: var(--r-card) !important;
+  overflow: hidden;
+  outline: 1px solid var(--hairline-strong);
+  outline-offset: -1px;
+}
+
+.pkg-grid > .pkg-card,
+.pkg-grid > .pkg-skeleton {
+  border-radius: 0 !important;
+}
+
+/* The faq list is rules only, with no box to curve. */
+.faq-list { border-radius: 0 !important; }

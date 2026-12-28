@@ -2,6 +2,7 @@
 for the allowed roles in every time mode, and the page rules (low stock, Closed-only
 package sales, bulk mL apart, branch-only filters) hold in the data.
 """
+import pytest
 from factories import make_branch, make_inventory, make_product, unique_suffix
 from heaven_angel.services.reports import REPORT_TYPES, get_report, parse_report_filters, render_report_excel, render_report_pdf
 
@@ -185,6 +186,68 @@ def test_weekly_and_yearly_summaries_list_every_day_and_month(app, client, sql):
         for fmt in ("pdf", "xlsx"):
             resp = client.get(f"/admin/reports/generate?{url}&format={fmt}")
             assert resp.status_code == 200 and resp.get_data()
+
+
+def test_summaries_list_current_stock_on_landscape_pages(app):
+    """Weekly, monthly and yearly carry the stock lists: portrait summary, landscape stock, extra sheets."""
+    import io
+
+    from openpyxl import load_workbook
+    from pypdf import PdfReader
+
+    from heaven_angel.services.reports import render_report_excel, render_report_pdf
+    with app.test_request_context():
+        for kind, args in (("weekly", {"week": "2020-01-15"}), ("monthly", {"mode": "month", "month": "2020-01"}),
+                           ("yearly", {"year": "2020"})):
+            report = get_report(f"{kind}_summary", parse_report_filters(args))
+            titles = [section["title"] for section in report["stock"]]
+            assert "Perfume bottles" in titles and "Materials" in titles
+            figures = {f["figure"]: f["amount"] for f in report["stock_figures"]}
+            materials = next(x for x in report["stock"] if x["title"] == "Materials")
+            assert figures["Raw materials in inventory"] == pytest.approx(materials["totals"]["value"])
+            assert all(len(section["columns"]) <= 10 for section in report["stock"])  # fits the page
+            pages = PdfReader(io.BytesIO(render_report_pdf(report).getvalue())).pages
+            assert pages[0].mediabox.width < pages[0].mediabox.height
+            assert pages[-1].mediabox.width > pages[-1].mediabox.height  # many locations add a summary page
+            assert set(titles) <= set(load_workbook(render_report_excel(report)).sheetnames)
+        assert "stock" not in get_report("financial_summary", parse_report_filters({"mode": "all"}))
+
+
+def test_stock_pages_still_print_with_many_locations(app, sql):
+    """A column per location once ran off the page; many locations now continue in further tables."""
+    from heaven_angel.services.reports import render_report_excel, render_report_pdf
+    for _ in range(80):
+        make_branch(sql)
+    make_inventory(sql, make_branch(sql), make_product(sql), stock_qty=3, reorder_level=1)
+    with app.test_request_context():
+        report = get_report("yearly_summary", parse_report_filters({"year": "2020"}))
+        bottles = [s for s in report["stock"] if s["title"] == "Perfume bottles" or s["title"].startswith("Bottles, ")]
+        assert len(bottles) > 10 and all(len(s["columns"]) <= 10 for s in bottles)
+        assert all(len(s["title"]) <= 31 for s in report["stock"])  # an Excel tab name
+        assert render_report_pdf(report).getvalue()
+        assert render_report_excel(report).getvalue()
+
+
+def test_material_costing_agrees_with_base_cost_page(app):
+    """System prices and batch averages in the report are the ones Base Cost of Goods shows."""
+    from heaven_angel.db import query
+    from heaven_angel.services.base_cost import reference_rate_per_ml
+    with app.test_request_context():
+        report = get_report("material_costing", parse_report_filters({}))
+        system = float(query("SELECT rate_per_ml FROM bulk_rate_settings WHERE id = 1",
+                             fetchone=True)["rate_per_ml"])
+        average, _ = reference_rate_per_ml()
+    rate = report["rows"][-1]
+    assert rate["system"] == system
+    assert rate["average"] == (None if average is None else float(average))
+    bottle = report["rows"][0]
+    if average is not None:  # the rate is the full bottle cost shared over its 85 mL
+        assert abs(bottle["average"] / 85 - float(average)) < 0.001
+    sections = {section["title"]: section for section in report["sections"]}
+    assert "Material prices" in sections
+    for mix in sections["How the alcohol is mixed"]["rows"]:
+        parts = [float(mix[key].replace(",", "")) for key in ("alcohol", "water", "mix")]
+        assert abs(parts[0] + parts[1] - parts[2]) < 0.01
 
 
 def test_report_bundle_is_one_pdf_or_one_workbook(app, client, sql):

@@ -15,7 +15,7 @@ from heaven_angel.sockets import notify_admin, notify_all
 from heaven_angel.utils import (
     BATCH_VOLUME_UNITS, BOTTLE_UNITS, ML_PER_BATCH_UNIT, MATERIAL_UNITS, ValidationError,
     base_code_from_sku, bottle_size_ml, compatible_material_units, consume_form_token, convert_material_qty,
-    issue_form_token,
+    issue_form_token, sku_key,
     parse_optional_id,
     parse_optional_text, parse_positive_decimal, parse_positive_int,
 )
@@ -222,7 +222,7 @@ def _production_page_data():
     active_batches = query(
         """SELECT batch_id, batch_code, scent_name, remaining_ml
            FROM bulk_batches WHERE remaining_ml > 0
-           ORDER BY scent_name, created_at DESC"""
+           ORDER BY LEFT(base_code, 1), CAST(SUBSTRING(base_code, 2) AS UNSIGNED), base_code, created_at DESC"""
     )
     # Grouped/summed in case an older run used more than one batch.
     logs = query(
@@ -317,7 +317,7 @@ def _combinable(batches):
             row = found.setdefault(b["base_code"], {"name": b["scent_name"], "batches": 0, "ml": 0})
             row["batches"] += 1
             row["ml"] += b["remaining_ml"]
-    return sorted(((code, r) for code, r in found.items() if r["batches"] > 1), key=lambda x: x[1]["name"])
+    return sorted(((code, r) for code, r in found.items() if r["batches"] > 1), key=lambda x: sku_key(x[0]))
 
 
 def _combine_batches(cur, base_code):

@@ -398,10 +398,13 @@ def backup_email_configured(cfg):
     return bool(cfg.get("MAIL_SERVER") and cfg.get("MAIL_DEFAULT_SENDER") and backup_recipient(cfg))
 
 
-def send_plain_email(to, subject, body, html=None, attachments=()):
+def send_plain_email(to, subject, body, html=None, attachments=(), images=()):
     """Send a short email through the same SMTP settings: plain text, plus an HTML
     version when `html` is given. `to` is one address or a list. Returns (True, None)
-    or (False, reason). Never raises."""
+    or (False, reason). Never raises.
+
+    `images` are (content id, PNG bytes) the HTML shows as <img src="cid:...">: carried inside the email,
+    so they appear without the server being reachable."""
     cfg = current_app.config
     recipients = [to] if isinstance(to, str) else [a for a in (to or []) if a]
     if not (cfg.get("MAIL_SERVER") and cfg.get("MAIL_DEFAULT_SENDER") and recipients and all(recipients)):
@@ -413,6 +416,8 @@ def send_plain_email(to, subject, body, html=None, attachments=()):
     msg.set_content(body)
     if html:
         msg.add_alternative(html, subtype="html")
+        for cid, data in images:
+            msg.get_payload()[-1].add_related(data, maintype="image", subtype="png", cid=f"<{cid}>")
     for filename, data in attachments:       # PDFs
         msg.add_attachment(data, maintype="application", subtype="pdf", filename=filename)
     last_error = None

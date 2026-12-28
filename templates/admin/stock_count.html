@@ -4,6 +4,9 @@
 {% block title %}Manual Count{% endblock %}
 {% block heading %}Manual Count{% endblock %}
 
+{# 12.000 reads "12", 12.500 reads "12.5"; `sep` is the thousands separator (none inside inputs). #}
+{% macro num(v, sep=',') %}{{ ('{:,.3f}'.format(v)).rstrip('0').rstrip('.').replace(',', sep) }}{% endmacro %}
+
 {% block head %}
 <style>
   .sc-note { margin: 0; padding: 0 var(--space-lg) var(--space-md); max-width: 60rem; font-size: var(--text-xs); color: var(--ink-faint); }
@@ -12,15 +15,87 @@
   .sc-locations { padding: 0 var(--space-lg); }
   .sc-locations .tabs { margin-bottom: var(--space-md); }
   .tnum { font-variant-numeric: tabular-nums; }
-  .mc-card { width: min(72rem, 100%); display: flex; flex-direction: column; }
-  .mc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); column-gap: var(--space-lg);
-             max-height: 55vh; overflow-y: auto; margin-bottom: var(--space-md); }
-  .mc-row { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-2xs) 0; border-bottom: 1px solid var(--line); }
+  #scTable .sc-act { text-align: right; }
+
+  /* The count sheet: title, tools and footer stay put; only the list scrolls. */
+  #manualCountOverlay > .mc-card { width: min(44rem, 100%); max-height: min(52rem, calc(100dvh - 2rem)); padding: 0; overflow: hidden; }
+  #mcForm, .mc-card { display: flex; flex-direction: column; min-height: 0; }
+  #mcForm { flex: 1; }
+  .mc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-md); padding: var(--space-lg) var(--space-lg) 0; }
+  .mc-head .pg-note { margin: 0; }
+  .mc-close { flex: none; width: 2.75rem; min-height: 2.75rem; padding: 0; justify-content: center; }
+  .mc-tools { display: flex; flex-wrap: wrap; gap: var(--space-xs); padding: var(--space-md) var(--space-lg) var(--space-sm); border-bottom: 1px solid var(--border); }
+  .mc-tools input { flex: 1 1 14rem; min-width: 0; width: auto; }
+  .mc-tools .tabs { margin: 0; flex: none; }
+  .mc-tools .tab { border: 0; font: inherit; font-size: var(--text-sm); cursor: pointer; }
+  .mc-tools .tab:not(.active) { background: transparent; }
+  .mc-list { flex: 1; min-height: 8rem; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--space-lg); }
+  .mc-row { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem 4.5rem; align-items: center; gap: var(--space-sm);
+            margin: 0; padding: var(--space-xs) 0; border-bottom: 1px solid var(--border); }
   .mc-row[hidden] { display: none; }
-  .mc-name { flex: 1; min-width: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
-  .mc-name small { display: block; color: var(--ink-faint); font-size: var(--text-xs); }
-  .mc-row input { width: 7rem; flex: none; text-align: right; }
-  @media (max-width: 640px) { .mc-list { max-height: 42vh; } }
+  .mc-name { min-width: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+  .mc-name small { display: block; color: var(--ink-faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+  .mc-row input { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+  .mc-row.is-changed input { border-color: var(--color-accent); }
+  .mc-diff { text-align: right; font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; color: var(--ink-faint); }
+  .mc-diff.up { color: var(--color-success); }
+  .mc-diff.down, .mc-diff.bad { color: var(--color-error); }
+  .mc-none { padding: var(--space-xl) 0; text-align: center; font-size: var(--text-sm); color: var(--ink-faint); }
+  .mc-foot { padding: var(--space-sm) var(--space-lg) var(--space-lg); border-top: 1px solid var(--border); }
+  .mc-foot .field { margin-bottom: var(--space-xs); }
+  .mc-reasons { display: flex; gap: var(--space-xs); overflow-x: auto; scrollbar-width: none; margin-bottom: var(--space-sm); }
+  .mc-reasons .btn { flex: none; }
+  .mc-sum { margin: 0 0 var(--space-xs); font-size: var(--text-xs); color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .mc-actions { display: flex; gap: var(--space-xs); }
+  .mc-actions .btn { flex: 1; justify-content: center; }
+
+  /* Short screens (phone turned sideways): the whole sheet scrolls instead of squeezing the list. */
+  @media (max-height: 560px) {
+    #manualCountOverlay > .mc-card { overflow-y: auto; }
+    #mcForm { flex: none; }
+    .mc-list { flex: none; overflow: visible; }
+  }
+
+  @media (max-width: 760px) {
+    /* As tall as the dialog margin allows, so the list gets the room. */
+    #manualCountOverlay > .mc-card { width: 100%; height: 100%; max-height: 100%; padding: 0; }
+    .mc-head { padding: var(--space-md) var(--space-md) 0; }
+    .mc-tools { padding: var(--space-sm) var(--space-md); }
+    .mc-tools .tabs { flex: 1 0 100%; }
+    .mc-tools .tab { flex: 1; min-height: 2.5rem; }
+    .mc-list { padding: 0 var(--space-md); }
+    .mc-row { grid-template-columns: minmax(0, 1fr) 6rem 3rem; gap: var(--space-xs); padding: var(--space-sm) 0; }
+    .mc-row input { min-height: var(--m-field); }
+    .mc-foot { padding: var(--space-sm) var(--space-md) var(--space-md); }
+    .mc-reasons .btn { min-height: 2.5rem; }
+    .mc-actions .btn { min-height: 3rem; }
+    .mc-actions #mcCancel { display: none; }  /* the close button is in the title row */
+    /* The placeholder already asks for the reason; the label is left to screen readers. */
+    .mc-reason label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .mc-reasons { margin-bottom: var(--space-xs); }
+    /* While a count is being typed the keyboard needs the room; the save button does not move. */
+    .mc-card:has(.mc-row input:focus) :is(.mc-reason, .mc-reasons) { display: none; }
+  }
+
+  /* Small phones: only what is needed to count and save. */
+  @media (max-width: 760px) and (max-height: 700px) {
+    .mc-head .pg-note, .mc-reasons { display: none; }
+    .mc-tools { flex-wrap: nowrap; }
+    .mc-tools input { flex: 1 1 6rem; }
+    .mc-tools .tabs { flex: none; }
+    .mc-tools .tab { white-space: nowrap; }
+    .mc-list { min-height: 6rem; }
+  }
+
+  /* Phone list: name and place on the left, number and button on the right, one short card each. */
+  @media (max-width: 680px) {
+    #scTable tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: var(--space-sm); padding: var(--space-sm) var(--space-md); }
+    #scTable tbody td { display: block; border: 0; padding: 0; text-align: left; grid-column: 1; }
+    #scTable tbody td::before { content: none; }
+    #scTable tbody td.num { grid-column: 2; grid-row: 1 / span 2; font-size: var(--text-sm); font-weight: 600; }
+    #scTable tbody td.sc-act { grid-column: 3; grid-row: 1 / span 2; }
+    #scTable .sc-act .btn { min-height: 2.75rem; }
+  }
 </style>
 {% endblock %}
 
@@ -55,13 +130,13 @@
         <input type="text" class="smart-search-input" placeholder="Search by name or SKU…" aria-label="Search by name or SKU" autocomplete="off">
       </div>
     </div>
-    <div class="table-wrap">
+    <div class="table-wrap" id="scTable">
       <table class="smart-table table-fixed">
         <colgroup>
-          <col style="width:55%"><col style="width:25%"><col style="width:20%">
+          {% if kind == 'bottle' %}<col style="width:44%"><col style="width:24%">{% else %}<col style="width:68%">{% endif %}<col style="width:18%"><col style="width:14%">
         </colgroup>
         <thead>
-          <tr><th>Item</th><th>{{ 'Location' if kind == 'bottle' else '' }}</th><th class="num">In system</th></tr>
+          <tr><th>Item</th>{% if kind == 'bottle' %}<th>Location</th>{% endif %}<th class="num">In system</th><th></th></tr>
         </thead>
         <tbody>
           {% for r in rows %}
@@ -70,8 +145,9 @@
               <div class="item-name">{{ r.name }}</div>
               {% if r.ref_sku %}<div class="item-sub mono">{{ r.ref_sku }}</div>{% endif %}
             </td>
-            <td class="text-soft" data-label="Location">{{ (r.branch_name or '')|place }}</td>
-            <td class="num tnum" data-label="In system">{{ r.qty|round(3)|string|replace('.000','') }} {{ r.unit }}</td>
+            {% if kind == 'bottle' %}<td class="text-soft" data-label="Location">{{ r.branch_name|place }}</td>{% endif %}
+            <td class="num tnum" data-label="In system">{{ num(r.qty) }} {{ r.unit }}</td>
+            <td class="sc-act"><button type="button" class="btn btn-ghost btn-sm" data-call="openManualCount" data-row="{{ loop.index0 }}" aria-label="Count {{ r.name }}{% if kind == 'bottle' %}, {{ r.branch_name|place }}{% endif %}">Count</button></td>
           </tr>
           {% endfor %}
         </tbody>
@@ -90,36 +166,55 @@
 </div>
 
 <div id="manualCountOverlay" class="pg-overlay">
-  <div class="card card-pad mc-card">
-    <h2 class="pg-h">Manual count: {{ kinds[kind]|lower }}</h2>
-    <p class="text-faint pg-note">Type only what you counted. Empty boxes stay as they are.</p>
+  <div class="card mc-card" role="dialog" aria-modal="true" aria-labelledby="mcTitle">
+    <div class="mc-head">
+      <div>
+        <h2 class="pg-h" id="mcTitle">Count {{ kinds[kind]|lower }}</h2>
+        <p class="pg-note">Type only what you counted. Empty boxes stay as they are.</p>
+      </div>
+      <button type="button" class="btn btn-ghost mc-close" id="mcClose" aria-label="Close">✕</button>
+    </div>
     <form method="POST" action="{{ url_for('admin.stock_count_adjust') }}" id="mcForm">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="kind" value="{{ kind }}">
       <input type="hidden" name="return_branch" value="{{ branch_filter }}">
-      <div class="field">
-        <input type="search" id="mcSearch" placeholder="Search by name or SKU…" aria-label="Search the count list" autocomplete="off">
+      <div class="mc-tools">
+        <input type="search" id="mcSearch" placeholder="Search…" aria-label="Search the count list" autocomplete="off">
+        <div class="tabs" role="group" aria-label="Show">
+          <button type="button" class="tab active" data-show="all" aria-pressed="true">All</button>
+          <button type="button" class="tab" data-show="typed" aria-pressed="false">Typed (<span id="mcTyped">0</span>)</button>
+        </div>
       </div>
       <div class="mc-list">
         {% for r in rows %}
-        {% set now = r.qty|round(3)|string|replace('.000','') %}
         {% set key = (r.branch_id ~ '|' ~ r.ref_sku) if kind == 'bottle' else (r.ref_code if kind == 'oil' else r.ref_id) %}
         <label class="mc-row" data-search="{{ (r.name ~ ' ' ~ (r.ref_sku or '') ~ ' ' ~ (r.branch_name or ''))|lower }}">
-          <span class="mc-name">{{ r.name }}<small>{% if r.ref_sku %}{{ r.ref_sku }}, {{ r.branch_name|place }}: {% endif %}{{ now }} {{ r.unit }} in system</small></span>
+          <span class="mc-name">{{ r.name }}<small>{% if r.ref_sku %}{{ r.ref_sku }} · {{ r.branch_name|place }} · {% endif %}{{ num(r.qty) }} {{ r.unit }} in system</small></span>
           <input type="hidden" name="key" value="{{ key }}">
           <input type="hidden" name="label" value="{{ r.name }}">
-          <input type="number" name="counted" min="0" step="{{ '1' if kind == 'bottle' else 'any' }}" placeholder="{{ now }}"
-            {% if r.max_qty %}max="{{ r.max_qty|round(3)|string|replace('.000','') }}"{% endif %}>
+          <input type="number" name="counted" min="0" step="{{ '1' if kind == 'bottle' else 'any' }}" placeholder="{{ num(r.qty, '') }}"
+            data-now="{{ r.qty }}" inputmode="{{ 'numeric' if kind == 'bottle' else 'decimal' }}" enterkeyhint="next"
+            {% if r.max_qty %}max="{{ num(r.max_qty, '') }}"{% endif %}>
+          <span class="mc-diff" aria-live="polite"></span>
         </label>
         {% endfor %}
+        <p class="mc-none" id="mcNone" hidden>No items to show.</p>
       </div>
-      <div class="field">
-        <label for="mcReason">Reason</label>
-        <input type="text" name="reason" id="mcReason" maxlength="150" required placeholder="Physical count, broken bottle…">
-      </div>
-      <div class="pg-actions">
-        <button type="button" class="btn btn-ghost" id="mcCancel">Cancel</button>
-        <button type="submit" class="btn btn-accent">Save count</button>
+      <div class="mc-foot">
+        <div class="field mc-reason">
+          <label for="mcReason">Reason</label>
+          <input type="text" name="reason" id="mcReason" maxlength="150" required placeholder="Why is the number different?">
+        </div>
+        <div class="mc-reasons">
+          {% for text in ['Physical count', 'Broken', 'Spilled', 'Wrong entry'] %}
+          <button type="button" class="btn btn-ghost btn-sm" data-reason="{{ text }}">{{ text }}</button>
+          {% endfor %}
+        </div>
+        <p class="mc-sum" id="mcSum"></p>
+        <div class="mc-actions">
+          <button type="button" class="btn btn-ghost" id="mcCancel">Cancel</button>
+          <button type="submit" class="btn btn-accent" id="mcSave">Save count</button>
+        </div>
       </div>
     </form>
   </div>
@@ -130,24 +225,102 @@
 <script nonce="{{ csp_nonce() }}">
   (function () {
     var overlay = document.getElementById('manualCountOverlay');
+    var form = document.getElementById('mcForm');
     var search = document.getElementById('mcSearch');
-    window.openManualCount = function () {
-      filter();
-      openOverlay(overlay);
-      search.focus();
-    };
-    // Hide the rows that don't match what was typed.
+    var reason = document.getElementById('mcReason');
+    var save = document.getElementById('mcSave');
+    var rows = Array.prototype.slice.call(form.querySelectorAll('.mc-row'));
+    var keys = form.querySelectorAll('[name=key]');
+    var boxes = Array.prototype.slice.call(form.querySelectorAll('[name=counted]'));
+    var showButtons = form.querySelectorAll('[data-show]');
+    var show = 'all';
+
+    // Hide the rows that don't match the search or the All / Typed choice.
     function filter() {
       var q = search.value.trim().toLowerCase();
-      overlay.querySelectorAll('.mc-row').forEach(function (row) { row.hidden = row.dataset.search.indexOf(q) === -1; });
+      var visible = 0;
+      rows.forEach(function (row, i) {
+        row.hidden = row.dataset.search.indexOf(q) === -1 || (show === 'typed' && !boxes[i].value);
+        if (!row.hidden) visible++;
+      });
+      document.getElementById('mcNone').hidden = visible > 0;
     }
-    search.addEventListener('input', filter);
+    function setShow(value) {
+      show = value;
+      showButtons.forEach(function (b) {
+        var on = b.dataset.show === value;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on);
+      });
+      filter();
+    }
+    // The difference beside one box: what saving it would change.
+    function mark(i) {
+      var box = boxes[i];
+      var diff = rows[i].querySelector('.mc-diff');
+      var delta = box.value ? Math.round((Number(box.value) - Number(box.dataset.now)) * 1000) / 1000 : 0;
+      var bad = !box.validity.valid;
+      diff.textContent = bad ? 'Check' : !box.value ? '' : delta ? (delta > 0 ? '+' : '−') + Math.abs(delta).toLocaleString() : 'Same';
+      diff.className = 'mc-diff' + (bad ? ' bad' : delta > 0 ? ' up' : delta < 0 ? ' down' : '');
+      rows[i].classList.toggle('is-changed', !bad && delta !== 0);
+    }
+    function summarize() {
+      var typed = boxes.filter(function (b) { return b.value; }).length;
+      var changed = form.querySelectorAll('.mc-row.is-changed').length;
+      document.getElementById('mcTyped').textContent = typed;
+      document.getElementById('mcSum').textContent = typed ? typed + ' counted, ' + changed + ' different from the system' : 'Nothing counted yet';
+      save.textContent = changed ? 'Save ' + changed + (changed === 1 ? ' change' : ' changes') : 'Save count';
+      save.disabled = !changed;
+    }
+    function refresh() {
+      boxes.forEach(function (b, i) { mark(i); });
+      summarize();
+    }
+
+    // "Count all" shows the whole list; a row's "Count" button jumps to that item's box.
+    window.openManualCount = function (button) {
+      var i = button && button.dataset.row;
+      search.value = '';
+      setShow('all');
+      openOverlay(overlay);
+      if (i !== undefined) {
+        boxes[i].focus({ preventScroll: true });
+        rows[i].scrollIntoView({ block: 'center' });
+      } else if (matchMedia('(pointer: fine)').matches) {
+        search.focus();  // on touch screens this would open the keyboard over the list
+      }
+    };
+
+    form.addEventListener('input', function (e) {
+      if (e.target === search) return filter();
+      var i = boxes.indexOf(e.target);
+      if (i !== -1) { mark(i); summarize(); }
+    });
+    showButtons.forEach(function (b) { b.addEventListener('click', function () { setShow(b.dataset.show); }); });
+    form.querySelectorAll('[data-reason]').forEach(function (b) {
+      b.addEventListener('click', function () { reason.value = b.dataset.reason; });
+    });
+    // Enter must not save: in a count box it moves to the next one shown.
+    form.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      if (e.target === search) return e.preventDefault();
+      var i = boxes.indexOf(e.target);
+      if (i === -1) return;
+      e.preventDefault();
+      for (var n = i + 1; n < boxes.length; n++) {
+        if (!rows[n].hidden) return boxes[n].focus();
+      }
+      reason.focus();
+    });
+    // A wrong number hidden by the search could not show its message.
+    form.addEventListener('invalid', function (e) {
+      if (boxes.indexOf(e.target) === -1) return;
+      search.value = '';
+      setShow('all');
+    }, true);
+
     // What was typed is kept until a save works, so a refused save loses nothing.
-    var form = document.getElementById('mcForm');
     var saved = 'manualCount:{{ kind }}:{{ branch_filter }}';
-    var keys = form.querySelectorAll('[name=key]');
-    var boxes = form.querySelectorAll('[name=counted]');
-    var reason = document.getElementById('mcReason');
     form.addEventListener('submit', function () {
       var typed = {};
       boxes.forEach(function (box, i) { if (box.value) typed[keys[i].value] = box.value; });
@@ -163,11 +336,14 @@
     } else {
       sessionStorage.removeItem(saved);
     }
-    // Enter in the search box must not save.
-    search.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
-    document.getElementById('mcCancel').addEventListener('click', function () { closeOverlay(overlay); });
+    refresh();
+
+    function close() { closeOverlay(overlay); }
+    document.getElementById('mcCancel').addEventListener('click', close);
+    document.getElementById('mcClose').addEventListener('click', close);
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && overlay.style.display !== 'none') closeOverlay(overlay);
+      // Escape first clears a typed search, then closes.
+      if (e.key === 'Escape' && overlay.style.display !== 'none' && !(e.target === search && search.value)) close();
     });
   })();
 </script>

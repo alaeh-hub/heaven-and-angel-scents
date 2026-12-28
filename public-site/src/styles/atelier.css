@@ -276,30 +276,6 @@
 
 .footer-body { overflow: hidden; }
 .footer-col h2 { font-family: var(--font-display); font-weight: 400; font-size: 22px; letter-spacing: 0; color: var(--ink); }
-.footer-mega {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 0;
-  width: min(96%, 1180px);
-  height: auto;
-  transform: translate(-50%, -50%);
-  overflow: visible;
-  user-select: none;
-  pointer-events: none;
-}
-.footer-body > .container { position: relative; z-index: 1; }
-.footer-mega text {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: 230px;
-  /* A soft filled gradient, not a hairline outline: a 1px line at this
-     strength breaks into dots at normal screen resolution. */
-  fill: url(#footer-mega-fill);
-  stroke: none;
-  text-rendering: geometricPrecision;
-}
-
 /* Per-letter spans carry no kerning, so the tight tracking the display
    face wants on a normal line has to be eased off. */
 .chapter-title, .scent-rail-title { letter-spacing: 0.005em; }

@@ -144,6 +144,7 @@ Same dev workflow as above.
 Settings > Backup > Daily summary turns on one email a day (HTML with a plain-text copy): yesterday's sales,
 comparisons, top and slowest products, low-stock items by name, credit by name, gross profit (HQ only),
 voids, discrepancies, stock counts and open items. It uses the same mail settings as the backup email;
+HQ's copy can also show the stock value on hand (tick **Stock value on hand** if the sections were saved before) and warns of scent oils below one batch.
 `DIGEST_NOTIFY_EMAIL` in `.env` picks the inbox (else the backup address, else the inquiry address).
 Settings also holds the section toggles, extra HQ addresses, a copy per branch manager (that branch's
 numbers only), the Monday weekly and 1st-of-month monthly summaries, and "skip quiet days" (on by default;

@@ -14,6 +14,11 @@ Things decided to wait. Remove an entry when it is built or dropped.
 
 - There is no way to record them. They are listed in `docs/private/SHOPEE_SALES.md` (not committed).
 
-## Public site hero animation (since 2026-12-27)
+## Equipment list (since 2026-12-28)
 
-- The 3D hero lags on some devices. A pre-rendered video was suggested instead. Not started.
+- **Wanted:** its own page for production tools (mixer, reusable gallon containers, funnels, measuring cups, scales) and used-up supplies (gloves, tissue, filters).
+- **Each purchase:** name, type, quantity, price each, total, date bought, supplier, status (in use, broken, retired).
+- **Changes no other number:** not materials, cost of goods, bottle cost, capital, purchases or profit. Its total shows on its own page and report only.
+- **Buying again** is a new line. Broken items are marked, not deleted.
+- **Optional, undecided:** a "Profit after equipment and supplies" line in the reports.
+- **When built:** backup and restore, Clear data, Halo, reports and tests (see CLAUDE.md).

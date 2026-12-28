@@ -8,25 +8,11 @@ import Chapter from '../Chapter.jsx';
 import Reveal from '../Reveal.jsx';
 import DotField from './DotField.jsx';
 
-/** Alternates women's and men's scents along the shelf; the larger side fills the tail. */
-function interleave(scents) {
-  const her = scents.filter((s) => s.variant === 'Female');
-  const him = scents.filter((s) => s.variant === 'Male');
-  const out = [];
-  for (let i = 0; i < Math.max(her.length, him.length); i += 1) {
-    if (her[i]) out.push(her[i]);
-    if (him[i]) out.push(him[i]);
-  }
-  return out;
-}
-
-const SHELF = interleave(SCENTS);
-
 /** Frame sized from the render's proportions and bottle centre line (CSS parks and slides it). */
 export const SHELF_VARS = {
   '--scent-aspect': SCENT_ASPECT,
   '--scent-centre': `${(SCENT_BOTTLE_CENTRE * 100).toFixed(2)}%`,
-  '--tiles': SHELF.length,
+  '--tiles': SCENTS.length,
 };
 
 /**
@@ -150,7 +136,7 @@ export default function Collection() {
   }, []);
 
   // Preload boxes of the centred tile and neighbours so they are ready.
-  const centredAt = SHELF.findIndex((s) => s.code === centred);
+  const centredAt = SCENTS.findIndex((s) => s.code === centred);
 
   return (
     <section className="section collection" id="collection" ref={sectionRef}>
@@ -178,7 +164,7 @@ export default function Collection() {
       <Reveal className="marquee" y={0} style={SHELF_VARS}>
         {[0, 1].map((copy) => (
           <div key={copy} className="marquee-track" aria-hidden={copy === 1 ? 'true' : undefined}>
-            {SHELF.map((scent, i) => (
+            {SCENTS.map((scent, i) => (
               <ScentTile
                 key={scent.code}
                 scent={scent}

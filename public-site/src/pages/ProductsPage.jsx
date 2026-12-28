@@ -45,19 +45,8 @@ export default function ProductsPage() {
   const gridTopRef = useRef(null);
   const { openInquiry } = useSite();
 
-  // Same list as the home collection (content/scents.js); genders alternate.
-  const list = useMemo(() => {
-    const her = SCENTS.filter((x) => x.variant === 'Female');
-    const him = SCENTS.filter((x) => x.variant === 'Male');
-    if (gender === 'Female') return her;
-    if (gender === 'Male') return him;
-    const out = [];
-    for (let i = 0; i < Math.max(her.length, him.length); i += 1) {
-      if (her[i]) out.push(her[i]);
-      if (him[i]) out.push(him[i]);
-    }
-    return out;
-  }, [gender]);
+  // Same list as the home collection (content/scents.js), in SKU order.
+  const list = useMemo(() => (gender === 'all' ? SCENTS : SCENTS.filter((x) => x.variant === gender)), [gender]);
   const counts = useMemo(() => ({
     all: SCENTS.length,
     Male: SCENTS.filter((x) => x.variant === 'Male').length,

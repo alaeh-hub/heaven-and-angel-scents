@@ -9,6 +9,7 @@ from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import execute, query
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
+from heaven_angel.services.base_cost import reference_costs_by_unit, reference_rate_per_ml
 from heaven_angel.sockets import notify_all
 from heaven_angel.utils import (
     FORMULA_UNITS, ValidationError,
@@ -16,6 +17,7 @@ from heaven_angel.utils import (
 )
 
 from heaven_angel.routes.admin._common import bp
+from heaven_angel.routes.admin.batch_formulas import load_formula_config
 
 
 # ---------------------------------------------------------------- unit formulas (COGS)
@@ -32,80 +34,31 @@ def formulas():
     )["rate_per_ml"]
     # Bulk/Refill reference: average all-in cost per mL across active batches (same
     # figure as the Bulk Batches page). Informational; Save rate is manual.
-    active_batches_for_rate = query(
-        "SELECT total_cost, total_volume_ml FROM bulk_batches WHERE remaining_ml > 0")
-    reference_rate_per_ml = None
-    reference_rate_batch_count = len(active_batches_for_rate)
-    if active_batches_for_rate:
-        all_in_rates = [
-            b["total_cost"] / b["total_volume_ml"]
-            for b in active_batches_for_rate if b["total_volume_ml"]
-        ]
-        if all_in_rates:
-            reference_rate_per_ml = (
-                sum(all_in_rates, decimal.Decimal("0")) / len(all_in_rates)
-            ).quantize(decimal.Decimal("0.0001"))
+    rate_reference, rate_batch_count = reference_rate_per_ml()
     cogs_rows = query(
         "SELECT unit, base_cost_per_unit FROM unit_cogs_settings")
     cogs_by_unit = {r["unit"]: r["base_cost_per_unit"] for r in cogs_rows}
     # Per-size reference: averaged cost_per_new/refill_bottle of active batches that
     # targeted this size; none if no batch did.
-    target_batches = query(
-        """SELECT batch_id, target_unit, target_bottle_qty, total_cost
-           FROM bulk_batches
-           WHERE remaining_ml > 0 AND target_unit IS NOT NULL AND target_bottle_qty > 0"""
-    )
-    liquid_subtotal_by_batch = {}
-    if target_batches:
-        placeholders = ",".join(["%s"] * len(target_batches))
-        liquid_rows = query(
-            f"""SELECT batch_id, SUM(line_cost) AS liquid_subtotal
-                FROM bulk_batch_materials
-                WHERE is_packaging = FALSE AND batch_id IN ({placeholders})
-                GROUP BY batch_id""",
-            tuple(b["batch_id"] for b in target_batches),
-        )
-        liquid_subtotal_by_batch = {
-            r["batch_id"]: r["liquid_subtotal"] for r in liquid_rows}
-
-    refs_by_unit = {}
-    for b in target_batches:
-        liquid_subtotal = liquid_subtotal_by_batch.get(
-            b["batch_id"], decimal.Decimal("0"))
-        cost_per_new = (b["total_cost"] / b["target_bottle_qty"]).quantize(
-            decimal.Decimal("0.01"))
-        cost_per_refill = (liquid_subtotal / b["target_bottle_qty"]).quantize(
-            decimal.Decimal("0.01"))
-        refs_by_unit.setdefault(b["target_unit"], []).append(
-            (cost_per_new, cost_per_refill))
-
+    references = reference_costs_by_unit()
     # FORMULA_UNITS is PRODUCT_UNITS minus BULK; every size gets a row (default 0).
     units = []
     for u in FORMULA_UNITS:
-        refs = refs_by_unit.get(u)
-        reference_cost_per_new = None
-        reference_cost_per_refill = None
-        reference_batch_count = len(refs) if refs else 0
-        if refs:
-            reference_cost_per_new = (
-                sum((r[0] for r in refs), decimal.Decimal("0")) / len(refs)
-            ).quantize(decimal.Decimal("0.01"))
-            reference_cost_per_refill = (
-                sum((r[1] for r in refs), decimal.Decimal("0")) / len(refs)
-            ).quantize(decimal.Decimal("0.01"))
+        cost_per_new, cost_per_refill, batch_count = references.get(u, (None, None, 0))
         units.append({
             "unit": u,
             "base_cost_per_unit": cogs_by_unit.get(u, decimal.Decimal("0")),
-            "reference_cost_per_new": reference_cost_per_new,
-            "reference_cost_per_refill": reference_cost_per_refill,
-            "reference_batch_count": reference_batch_count,
+            "reference_cost_per_new": cost_per_new,
+            "reference_cost_per_refill": cost_per_refill,
+            "reference_batch_count": batch_count,
         })
     return render_template(
         "admin/formulas.html",
         units=units,
+        bottle_unit=load_formula_config()["bottle_unit"],
         bulk_rate=bulk_rate,
-        reference_rate_per_ml=reference_rate_per_ml,
-        reference_rate_batch_count=reference_rate_batch_count,
+        reference_rate_per_ml=rate_reference,
+        reference_rate_batch_count=rate_batch_count,
     )
 
 

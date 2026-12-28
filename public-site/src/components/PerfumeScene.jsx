@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { SCENE_LABEL } from '../content/scents.js';
 
@@ -6,7 +5,7 @@ import { SCENE_LABEL } from '../content/scents.js';
 // variant="story" (hero): "wireframe to real". A blueprint of points and lines
 //   draws and settles, a bright seam fills in the real bottle, a shockwave
 //   fires the platform LED rings, then bloom, DOF and grain finish the frame.
-//   The timeline is driven from outside (scroll); the hero fades the canvas.
+//   Not run on the site: scripts/render-hero.mjs draws it into the hero video.
 // variant="turntable": the finished pair, each bottle turning on its platform
 //   (one turn per 10 s after a 1.8 s ease-in); see prototype/turntable.
 // variant="spray": Raphael A3 alone, misting every 5 s; see prototype/spray.
@@ -19,8 +18,13 @@ export const SCENE_END = 10;
 export const SCENE_INTRO = 8.4;
 /** How much faster than real time the opening plays. */
 const INTRO_SPEED = 1.5;
-/** Real seconds after which the opening is simply finished. */
-const INTRO_DONE_S = 13;
+
+/** Scene time `sec` seconds in: full speed, then an ease-out settling on the final frame. */
+export function introAt(sec) {
+  const u = sec * INTRO_SPEED;
+  const run = SCENE_END - SCENE_INTRO;
+  return u <= SCENE_INTRO ? u : SCENE_INTRO + run * (1 - Math.exp(-(u - SCENE_INTRO) / run));
+}
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const sstep = (x) => x * x * (3 - 2 * x);
@@ -59,16 +63,12 @@ const CAM = {
   el: camKeys([0.05, 0.06, 0.09, 0.095]),
 };
 
-/** Time constant (ms) of the ease toward the scrolled-to moment (≈ 0.12 per frame at 60 Hz). */
-const EASE_MS = 130;
-/** Average ms per frame above which the scene steps down a quality tier (≈ 40 fps). */
-const SLOW_FRAME_MS = 25;
 /**
  * Pixel-ratio cap, canvas pixel budget and glass-refraction resolution,
  * best first. The pixel budget keeps a tier affordable: phones keep full
  * density at fewer pixels (cutting density made them look soft).
  */
-const QUALITY = [
+export const QUALITY = [
   { dpr: 3, px: 2.6e6, transmission: 1, dof: true },
   { dpr: 3, px: 2.4e6, transmission: 1, dof: true },
   { dpr: 3, px: 2e6, transmission: 0.75, dof: false },
@@ -76,19 +76,6 @@ const QUALITY = [
   { dpr: 1.5, px: 0.9e6, transmission: 0.5, dof: false },
   { dpr: 1, px: 0.6e6, transmission: 0.5, dof: false },
 ];
-/** Shortest gap (ms) between rendered frames: a 60 fps cap just under 16.7. */
-const MIN_FRAME_MS = 15;
-/** Rendered frames the average needs before it may step down (≈ 1/3 s at 60 Hz). */
-const SLOW_STREAK = 20;
-/** Averages this slow (≈ 20 fps) skip a tier: one step wouldn't be enough. */
-const VERY_SLOW_FRAME_MS = 50;
-
-/** Phones and small screens always run the top tier; desktops step down on a weak GPU. */
-const holdsTopQuality = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse), (max-width: 960px)').matches;
-
-/** The desktop tier settled on so far, shared by all scenes so the next one starts there. */
-let sharedTier = 0;
-
 /* Turntable timing, exactly as in prototype/turntable/*.html. */
 const SPIN = (Math.PI * 2) / 10; // one full turn every 10 s
 const RAMP = 1.8; // the spin eases in over the first 1.8 s
@@ -113,7 +100,7 @@ const QUAD_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(pos
  * when something arrives late (label images). `variant`: 'story',
  * 'turntable' or 'spray'; `tones` (CSS colours) tint the turntable glow.
  */
-function buildScene(renderer, invalidate, { variant = 'story', tones = [] } = {}) {
+export function buildScene(renderer, invalidate, { variant = 'story', tones = [] } = {}) {
   const turntable = variant === 'turntable';
   const spray = variant === 'spray';
   const story = !turntable && !spray;
@@ -1265,212 +1252,4 @@ function buildScene(renderer, invalidate, { variant = 'story', tones = [] } = {}
   }
 
   return { render, warm, setQuality, setSize, dispose };
-}
-
-/**
- * The Uriel & Raphael scene on a square canvas.
- * story (default): `progress` (anything with .get() 0..1) scrubs the scene;
- *   on load the blueprint draws itself. Without `progress`, `time` holds one
- *   moment (reduced motion: the final frame).
- * turntable: the pair turns while on screen; `tone` (0..1) moves the glow
- *   through `tones` (hex colours).
- * spray: Raphael A3 sprays every 5 s; `paused` holds the frame at `time`.
- * Renders only while on screen and changing; `onReady` fires after frame one.
- */
-export default function PerfumeScene({
-  variant = 'story', progress, time: timeProp, paused = false, tone, tones, onReady, onFreeze, className = '',
-}) {
-  const mountRef = useRef(null);
-  const progressRef = useRef(progress);
-  progressRef.current = progress;
-  const toneRef = useRef(tone);
-  toneRef.current = tone;
-  const tonesRef = useRef(tones);
-  tonesRef.current = tones;
-  const readyRef = useRef(onReady);
-  readyRef.current = onReady;
-  const freezeRef = useRef(onFreeze);
-  freezeRef.current = onFreeze;
-  const time = timeProp ?? (variant === 'spray' ? SPRAY_STILL : SCENE_END);
-  // The studio variants run on their own clock unless held still.
-  const running = variant !== 'story' && !paused;
-
-  useEffect(() => {
-    // Let the page paint text first (scene build and shader compile are a long task).
-    let stop;
-    let raf2 = 0;
-    const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => { stop = start(); });
-    });
-    return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-      stop?.();
-    };
-
-    function start() {
-    const mount = mountRef.current;
-    if (!mount) return undefined;
-
-    let renderer;
-    try {
-      // No canvas antialiasing: the scene renders into a multisampled target.
-      renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-    } catch {
-      return undefined;
-    }
-    // Quality steps down (never up, so no oscillation) when frames sag; starts
-    // at the shared tier. The turntable starts one step above it.
-    const locked = holdsTopQuality(); // phones and small screens never step down
-    let tier = locked ? 0 : variant === 'turntable' ? Math.max(0, sharedTier - 1) : sharedTier;
-    let dirty = true;
-    const view = buildScene(renderer, () => { dirty = true; }, { variant, tones: tonesRef.current ?? [] });
-    // The tier's density, held to its pixel budget for the canvas's size.
-    const pixelRatio = () => {
-      const q = QUALITY[tier];
-      const css = Math.max(1, mount.clientWidth);
-      return Math.min(window.devicePixelRatio || 1, q.dpr, Math.sqrt(q.px) / css);
-    };
-    const applyTier = () => {
-      const q = QUALITY[tier];
-      renderer.setPixelRatio(pixelRatio());
-      renderer.transmissionResolutionScale = q.transmission;
-      view.setQuality(q);
-    };
-    applyTier();
-    // The final pass tone-maps and converts to sRGB itself.
-    renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-    mount.appendChild(renderer.domElement);
-
-    let warmed = false;
-    view.warm().then(() => { warmed = true; dirty = true; }, () => { warmed = true; });
-    let frozen = false;
-
-    const resize = () => {
-      renderer.setPixelRatio(pixelRatio());
-      view.setSize(Math.max(1, Math.floor(mount.clientWidth)));
-      dirty = true;
-    };
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(mount);
-
-    let peak = 0; // furthest point reached: the opening never plays backwards
-    let t0 = 0; // set on the first frame, so compiling the scene doesn't eat the opening
-    const target = () => {
-      const p = progressRef.current;
-      if (!p) return time;
-      // The opening plays by itself on load to the final frame; scrolling only speeds it up.
-      if (!t0) t0 = performance.now();
-      const sec = (performance.now() - t0) / 1000;
-      let intro = SCENE_END;
-      if (sec < INTRO_DONE_S) {
-        const u = sec * INTRO_SPEED;
-        // Full speed, then an exponential ease-out of matching speed settling on the final frame.
-        const run = SCENE_END - SCENE_INTRO;
-        intro = u <= SCENE_INTRO ? u : SCENE_INTRO + run * (1 - Math.exp(-(u - SCENE_INTRO) / run));
-      }
-      // Scrolling back up must not rewind it (fast scrolls made it twitch).
-      peak = Math.max(peak, lerp(intro, SCENE_END, clamp(p.get())));
-      return peak;
-    };
-    let current = progressRef.current ? 0 : time;
-    let clock = 0; // studio: seconds rendered on screen
-    let frame = 0;
-    let first = true;
-    let last = 0; // timestamp of the previous rendered frame (0: none in a row)
-    let avg = 16.7; // smoothed ms between consecutive rendered frames
-    let streak = 0; // consecutive rendered frames behind `avg`
-
-    const tick = (now) => {
-      frame = requestAnimationFrame(tick);
-      // 60 fps is enough (eases are real-time), and halves GPU work on 120 Hz screens.
-      if (last && now - last < MIN_FRAME_MS) return;
-      let dt;
-      if (running) {
-        // Advance by real frame time so speed holds at any refresh rate.
-        dt = last ? Math.min(now - last, 100) : 16.7;
-        clock += dt / 1000;
-        current = clock;
-      } else {
-        // Ease toward the target (time-based) instead of jumping; once caught up, keep the last frame.
-        const goal = target();
-        const settled = Math.abs(goal - current) < 1e-4;
-        if (settled && !dirty) {
-          last = 0;
-          // Done: hand the parent a still so it can drop the live scene (read right after render).
-          if (freezeRef.current && !frozen && warmed && progressRef.current && goal >= SCENE_END - 1e-4) {
-            frozen = true;
-            // Only if a weak desktop GPU had stepped down while it played:
-            // one last frame at the top tier, so the kept still is the
-            // best the scene can draw. Otherwise the frame on screen is
-            // read as it is, with no resize or rebuild (which would hitch).
-            if (tier > 0) {
-              view.setQuality(QUALITY[0]);
-              renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY[0].dpr, Math.sqrt(QUALITY[0].px) / Math.max(1, mount.clientWidth)));
-              view.setSize(Math.max(1, Math.floor(mount.clientWidth)));
-            }
-            view.render(goal, 0);
-            // toBlob copies the frame now but encodes off the main thread
-            // (toDataURL would freeze the page while it compresses). The
-            // result becomes a data: URL, as the page's CSP allows data:
-            // images but not blob:.
-            renderer.domElement.toBlob((blob) => {
-              if (!blob) return;
-              const reader = new FileReader();
-              reader.onload = () => freezeRef.current?.(reader.result);
-              reader.readAsDataURL(blob);
-            }, 'image/webp', 0.97);
-          }
-          return;
-        }
-        dt = last ? Math.min(now - last, 100) : 16.7;
-        current = settled ? goal : current + (goal - current) * (1 - Math.exp(-dt / EASE_MS));
-      }
-      dirty = false;
-
-      if (!locked && last && tier < QUALITY.length - 1) {
-        avg += (dt - avg) * 0.1;
-        streak += 1;
-        if (streak > SLOW_STREAK && avg > SLOW_FRAME_MS) {
-          tier = Math.min(QUALITY.length - 1, tier + (avg > VERY_SLOW_FRAME_MS ? 2 : 1));
-          sharedTier = Math.max(sharedTier, tier);
-          applyTier();
-          resize();
-          streak = 0;
-          avg = 16.7;
-        }
-      }
-      last = now;
-
-      view.render(current, toneRef.current?.get() ?? 0);
-      if (first) {
-        first = false;
-        readyRef.current?.();
-      }
-    };
-
-    const io = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && !frame) {
-        last = 0;
-        tick(performance.now());
-      } else if (!entry.isIntersecting && frame) {
-        cancelAnimationFrame(frame);
-        frame = 0;
-      }
-    });
-    io.observe(mount);
-
-    return () => {
-      io.disconnect();
-      ro.disconnect();
-      cancelAnimationFrame(frame);
-      view.dispose();
-      renderer.dispose();
-      renderer.domElement.remove();
-    };
-    }
-  }, [time, variant, running]);
-
-  return <div ref={mountRef} className={`perfume-scene ${className}`} aria-hidden="true" />;
 }

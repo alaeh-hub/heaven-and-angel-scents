@@ -171,6 +171,12 @@ def test_manual_count_saves_many_items_at_once_or_none(client, sql):
 
     page = client.get("/admin/stock-count").get_data(as_text=True)
     assert "Manual Count" in page and "Count all" in page
+    assert 'data-row="0"' in page                        # one "Count" button per item
+    assert "4 pcs in system" in page
+
+    make_raw_material(sql, unit="Gram", package_qty="12.500", package_cost="100.00")
+    materials = client.get("/admin/stock-count?kind=material").get_data(as_text=True)
+    assert "12.5 gram in system" in materials and 'placeholder="12.5"' in materials    # no trailing zeros
 
 
 # ---------------------------------------------------------------- material low-stock alert
@@ -320,7 +326,7 @@ def _fake_digest(is_hq=True):
         "longest_debtors": [{"buyer": "Ana", "owed": 900, "oldest": datetime.datetime(2026, 12, 1, 10, 0)}],
         "voids": 1, "void_amount": 150.0, "discrepancy_deliveries": 1, "discrepancy_units": 3,
         "stock_counts": 2, "pending_requests": 2, "by_branch": [], "cogs": None, "profit": None,
-        "low_materials": 0, "new_inquiries": 0, "last_backup": None,
+        "low_materials": 0, "new_inquiries": 0, "last_backup": None, "low_oils": 0, "oil_batch_ml": None, "stock_value": [],
         "branch_cards": [], "branch_cards_note": None,
     }
     if is_hq:
@@ -429,6 +435,21 @@ def test_summary_digest_builds_for_hq_and_a_branch(app, sql):
     with app.app_context():
         assert "Low stock" in daily_digest.render_text(mine)
         assert daily_digest.render_html(hq).startswith("<!DOCTYPE html>")
+
+
+def test_summary_email_shows_stock_logo_and_low_oils_to_hq_only(app, sql):
+    """HQ gets stock value, low scent oils and the logo; a branch copy gets no HQ-only numbers. mL stays mL."""
+    branch_id = make_branch(sql)
+    with app.app_context():
+        hq = daily_digest.build_digest()
+        mine = daily_digest.build_digest(branch_id=branch_id)
+        assert "Stock on hand now" in daily_digest.render_text(hq)
+        assert "Stock on hand now" not in daily_digest.render_text(mine)
+        assert "Stock on hand now" not in daily_digest.render_html(mine)
+        assert "cid:ha-logo" in daily_digest.render_html(mine)
+    assert hq["stock_value"] and not mine["stock_value"] and mine["low_oils"] == 0
+    assert daily_digest._sold_text({"unit": "BULK", "qty": 350}) == "350 mL"
+    assert daily_digest._sold_text({"unit": "85ML", "qty": 20}) == "20 sold"
 
 
 def test_summary_settings_save_sections_and_addresses(app, client, sql):

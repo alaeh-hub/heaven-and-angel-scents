@@ -20,6 +20,8 @@ ACCENT_INK = colors.HexColor("#8A6D1F")
 ACCENT_SOFT = colors.HexColor("#FBF1D6")
 
 
+# Behind the totals of the stock on hand, so they are found at a glance.
+TOTAL_FILL_HEX = "F7E7AE"
 BORDER = colors.HexColor("#E9E0C9")
 
 

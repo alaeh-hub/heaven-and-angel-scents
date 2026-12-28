@@ -40,7 +40,7 @@
   --on-gold: #17140a;
 
   /* Colours that used to sit as literals in the page rules. */
-  --stage: #000; /* the WebGL hero canvas clears to pure black; the stage must match it */
+  --stage: #000; /* the hero video is on pure black; the stage must match it */
   --on-brand: #fffdf7; /* text on a marketplace's own brand colour */
   --gold-deep: #2a2418;
   --aura-female: #ff2f7a;

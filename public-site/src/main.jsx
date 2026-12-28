@@ -10,7 +10,7 @@ import './styles/detail.css';
 import './styles/catalog.css';
 import './styles/skin.css';
 import './styles/atelier.css';
-import './styles/square.css';
+import './styles/corners.css';
 import './styles/reveal.css';
 
 // Start at the top on reload (restored scroll lands mid-reflow).

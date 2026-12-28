@@ -3,6 +3,8 @@ from heaven_angel.services.reports.builders_admin import report_accounts, report
 from heaven_angel.services.reports.builders_inventory import report_branch_stock, report_bulk_batches, report_cogs_logs, report_discrepancies, report_formulas, report_inventory_log, report_low_stock, report_material_prices, report_materials, report_production_log, report_products, report_scent_oils, report_shipments, report_stock_requests, report_suppliers
 from heaven_angel.services.reports.builders_sales import report_branch_performance, report_credit_purchases, report_customers, report_financial_summary, report_monthly_summary, report_packages, report_weekly_summary, report_yearly_summary, report_partner_inquiries, report_partners, report_sales_history, report_voided_sales
 from heaven_angel.services.reports.definitions import BRANCH_FILTERED_TYPES, REPORT_TYPES
+from heaven_angel.services.reports.costing import costing_sections, report_material_costing
+from heaven_angel.services.reports.stock_now import SUMMARY_TYPES, stock_sections
 from heaven_angel.services.reports.totals import compute_totals, split_bulk_quantities
 
 
@@ -27,6 +29,7 @@ _BUILDERS = {
     "materials": report_materials,
     "suppliers": report_suppliers,
     "formulas": report_formulas,
+    "material_costing": report_material_costing,
     "cogs_logs": report_cogs_logs,
     "bulk_batches": report_bulk_batches,
     "branch_stock": report_branch_stock,
@@ -87,7 +90,7 @@ def get_report(report_type, filters, branch_scope=None, actor_label=""):
         subtitle_bits.append(window_note)
     subtitle = " · ".join(subtitle_bits) if subtitle_bits else window_note
 
-    return {
+    report = {
         "report_type": report_type,
         "title": label,
         "subtitle": subtitle,
@@ -100,3 +103,9 @@ def get_report(report_type, filters, branch_scope=None, actor_label=""):
         # {column_key: sum} for money/int columns, or None (see compute_totals()).
         "totals": compute_totals(columns, rows),
     }
+    # The summaries (admin only) also list everything on hand right now.
+    if report_type in SUMMARY_TYPES and branch_scope is None:
+        report["stock"], report["stock_figures"] = stock_sections(actor_label)
+    if report_type == "material_costing":
+        report["sections"] = costing_sections(actor_label)
+    return report

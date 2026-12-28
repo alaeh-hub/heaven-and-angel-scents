@@ -1,11 +1,10 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { animate, motion, useMotionValue, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import { ArrowRightIcon } from '@phosphor-icons/react';
 import { ARRIVE, SPRING_SOFT } from '../../motion.js';
 import { useNarrow } from '../../hooks/useNarrow.js';
 import { scrollToSection } from '../../utils.js';
-// three.js is large, so the scene loads as its own chunk after the page.
-const PerfumeScene = lazy(() => import('../PerfumeScene.jsx'));
+import HeroFilm, { HERO_STILL } from './HeroFilm.jsx';
 
 const HEADLINE = 'Premium scents, priced for partners.';
 /** In-page link handler: frame the section the same way the nav does. */
@@ -75,9 +74,6 @@ function HeroPinned() {
 
   const scene = useSpan(p, 0, 0.85);
   const [sceneReady, setSceneReady] = useState(false);
-  // When the opening ends, a still replaces the live scene (frees GPU memory).
-  const [still, setStill] = useState(null);
-  const [stillShown, setStillShown] = useState(false);
 
   // Phones: play the scene once it is on screen (or after the fallback
   // delay, so a slow or missing scene never holds anything up).
@@ -123,21 +119,7 @@ function HeroPinned() {
             animate={sceneReady ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.96 }}
             transition={{ ...SPRING_SOFT, opacity: { duration: 0.8 } }}
           >
-            {/* Still sits under the live scene until loaded, so the swap has no jump. */}
-            {still && (
-              <img
-                className="hero-scene-still"
-                src={still}
-                alt=""
-                decoding="async"
-                onLoad={() => setStillShown(true)}
-              />
-            )}
-            {!stillShown && (
-              <Suspense fallback={null}>
-                <PerfumeScene progress={scene} onReady={() => setSceneReady(true)} onFreeze={setStill} />
-              </Suspense>
-            )}
+            <HeroFilm progress={scene} onReady={() => setSceneReady(true)} />
           </motion.div>
         </div>
 
@@ -185,10 +167,7 @@ function HeroStatic() {
           </div>
         </div>
         <div className="hero-scene hero-scene-static" aria-hidden="true">
-          <Suspense fallback={null}>
-            {/* No progress: it holds the finished bottles. */}
-            <PerfumeScene />
-          </Suspense>
+          <img className="hero-film" src={HERO_STILL} alt="" />
         </div>
       </div>
     </section>

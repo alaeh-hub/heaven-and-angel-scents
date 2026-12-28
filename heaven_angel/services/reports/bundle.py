@@ -46,7 +46,8 @@ def period_args(period, today=None):
 
 
 # Plain logs are not part of "Download everything" (the weekly, monthly and yearly summaries are added instead).
-LEFT_OUT = {"production_log", "cogs_logs", "inventory_log", "admin_log", "login_activity", "monthly_summary"}
+# Material Costing is many sheets of its own, so it is downloaded by itself.
+LEFT_OUT = {"material_costing", "production_log", "cogs_logs", "inventory_log", "admin_log", "login_activity", "monthly_summary"}
 
 
 def _summary_args(args):
@@ -85,6 +86,7 @@ def build_report_bundle(role, period, fmt, branch_scope=None, actor_label=""):
         for key, label, summary_args in _summary_args(args):
             report = get_report(key, parse_report_filters(summary_args), branch_scope=branch_scope,
                                 actor_label=actor_label)
+            report.pop("stock", None)  # the file already has the stock reports
             made.append(("Summaries", f"{label}: {report['subtitle']}", report["row_count"], render(report)))
     for group in REPORT_GROUPS:
         for entry in (e for e in catalog if e["group"] == group and e["key"] not in LEFT_OUT):

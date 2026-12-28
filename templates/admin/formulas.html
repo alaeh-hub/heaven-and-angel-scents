@@ -299,12 +299,12 @@
             <div class="item-sub cogs-ref">
               Reference: ~₱{{ '%.2f'|format(u.reference_cost_per_new) }}/new bottle,
               ~₱{{ '%.2f'|format(u.reference_cost_per_refill) }}/refill
-              (avg across {{ u.reference_batch_count }} active batch{{ 'es' if u.reference_batch_count != 1 }}
-              targeting {{ u.unit }})
+              {% if u.unit == bottle_unit %}(full cost, average of {{ u.reference_batch_count }} perfumes)
+              {% else %}(average of {{ u.reference_batch_count }} active batch{{ 'es' if u.reference_batch_count != 1 }} targeting {{ u.unit }}){% endif %}
             </div>
             {% else %}
             <div class="item-sub cogs-ref">
-              Reference unavailable: no active bulk batch has targeted {{ u.unit }} yet.
+              Reference unavailable: no active batch for {{ u.unit }} yet.
             </div>
             {% endif %}
           </td>
@@ -346,8 +346,8 @@
     </div>
     {% if reference_rate_per_ml is not none %}
     <div class="help">
-      Reference: ~₱{{ '%.4f'|format(reference_rate_per_ml) }}/mL avg cost across
-      {{ reference_rate_batch_count }} active batch{{ 'es' if reference_rate_batch_count != 1 }} on
+      Reference: ~₱{{ '%.4f'|format(reference_rate_per_ml) }}/mL full cost, average of
+      {{ reference_rate_batch_count }} perfumes. Batches are on
       <a href="{{ url_for('admin.bulk_batches') }}">Bulk Batches</a>.
     </div>
     {% else %}

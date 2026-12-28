@@ -1,0 +1,28 @@
+<!doctype html>
+<html><body style="margin:0;background:#000">
+<script type="module">
+  import * as THREE from 'three';
+  import { buildScene, introAt, QUALITY, SCENE_END } from '../src/components/PerfumeScene.jsx';
+
+  // Frames are drawn on demand by scripts/render-hero.mjs, always at the top quality.
+  const size = Number(new URLSearchParams(location.search).get('size'));
+  const loaded = new Promise((done, fail) => {
+    THREE.DefaultLoadingManager.onLoad = done;
+    THREE.DefaultLoadingManager.onError = fail;
+  });
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  const view = buildScene(renderer, () => {}, { variant: 'story' });
+  renderer.setPixelRatio(1);
+  renderer.transmissionResolutionScale = QUALITY[0].transmission;
+  view.setQuality(QUALITY[0]);
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  view.setSize(size);
+  document.body.appendChild(renderer.domElement);
+
+  window.frame = (seconds, last) => {
+    view.render(last ? SCENE_END : introAt(seconds), 0);
+    return renderer.domElement.toDataURL('image/png').split(',')[1];
+  };
+  window.ready = Promise.all([loaded, view.warm()]).then(() => true);
+</script>
+</body></html>
