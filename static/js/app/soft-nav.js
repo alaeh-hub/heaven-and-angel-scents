@@ -42,6 +42,7 @@ function refreshDynamicContent(skipReveal) {
     safeInit(initDispatchQtyWarnings, 'dispatchQtyWarnings');
     safeInit(initCustomSelects, 'customSelects');
     safeInit(initDatePickers, 'datePickers');
+    safeInit(initGenerateFileFeedback, 'generateFileFeedback');
     // initConfirmDialogs() is not re-called: it is delegated on `document` once.
     // skipReveal (same-path tab/filter soft nav, see go()'s preserveScroll) turns off the
     // content reveal and stat count-up: re-animating every number on a tab click feels
@@ -268,6 +269,20 @@ function initSoftNav() {
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         const link = e.target.closest('a[href]');
         if (!link) return;
+        // An in-page link (#id): scroll here. Left to the browser, the hash change fires popstate,
+        // which reloads the page content and puts the old scroll position back.
+        const href = link.getAttribute('href');
+        if (href.length > 1 && href.charAt(0) === '#') {
+            const target = document.getElementById(href.slice(1));
+            if (target) {
+                e.preventDefault();
+                if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+                target.focus({ preventScroll: true });
+                const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                target.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+            }
+            return;
+        }
         // The phone dock (.m-tabbar, mobile.css) is outside both but navigates like the sidebar.
         if (!link.closest('.sidebar') && !link.closest('.content') && !link.closest('.m-tabbar')) return;
         if (!isInternalNavigableLink(link)) return;

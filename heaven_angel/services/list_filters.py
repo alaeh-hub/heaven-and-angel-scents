@@ -8,9 +8,10 @@ from datetime import date, timedelta
 
 def _parse_date(raw):
     try:
-        return date.fromisoformat((raw or "").strip())
+        day = date.fromisoformat((raw or "").strip())
     except ValueError:
         return None
+    return day if 2000 <= day.year <= 2100 else None   # the year 9999 would overflow "next day"
 
 
 def read_filters(args, choices=None):

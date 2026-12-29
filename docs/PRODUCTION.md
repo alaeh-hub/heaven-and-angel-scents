@@ -131,7 +131,7 @@ date for all of it; the month is what matters. Take a backup first and run it on
 
 ### Stock count corrections (data fix, run in dev)
 `python scripts/stock_count_correction.py` is a console: pick 1 bottle, 2 material, 3 scent oil or
-4 bulk batch, see the list with stock, pick one, type what you counted. It shows the change, applies it
+4 mixed batch, see the list with stock, pick one, type what you counted. It shows the change, applies it
 only after YES, then asks "Do you want another change?".
 It only updates the current stock number (up or down). It never changes money: costs, prices, capital,
 production records, restocks and batch costs stay as they are. Bottle corrections write an ADJUSTMENT

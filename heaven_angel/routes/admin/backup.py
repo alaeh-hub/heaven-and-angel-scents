@@ -10,6 +10,7 @@ from werkzeug.security import check_password_hash
 
 from heaven_angel.db import execute, query
 from heaven_angel.decorators import _require_session, admin_required, bump_session_epoch
+from heaven_angel.sockets import disconnect_all
 from heaven_angel.services.audit import log_action
 from heaven_angel.services import backup_jobs
 from heaven_angel.services.backup import (
@@ -236,6 +237,7 @@ def _restore_job(app, path, actor_id, actor_name):
             if restored:
                 try:
                     bump_session_epoch()  # old cookies must not match the restored accounts
+                    disconnect_all()
                 except Exception:
                     app.logger.exception("Could not sign everyone out after the restore")
             try:
@@ -310,7 +312,8 @@ def restore_chunk():
             os.remove(path)
             return jsonify(error="A restore is already running."), 409
         log_action("RESTORE_STARTED", "database restore", f"{total / 1024 / 1024:.1f} MB uploaded")
-        _restore_state.update(running=True, done=False, error=None, summary="", phase="Starting")
+        _restore_state.update(running=True, done=False, error=None, summary="", phase="Starting",
+                              owner=(session.get("user_id"), session.get("sid")))
         try:
             threading.Thread(
                 target=_restore_job,
@@ -329,8 +332,10 @@ def restore_status():
     # Session-only check on purpose: mid-restore the users table is being rebuilt.
     if session.get("role") != "Admin":
         abort(403)
-    # When idle, do the full check (account active, password unchanged).
-    if not _restore_state["running"] and not _restore_state["done"]:
+    # Otherwise do the full check (account active, password unchanged). A finished restore signs
+    # everyone out, so only the sign-in that started it may still read the result.
+    mine = _restore_state.get("owner") == (session.get("user_id"), session.get("sid"))
+    if not _restore_state["running"] and not (_restore_state["done"] and mine):
         deny = _require_session(required_role="Admin")
         if deny is not None:
             return deny

@@ -1,6 +1,6 @@
 /* Service worker: caches static files only; pages and data always hit the network. */
 const CACHE_PREFIX = 'ha-static-';
-const CACHE = CACHE_PREFIX + 'v44';
+const CACHE = CACHE_PREFIX + 'v45';
 
 self.addEventListener('install', () => self.skipWaiting());
 

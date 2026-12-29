@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{# Admin: production runs (bottling from bulk batches) #}
+{# Admin: production runs (bottling from mixed batches) #}
 {% import "_empty.html" as empty %}
 {% import "_macros.html" as m %}
 {% block title %}Production Log{% endblock %}
@@ -194,7 +194,7 @@
       </div>
     </div>
     <div class="pg-foot">
-      <p>Bars are relative to your best-stocked SKU. Bulk is in <a href="{{ url_for('admin.bulk_batches') }}">bulk batches</a>.</p>
+      <p>Bars are relative to your best-stocked SKU. Bulk is in <a href="{{ url_for('admin.bulk_batches') }}">mixed batches</a>.</p>
     </div>
     {% else %}
     {{ empty.state('No products in the catalog', 'Add products first, then production can stock them.', icon='box', action='Add a product', href=url_for('admin.products')) }}
@@ -235,20 +235,20 @@
           <input type="text" id="batch_code" name="batch_code" placeholder="B-2026-08-A">
         </div>
       </div>
-      {# Each run deducts mL from a bulk batch; cost comes from the Base Cost of Goods page. #}
+      {# Each run deducts mL from a mixed batch; cost comes from the Base Cost of Goods page. #}
       <div class="field" id="batchField">
-        <label for="bulk_batch_id">Bulk batch</label>
+        <label for="bulk_batch_id">Mixed batch</label>
         <select id="bulk_batch_id" name="bulk_batch_id">
           <option value="">Select a batch…</option>
           {% for b in active_batches %}
           <option value="{{ b.batch_id }}" data-remaining-ml="{{ b.remaining_ml }}">
-            {{ b.batch_code or ('Batch #' ~ b.batch_id) }}, {{ b.scent_name }}
+            {{ b.batch_code or ('Batch #' ~ b.batch_id) }}, {{ b.scent_name }}{% if b.base_code %} ({{ b.base_code }}){% endif %}
             ({{ b.remaining_ml|round(1)|string|replace('.0','') }} mL left)
           </option>
           {% endfor %}
         </select>
         {% if not active_batches %}
-        <div class="help">No bulk batches have mL left. <a href="{{ url_for('admin.bulk_batches') }}">log one
+        <div class="help">No mixed batches have mL left. <a href="{{ url_for('admin.bulk_batches') }}">log one
             first</a>.</div>
         {% endif %}
       </div>
@@ -322,7 +322,7 @@
             <td class="num mono" data-label="Total (capital)">{{ l.total_cogs|peso }}</td>
             {% else %}
             <td class="num text-faint" data-label="Cost / unit">None</td>
-            <td class="num text-faint" data-label="Total (capital)" title="No cost of goods was logged for this run (an older run logged before bulk batches existed).">not costed</td>
+            <td class="num text-faint" data-label="Total (capital)" title="No cost of goods was logged for this run (an older run logged before mixed batches existed).">not costed</td>
             {% endif %}
           </tr>
           {% endfor %}
@@ -581,7 +581,7 @@
       }
       var batchOpt = batchSelect.options[batchSelect.selectedIndex];
       if (!batchOpt || !batchOpt.value) {
-        cogsPreview.textContent = 'Pick a bulk batch to draw the mL from.';
+        cogsPreview.textContent = 'Pick a mixed batch to draw the mL from.';
         return;
       }
       // Cost of goods is the flat base price set for this packaging size on the Base Cost of Goods page, not the batch's own

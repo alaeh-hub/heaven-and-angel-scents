@@ -42,7 +42,8 @@ Browser ── nginx (TLS) ── gunicorn (1 worker, gevent-websocket) ── F
   Excel import use the same path.
 - **Live updates:** a route that changes data calls `notify_all([...scopes])` (`heaven_angel/sockets.py`); the browser
   (`static/js/app/realtime.js`, `ROUTE_SCOPES`) re-fetches the page and swaps `.content` only if its HTML changed.
-- **Reports:** `services/reports/definitions` → `filters`/`totals` → `builders_*` → `registry.get_report()` → `pdf.py` / `excel.py`; `bundle.py` merges every report into one PDF (pypdf) or one workbook (openpyxl).
+  The swap waits while a POST form is in use, a form carries `data-hold-refresh` (unsent lines) or a confirm box is open.
+- **Reports:** `services/reports/definitions` → `filters`/`totals` → `builders_*` → `registry.get_report()` → `pdf.py` / `excel.py`.
 - **Halo (AI):** `routes/ai.py` holds the system prompt and agent loop; tools in `routes/ai_tools/` are scoped by role/branch.
 - **Backups:** `services/backup.py` dumps every table in one consistent snapshot into a zip; `backup_crypto.py`
   seals it as `.enc` for email; `backup_jobs.py` schedules and logs; restore reads the `.enc`, a zip or a `.sql`.

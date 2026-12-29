@@ -151,6 +151,16 @@ def business_today():
     return business_now().date()
 
 
+# The largest number any money or stock column holds safely.
+MAX_NUMBER = 99_999_999
+
+
+def _limit(value, field_label):
+    if value > MAX_NUMBER:
+        raise ValidationError(f"{field_label} is too large.")
+    return value
+
+
 def parse_positive_int(raw, field_label="Value"):
     """Parse a form value as a strictly positive integer (>= 1)."""
     try:
@@ -159,7 +169,7 @@ def parse_positive_int(raw, field_label="Value"):
         raise ValidationError(f"{field_label} must be a whole number.") from None
     if value <= 0:
         raise ValidationError(f"{field_label} must be greater than zero.")
-    return value
+    return _limit(value, field_label)
 
 
 def parse_non_negative_int(raw, field_label="Value"):
@@ -170,7 +180,7 @@ def parse_non_negative_int(raw, field_label="Value"):
         raise ValidationError(f"{field_label} must be a whole number.") from None
     if value < 0:
         raise ValidationError(f"{field_label} can't be negative.")
-    return value
+    return _limit(value, field_label)
 
 
 def parse_non_negative_decimal(raw, field_label="Value"):
@@ -198,7 +208,7 @@ def parse_non_negative_decimal(raw, field_label="Value"):
         raise ValidationError(f"{field_label} must be a valid number.")
     if value < 0:
         raise ValidationError(f"{field_label} can't be negative.")
-    return value
+    return _limit(value, field_label)
 
 
 def parse_positive_decimal(raw, field_label="Value"):
@@ -215,7 +225,7 @@ def parse_positive_decimal(raw, field_label="Value"):
         raise ValidationError(f"{field_label} must be a valid number.")
     if value <= 0:
         raise ValidationError(f"{field_label} must be greater than zero.")
-    return value
+    return _limit(value, field_label)
 
 
 def parse_base_code(raw, field_label="Product code"):
@@ -309,7 +319,7 @@ def parse_optional_text(raw, field_label="Value", max_length=None):
     Record Sale's customer name/address, where most cash sales don't
     bother naming a customer at all.
     """
-    value = str(raw or "").strip()
+    value = clean_text(str(raw or "")).strip()
     if not value:
         return None
     if max_length and len(value) > max_length:
@@ -318,12 +328,21 @@ def parse_optional_text(raw, field_label="Value", max_length=None):
     return value
 
 
+# Control characters Excel cannot store (tab and line breaks are fine).
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def clean_text(value):
+    """`value` without hidden control characters; anything that isn't text is returned as is."""
+    return _CONTROL_CHARS_RE.sub("", value) if isinstance(value, str) else value
+
+
 def parse_email(raw, field_label="Email"):
     """Validate an optional email address."""
     value = str(raw or "").strip()
     if not value:
         raise ValidationError(f"{field_label} is required.")
-    if len(value) > 120 or not _EMAIL_RE.match(value):
+    if len(value) > 120 or not _EMAIL_RE.match(value) or clean_text(value) != value:
         raise ValidationError(
             f"{field_label} doesn't look like a valid email address.")
     return value

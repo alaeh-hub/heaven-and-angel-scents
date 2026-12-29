@@ -211,7 +211,7 @@ def build_digest(day=None, *, kind="daily", branch_id=None):
     cond, extra = _bf("s", branch_id)
     top = query(
         f"""SELECT p.item_name, p.unit, SUM(s.qty_sold) AS qty, SUM(s.qty_sold * s.unit_price) AS revenue
-            FROM sales s JOIN products p ON p.sku = s.sku
+            FROM sales s JOIN sale_catalog p ON p.sku = s.sku
             WHERE s.sold_at >= %s AND s.sold_at < %s{cond}
             GROUP BY s.sku, p.item_name, p.unit ORDER BY p.unit = 'BULK', qty DESC, revenue DESC LIMIT {LIST_SIZE}""",
         (start, end) + extra)

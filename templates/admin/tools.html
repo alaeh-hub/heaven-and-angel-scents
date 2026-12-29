@@ -146,7 +146,7 @@
   <h2 id="tlFormulaTitle">Formula cost calculator</h2>
   <p class="tl-sub">Pick a scent and size, then try different prices.</p>
   {% if missing_roles %}
-  <p class="tl-alert" role="alert">Set up the formula materials first on Bulk Batches (missing: {{ missing_roles|join(', ') }}).</p>
+  <p class="tl-alert" role="alert">Set up the formula materials first on Mixed Batches (missing: {{ missing_roles|join(', ') }}).</p>
   {% endif %}
   <div class="tl-fields" style="max-width:40rem;">
     <div class="field">
@@ -328,7 +328,7 @@
         fcEmpty.querySelector('.empty-title').textContent = noFormula ? 'Pick a scent to see its costing' : 'No costing for this size';
         fcEmpty.querySelector('.empty-body').textContent = noFormula
           ? 'Choose a scent and a size above. Its materials, quantities and cost per bottle show up here, and you can change any price to see what it would do.'
-          : 'This formula has no costing at that size yet. Check the formula materials on Bulk Batches.';
+          : 'This formula has no costing at that size yet. Check the formula materials on Mixed Batches.';
         return;
       }
       fcEmpty.style.display = 'none';

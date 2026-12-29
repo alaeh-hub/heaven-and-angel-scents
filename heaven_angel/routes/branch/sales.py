@@ -78,7 +78,7 @@ def record_sale():
                 refill_error="Refills are only recorded at HQ.")
         except sale_entry.SaleFormError as err:
             flash(str(err), "error")
-            return redirect(url_for("branch.record_sale"))
+            return redirect(url_for("branch.record_sale", retry=1))
 
         try:
             sale_entry.record_sale_order(sales, branch_id=bid, user_id=session.get("user_id"))
@@ -87,10 +87,12 @@ def record_sale():
             flash_done(_recorded_message(sales), title="Sale recorded")
         except TransactionAborted as err:
             flash(str(err), "error")
+            return redirect(url_for("branch.record_sale", retry=1))
         except Exception:
             current_app.logger.exception(
                 "record_sale failed for branch_id=%s sku=%s", bid, sales[0].sku)
             flash("Couldn't record that sale — please try again.", "error")
+            return redirect(url_for("branch.record_sale", retry=1))
         return redirect(url_for("branch.record_sale"))
 
     inventory = query(
@@ -255,6 +257,9 @@ def customers():
            ORDER BY agg.total_spent DESC""",
         (bid, bid),
     )
+    # Lines of one receipt share a sold_at, so the join can repeat a customer: keep the first row.
+    seen = set()
+    rows = [r for r in rows if not (r["name"] in seen or seen.add(r["name"]))]
     totals = query(
         """SELECT COUNT(DISTINCT customer_name) AS customer_count,
                   COALESCE(SUM(qty_sold * unit_price), 0) AS total_named_revenue

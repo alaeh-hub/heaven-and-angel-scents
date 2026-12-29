@@ -76,7 +76,7 @@ def test_request_stock_snapshots_current_price_onto_the_line_item(client, sql):
     assert len(items) == 1
     assert items[0]["sku"] == sku
     assert items[0]["requested_qty"] == 7
-    assert str(items[0]["unit_price"]) == "123.45"
+    assert f'{items[0]["unit_price"]:.4f}' == "123.4500"   # four decimals: a bulk line is priced per mL
 
     # A later catalog price change must not alter this submitted line.
     cur = sql.cursor()
@@ -84,7 +84,7 @@ def test_request_stock_snapshots_current_price_onto_the_line_item(client, sql):
     sql.commit()
     cur.close()
     items_after = _request_items(sql, request_id)
-    assert str(items_after[0]["unit_price"]) == "123.45"
+    assert f'{items_after[0]["unit_price"]:.4f}' == "123.4500"
 
 
 def test_request_stock_merges_duplicate_skus_into_one_line(client, sql):

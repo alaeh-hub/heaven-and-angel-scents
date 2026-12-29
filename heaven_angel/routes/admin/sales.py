@@ -68,7 +68,7 @@ def record_sale():
                 product_prompt="Select a product.")
         except sale_entry.SaleFormError as err:
             flash(str(err), "error")
-            return redirect(url_for("admin.record_sale"))
+            return redirect(url_for("admin.record_sale", retry=1))
 
         try:
             sale_entry.record_sale_order(
@@ -77,13 +77,15 @@ def record_sale():
             flash_done(_recorded_message(sales), title="Sale recorded")
         except TransactionAborted as err:
             flash(str(err), "error")
+            return redirect(url_for("admin.record_sale", retry=1))
         except Exception:
             current_app.logger.exception(
                 "admin record_sale failed for sku=%s", sales[0].sku)
             flash("Couldn't record that — please try again.", "error")
+            return redirect(url_for("admin.record_sale", retry=1))
         return redirect(url_for("admin.record_sale"))
 
-    # Bulk is the mL left in a scent's bulk batches (bulk_batches.base_code). bulk_ml on a
+    # Bulk is the mL left in a scent's mixed batches (bulk_batches.base_code). bulk_ml on a
     # bottle row is what a Refill can pour; '<code>-BULK' rows feed the sold-by-mL panel.
     batch_ml = """(SELECT base_code, SUM(remaining_ml) AS ml FROM bulk_batches
                    WHERE base_code IS NOT NULL AND remaining_ml > 0 GROUP BY base_code)"""

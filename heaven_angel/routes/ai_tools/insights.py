@@ -126,10 +126,12 @@ def get_inventory_log(args, ctx):
         params += [f"%{item}%", f"%{item}%"]
     base = (
         "FROM stock_movement_logs sml JOIN branches b ON sml.branch_id = b.branch_id "
-        "JOIN products p ON sml.sku = p.sku " + where
+        "JOIN sale_catalog p ON sml.sku = p.sku " + where
     )
     totals = query(
-        "SELECT sml.movement_type, COUNT(*) AS entries, COALESCE(SUM(sml.change_qty), 0) AS net_units " + base +
+        "SELECT sml.movement_type, COUNT(*) AS entries, "
+        "COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN sml.change_qty ELSE 0 END), 0) AS net_units, "
+        "COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN sml.change_qty ELSE 0 END), 0) AS net_ml " + base +
         " GROUP BY sml.movement_type ORDER BY entries DESC",
         tuple(params),
     )
@@ -144,7 +146,8 @@ def get_inventory_log(args, ctx):
     )
     return {
         "period": period,
-        "totals_by_type": {r["movement_type"]: {"entries": r["entries"], "net_units": int(r["net_units"])} for r in totals},
+        "totals_by_type": {r["movement_type"]: {"entries": r["entries"], "net_units": int(r["net_units"]),
+                                              "net_ml": int(r["net_ml"])} for r in totals},
         "results": [
             {"when": r["created_at"].isoformat(), "branch": r["branch_name"], "item_name": r["item_name"],
              "sku": r["sku"], "type": r["movement_type"], "change": r["change_qty"],
@@ -152,7 +155,7 @@ def get_inventory_log(args, ctx):
              "before": r["before_qty"], "after": r["after_qty"], "notes": r["notes"]}
             for r in rows
         ],
-        "note": "net_units mixes bottles and bulk mL only if you did not filter; check the unit on each row.",
+        "note": "net_units counts bottles, net_ml counts bulk mL.",
     }
 
 

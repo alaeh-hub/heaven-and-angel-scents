@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 
-{# Admin: bulk batches (mL) and their real cost #}
+{# Admin: mixed batches (mL) and their real cost #}
 {% import "_empty.html" as empty %}
 {% import "_macros.html" as m %}
-{% block title %}Bulk Batches{% endblock %}
-{% block heading %}Bulk Batches{% endblock %}
+{% block title %}Mixed Batches{% endblock %}
+{% block heading %}Mixed Batches{% endblock %}
 
 {% block head %}
 <style>
@@ -460,7 +460,7 @@
           {% endfor %}
           <option value="__other">Other scent, choose the formula myself</option>
         </select>
-        {% if not scent_choices %}<div class="help">No scents in the catalog yet. <a href="{{ url_for('admin.products') }}">Add products</a> to pick one here, or choose “Other scent”.</div>{% endif %}
+        {% if not scent_choices %}<div class="help">No scent has oil in stock. <a href="{{ url_for('admin.materials') }}">Restock one</a>, or choose “Other scent”.</div>{% endif %}
         <div class="help">Can also be sold by the mL and used for refills; “Other scent” can only be bottled.</div>
         <p id="fmAutoFormula" class="fm-auto" role="status" style="display:none;"></p>
         <div class="fm-seg" id="fmFormulaPicker" role="group" aria-label="Formula" style="display:none;">
@@ -608,7 +608,7 @@
           <circle cx="11" cy="11" r="7" />
           <path d="m21 21-4.3-4.3" />
         </svg>
-        <input type="text" class="smart-search-input" placeholder="Search by scent or batch code…" aria-label="Search by scent or batch code" autocomplete="off">
+        <input type="text" class="smart-search-input" placeholder="Search by scent, SKU or batch code…" aria-label="Search by scent, SKU or batch code" autocomplete="off">
       </div>
     </div>
     <div class="table-wrap table-airy">
@@ -628,9 +628,9 @@
         </thead>
         <tbody>
           {% for b in batches %}
-          <tr data-search="{{ (b.scent_name ~ ' ' ~ (b.batch_code or ''))|lower }}"{% if b.depleted %} data-empty="1"{% endif %}>
+          <tr data-search="{{ (b.scent_name ~ ' ' ~ (b.batch_code or ''))|lower }}{% if b.base_code %} {{ b.base_code|lower }}{% for y in b.yields %} {{ (b.base_code ~ '-' ~ y.unit)|lower }}{% endfor %}{% endif %}"{% if b.depleted %} data-empty="1"{% endif %}>
             <td class="item-name mobile-inline-anchor" data-label="Batch">
-              {{ b.scent_name }}
+              {{ b.scent_name }}{% if b.base_code %} ({{ b.base_code }}){% endif %}
               <div class="item-sub item-sub-badge">
                 {% if b.batch_code %}<span class="badge badge-pending">{{ b.batch_code }}</span>{{ m.copy_btn(b.batch_code, "batch code") }}{% endif %}
                 <span class="{{ 'badge badge-rejected' if b.depleted else 'badge badge-fulfilled' }}">{{ 'Depleted' if b.depleted else 'Active' }}</span>
@@ -681,6 +681,16 @@
   {% else %}
   {{ empty.state('No batches yet', 'A batch turns raw materials into bulk perfume. Produce one from a formula above and it is tracked here from the first mL to the last.', icon='flask') }}
   {% endif %}
+</div>
+
+{# Asked on Produce batch when the scent already has mL and "Pour into" was left empty. #}
+<div id="pourAskOverlay" class="pg-overlay" role="dialog" aria-modal="true" aria-labelledby="pourAskTitle">
+  <div class="card card-pad" tabindex="-1" style="max-width:420px; width:100%; max-height:85vh; overflow-y:auto;">
+    <h2 class="pg-h" id="pourAskTitle">New batch or combine?</h2>
+    <p class="text-faint pg-note">This scent already has a batch with mL left.</p>
+    <div id="pourAskChoices" style="display:flex; flex-direction:column; gap:var(--space-xs);"></div>
+    <button type="button" class="btn btn-ghost" id="pourAskCancel" style="margin-top:var(--space-md);">Cancel</button>
+  </div>
 </div>
 
 <div id="batchDetailsOverlay"
@@ -986,12 +996,68 @@
       render();
     });
 
+    // Reminder before producing: keep the new batch apart, or combine it with one that has mL left.
+    var intoSelect = document.getElementById('fmInto');
+    var pourAsk = document.getElementById('pourAskOverlay');
+    var pourChoices = document.getElementById('pourAskChoices');
+    var pourAnswered = false;
+
+    function addPourChoice(label, value, tone) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn ' + tone;
+      b.style.whiteSpace = 'normal';
+      b.textContent = label;
+      b.addEventListener('click', function () {
+        intoSelect.value = value;
+        pourAnswered = true;
+        closeOverlay(pourAsk);
+        form.requestSubmit(submitBtn);
+      });
+      pourChoices.appendChild(b);
+    }
+
+    // onsubmit, not addEventListener: a re-run of this script replaces the handler instead of adding one.
+    form.onsubmit = function (e) {
+      if (pourAnswered) { pourAnswered = false; return; }
+      if (intoSelect.options.length < 2 || intoSelect.value) return;
+      e.preventDefault();
+      e.stopPropagation();
+      pourChoices.textContent = '';
+      addPourChoice('Keep as a new batch', '', 'btn-accent');
+      Array.prototype.slice.call(intoSelect.options, 1).forEach(function (o) {
+        addPourChoice('Combine with ' + o.text, o.value, 'btn-ghost');
+      });
+      openOverlay(pourAsk);
+      pourChoices.firstChild.focus();
+    };
+    function cancelPour() { closeOverlay(pourAsk); submitBtn.focus(); }
+    document.getElementById('pourAskCancel').onclick = cancelPour;
+    pourAsk.onclick = function (e) { if (e.target === pourAsk) cancelPour(); };
+    pourAsk.onkeydown = function (e) {
+      if (e.key === 'Escape') { cancelPour(); return; }
+      if (e.key !== 'Tab') return;
+      // keep Tab inside the dialog
+      var btns = pourAsk.querySelectorAll('button');
+      var first = btns[0], last = btns[btns.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+
     // "Repeat" on a past batch: fill the scent and size, ready to check and save.
     window.repeatBatch = function (btn) {
       var code = btn.dataset.scentCode;
       var hasOption = code && Array.prototype.some.call(scentSelect.options, function (o) { return o.value === code; });
-      scentSelect.value = hasOption ? code : '__other';
+      // A catalog scent with no oil left is not listed: say so, never switch it to "Other scent".
+      var outOfOil = Boolean(code) && !hasOption;
+      scentSelect.value = hasOption ? code : (outOfOil ? '' : '__other');
       scentSelect.dispatchEvent(new Event('change'));
+      if (outOfOil) {
+        autoFormula.style.display = '';
+        autoFormula.textContent = btn.dataset.scentName + ' has no oil in stock. Restock it on Materials first.';
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
       if (!hasOption) {
         scentNameInput.value = btn.dataset.scentName;
         formulaInput.value = btn.dataset.formula;

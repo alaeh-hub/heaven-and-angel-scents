@@ -75,7 +75,7 @@ def test_text_sizes_come_from_tokens():
 
 def test_no_tracked_capital_labels_or_side_stripes_on_reports():
     """Report labels are plain sentence case and the cards have no thick left edge."""
-    for name in ("admin/reports.html", "_report_bundle.html"):
+    for name in ("admin/reports.html",):
         text = _read("templates", *name.split("/"))
         assert "text-transform: uppercase" not in text and "border-left: 4px" not in text, name
 

@@ -32,7 +32,7 @@ def stock_count():
                                stock_qty AS qty, 'mL' AS unit FROM scent_oils ORDER BY base_code""")
     else:
         rows = query("""SELECT batch_id AS ref_id, CONCAT(COALESCE(batch_code, CONCAT('#', batch_id)), ' · ', scent_name) AS name,
-                               remaining_ml AS qty, 'mL' AS unit, total_volume_ml + moved_ml AS max_qty
+                               remaining_ml AS qty, 'mL' AS unit
                         FROM bulk_batches ORDER BY created_at DESC, batch_id DESC""")
     return count_page("admin", kind, KIND_LABELS, rows)
 

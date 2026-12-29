@@ -14,6 +14,7 @@
      (the old inline padding removed it and left bare tabs on a dark strip). */
   .tnum { font-variant-numeric: tabular-nums; }
   #scTable .sc-act { text-align: right; }
+  .sc-empty-toggle { display: inline-flex; align-items: center; gap: var(--space-xs); margin: 0 var(--space-sm) 0 auto; font-size: var(--text-sm); }
 
   /* The count sheet: title, tools and footer stay put; only the list scrolls. */
   #manualCountOverlay > .mc-card { width: min(44rem, 100%); max-height: min(52rem, calc(100dvh - 2rem)); padding: 0; overflow: hidden; }
@@ -109,6 +110,10 @@
 <div class="card mt-16">
   <div class="card-header">
     <h2>{{ kinds[kind] }}</h2>
+    {# A used-up batch is hidden until ticked, as on Mixed Batches. #}
+    {% if kind == 'bulk' and rows|selectattr('qty', 'le', 0)|list %}
+    <label class="sc-empty-toggle"><input type="checkbox" data-show-empty id="scShowEmpty"> Show empty</label>
+    {% endif %}
     {% if rows %}<button type="button" class="btn btn-accent btn-sm" data-call="openManualCount">Count all</button>{% endif %}
   </div>
   <p class="sc-note">Changes the stock number only. Costs, prices and capital stay as they are. Every change is logged.</p>
@@ -130,7 +135,7 @@
         </thead>
         <tbody>
           {% for r in rows %}
-          <tr data-search="{{ (r.name ~ ' ' ~ (r.ref_sku or ''))|lower }}">
+          <tr data-search="{{ (r.name ~ ' ' ~ (r.ref_sku or ''))|lower }}"{% if kind == 'bulk' and r.qty <= 0 %} data-empty="1"{% endif %}>
             <td data-label="Item">
               <div class="item-name">{{ r.name }}</div>
               {% if r.ref_sku %}<div class="item-sub mono">{{ r.ref_sku }}</div>{% endif %}
@@ -176,13 +181,12 @@
       <div class="mc-list">
         {% for r in rows %}
         {% set key = (r.branch_id ~ '|' ~ r.ref_sku) if kind == 'bottle' else (r.ref_code if kind == 'oil' else r.ref_id) %}
-        <label class="mc-row" data-search="{{ (r.name ~ ' ' ~ (r.ref_sku or ''))|lower }}">
+        <label class="mc-row" data-search="{{ (r.name ~ ' ' ~ (r.ref_sku or ''))|lower }}"{% if kind == 'bulk' and r.qty <= 0 %} data-empty="1"{% endif %}>
           <span class="mc-name">{{ r.name }}<small>{% if r.ref_sku %}{{ r.ref_sku }} · {% endif %}{{ num(r.qty) }} {{ r.unit }} in system</small></span>
           <input type="hidden" name="key" value="{{ key }}">
           <input type="hidden" name="label" value="{{ r.name }}">
           <input type="number" name="counted" min="0" step="{{ '1' if kind == 'bottle' else 'any' }}" placeholder="{{ num(r.qty, '') }}"
-            data-now="{{ r.qty }}" inputmode="{{ 'numeric' if kind == 'bottle' else 'decimal' }}" enterkeyhint="next"
-            {% if r.max_qty %}max="{{ num(r.max_qty, '') }}"{% endif %}>
+            data-now="{{ r.qty }}" inputmode="{{ 'numeric' if kind == 'bottle' else 'decimal' }}" enterkeyhint="next">
           <span class="mc-diff" aria-live="polite"></span>
         </label>
         {% endfor %}
@@ -227,8 +231,11 @@
     function filter() {
       var q = search.value.trim().toLowerCase();
       var visible = 0;
+      var toggle = document.getElementById('scShowEmpty');
       rows.forEach(function (row, i) {
-        row.hidden = row.dataset.search.indexOf(q) === -1 || (show === 'typed' && !boxes[i].value);
+        // an empty batch stays out unless ticked, or a number was already typed for it
+        var emptyOut = row.dataset.empty === '1' && !(toggle && toggle.checked) && !boxes[i].value;
+        row.hidden = emptyOut || row.dataset.search.indexOf(q) === -1 || (show === 'typed' && !boxes[i].value);
         if (!row.hidden) visible++;
       });
       document.getElementById('mcNone').hidden = visible > 0;
@@ -326,7 +333,14 @@
     }
     refresh();
 
-    function close() { closeOverlay(overlay); }
+    function close() {
+      closeOverlay(overlay);
+      // closed on purpose: don't bring the refused numbers back
+      sessionStorage.removeItem(saved);
+      var url = new URL(location.href);
+      url.searchParams.delete('retry');
+      history.replaceState(history.state, '', url);
+    }
     document.getElementById('mcCancel').addEventListener('click', close);
     document.getElementById('mcClose').addEventListener('click', close);
     document.addEventListener('keydown', function (e) {

@@ -3,6 +3,7 @@ from flask import (
     render_template,
 )
 
+from heaven_angel.services.reports.constants import MATERIAL_PURCHASES_SQL
 from heaven_angel.db import query
 from heaven_angel.decorators import admin_required
 from heaven_angel.services.finance import (
@@ -65,10 +66,10 @@ def dashboard():
 
     # Same exclusion as movement_logs(): STOCK_REQUEST rows belong on the delivery page.
     recent_activity = query(
-        """SELECT sml.created_at, b.branch_name, p.item_name, sml.change_qty, sml.movement_type
+        """SELECT sml.created_at, b.branch_name, p.item_name, p.unit, sml.change_qty, sml.movement_type
            FROM stock_movement_logs sml
            JOIN branches b ON sml.branch_id = b.branch_id
-           JOIN products p ON sml.sku = p.sku
+           JOIN sale_catalog p ON sml.sku = p.sku
            WHERE (sml.reference_type IS NULL OR sml.reference_type != 'STOCK_REQUEST')
            ORDER BY sml.created_at DESC LIMIT 8"""
     )
@@ -160,12 +161,8 @@ def dashboard():
         cogs_by_day[r["day"]] = cogs_by_day.get(r["day"], 0.0) + float(r["amount"] or 0)
     raw_by_day = {
         r["day"]: float(r["amount"] or 0) for r in query(
-            """SELECT DATE(d) AS day, SUM(amt) AS amount FROM (
-                   SELECT created_at AS d, package_cost AS amt FROM raw_materials
-                   UNION ALL
-                   SELECT purchased_at, cost FROM scent_oil_restocks
-               ) purchases
-               WHERE d >= CURDATE() - INTERVAL 14 DAY GROUP BY DATE(d)""")
+            f"""SELECT DATE(purchased_at) AS day, SUM(package_cost) AS amount FROM {MATERIAL_PURCHASES_SQL}
+                WHERE purchased_at >= CURDATE() - INTERVAL 14 DAY GROUP BY DATE(purchased_at)""")
     }
     spark_cost = [production_by_day.get(d, 0.0) for d in spark_days]
     spark_raw = [raw_by_day.get(d, 0.0) for d in spark_days]

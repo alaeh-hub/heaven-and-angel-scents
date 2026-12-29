@@ -55,7 +55,7 @@ def make_product(sql, price="100.00", unit="50ML", variant="Male"):
 
 def make_scent(sql, unit="50ML", variant="Male", price="50.00", name=None):
     """A bottled product with a proper '<code>-<unit>' SKU (make_product's TST-
-    SKUs have no base code), so its scent can have bulk batches and bulk sales.
+    SKUs have no base code), so its scent can have mixed batches and bulk sales.
     Returns (sku, base_code)."""
     base = f"SC{unique_suffix().upper()}"
     sku = f"{base}-{unit}"
@@ -71,7 +71,7 @@ def make_scent(sql, unit="50ML", variant="Male", price="50.00", name=None):
 
 
 def make_scent_batch(sql, base_code, remaining_ml, cost_per_ml="2.000000", created_at=None):
-    """A bulk batch of a scent (bulk_batches.base_code) with remaining_ml left,
+    """A mixed batch of a scent (bulk_batches.base_code) with remaining_ml left,
     inserted directly. created_at decides which batch is the OLDEST."""
     cur = sql.cursor()
     cur.execute(
@@ -200,7 +200,7 @@ def make_user(sql, role, branch_id=None, password="Test-Passw0rd!",
 def make_raw_material(sql, unit="Gram", package_qty="100.000", package_cost="100.00"):
     """Insert a raw material like the Materials page: cost_per_unit from cost / qty, stock = package_qty.
 
-    Only a bulk batch (see make_bulk_batch()/create_bulk_batch()) deducts stock_qty.
+    Only a mixed batch (see make_bulk_batch()/create_bulk_batch()) deducts stock_qty.
     """
     name = f"Test Material {unique_suffix()}"
     cost_per_unit = float(package_cost) / float(package_qty)
@@ -243,7 +243,7 @@ def log_production(client, sku, qty_produced, batch_code=None, bulk_batch_id=Non
 
 
 def make_bulk_batch(sql, items, input_qty="1000.000", input_unit="Milliliter", scent_name=None):
-    """Insert a bulk batch directly, matching create_bulk_batch()'s cost math.
+    """Insert a mixed batch directly, matching create_bulk_batch()'s cost math.
 
     `items` is a list of (material_id, qty_used, cost_per_unit). Unlike the real
     route it does NOT deduct raw_materials.stock_qty.

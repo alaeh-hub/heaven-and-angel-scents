@@ -25,17 +25,19 @@ def parse_report_filters(args):
     def _date(name):
         raw = (args.get(name) or "").strip()
         try:
-            return datetime.datetime.strptime(raw, "%Y-%m-%d").date().isoformat()
+            day = datetime.datetime.strptime(raw, "%Y-%m-%d").date()
         except ValueError:
             return None
+        return day.isoformat() if 2000 <= day.year <= 2100 else None
 
     def _month(name):
         raw = (args.get(name) or "").strip()
         try:
             # Normalize to "YYYY-MM" (e.g. "2026-9" becomes "2026-09").
-            return datetime.datetime.strptime(raw, "%Y-%m").strftime("%Y-%m")
+            month = datetime.datetime.strptime(raw, "%Y-%m")
         except ValueError:
             return None
+        return month.strftime("%Y-%m") if 2000 <= month.year <= 2100 else None
 
     def _year(name):
         raw = (args.get(name) or "").strip()

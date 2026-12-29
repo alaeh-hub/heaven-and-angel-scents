@@ -1255,7 +1255,7 @@ CALL _migrate_raw_materials_stock_qty_v2();
 DROP PROCEDURE _migrate_raw_materials_stock_qty_v2;
 
 -- ----------------------------------------------------------------------------
--- 36. Bulk Batches — the "make a bulk mix first" step between raw
+-- 36. Mixed Batches — the "make a bulk mix first" step between raw
 --     materials and bottling.
 -- Costs are frozen at creation; remaining_ml is deducted by bottling runs.
 -- ----------------------------------------------------------------------------
@@ -1279,7 +1279,7 @@ CREATE TABLE IF NOT EXISTS bulk_batches (
 );
 
 -- ----------------------------------------------------------------------------
--- 36a. Bulk Batch Materials — which raw materials (and how much of each)
+-- 36a. Mixed Batch Materials — which raw materials (and how much of each)
 --     actually went into one specific bulk_batches row.
 -- line_cost = qty_used x cost_per_unit_snapshot; also the audit trail for stock deducted.
 -- ----------------------------------------------------------------------------
@@ -1745,7 +1745,7 @@ CALL _migrate_stats_indexes_and_closed_at();
 DROP PROCEDURE _migrate_stats_indexes_and_closed_at;
 
 -- ----------------------------------------------------------------------------
--- 50. Migration — built-in bulk batch formulas (the built-in formulas)
+-- 50. Migration — built-in mixed batch formulas (the built-in formulas)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS batch_formula_materials (
     role        ENUM('oil', 'fixative', 'alcohol', 'moisturizer', 'water', 'bottle', 'sticker', 'seal') PRIMARY KEY,
@@ -2067,7 +2067,7 @@ WHERE p.image_path IS NULL OR p.image_path = ''
    OR p.image_path LIKE 'img/scents/%-bottle-m.webp';
 
 -- ----------------------------------------------------------------------------
--- 55. Migration — bulk is sold from the bulk batches, not from BULK products
+-- 55. Migration — bulk is sold from the mixed batches, not from BULK products
 -- A batch is the scent's stock in mL, so separate BULK product rows are retired.
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS sale_batch_usage (
@@ -2351,7 +2351,7 @@ CALL _migrate_request_items_bulk();
 DROP PROCEDURE _migrate_request_items_bulk;
 
 -- ----------------------------------------------------------------------------
--- Migration — bulk batches of one scent can be combined
+-- Migration — mixed batches of one scent can be combined
 -- ----------------------------------------------------------------------------
 -- moved_ml is mL poured in (+) or out (-). total_volume_ml and total_cost stay as the
 -- batch was made, so section 58 and the money spent are not disturbed.
@@ -2394,6 +2394,12 @@ BEGIN
                          AND column_name = 'packed_ready') THEN
         ALTER TABLE bulk_batches ADD COLUMN packed_ready INT NOT NULL DEFAULT 0;
     END IF;
+    -- Bottles' worth of poured-in liquid that a packaged batch has no empties for yet.
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_schema = DATABASE() AND table_name = 'bulk_batches'
+                         AND column_name = 'unpacked_bottles') THEN
+        ALTER TABLE bulk_batches ADD COLUMN unpacked_bottles INT NOT NULL DEFAULT 0;
+    END IF;
     -- An mL line's damage record uses '<code>-BULK', which is not a products row.
     SELECT constraint_name INTO fk_name FROM information_schema.key_column_usage
     WHERE table_schema = DATABASE() AND table_name = 'stock_movement_logs'
@@ -2418,3 +2424,6 @@ CREATE TABLE IF NOT EXISTS bulk_batch_moves (
     moved_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (batch_id) REFERENCES bulk_batches(batch_id) ON DELETE CASCADE
 );
+
+-- A bulk request line is priced per mL, which has four decimals. Safe to run again.
+ALTER TABLE stock_request_items MODIFY COLUMN unit_price DECIMAL(12, 4) NOT NULL DEFAULT 0;

@@ -8,7 +8,7 @@ when business records exist or APP_ENV=production, and invents no materials or
 products (schema.sql seeds those). Stock moves go through the app's own functions,
 so costs and ledgers match the real pages; only dates are back-dated (about 80 days).
 
-Creates: logins and branches, suppliers and purchase history, formulas, bulk
+Creates: logins and branches, suppliers and purchase history, formulas, mixed
 batches and production, deliveries in every status, sales of every kind (with
 voids and receipt stress cases), partners, packages, inquiries, AI drafts, logs.
 Login passwords are printed at the end (development only).
@@ -162,7 +162,7 @@ def add_suppliers_and_settings():
 
 
 # ---------------------------------------------------------------------------
-# 3. bulk batches: plan, buy the materials, make them
+# 3. mixed batches: plan, buy the materials, make them
 # ---------------------------------------------------------------------------
 # material -> (leftover stock share, price story); story = [(days ago, share bought, price x)]
 STOCK_MARGIN = {"Oil Scent": 1.03, "Fixative": 1.25, "Moisturizer": 1.5, "Perfume Alcohol": 1.2,
@@ -186,7 +186,7 @@ def _materials():
 
 
 def plan_batches(config):
-    """Which scents get a bulk batch, at what size, and when."""
+    """Which scents get a mixed batch, at what size, and when."""
     products = query("SELECT sku, item_name, unit FROM products WHERE unit = %s ORDER BY item_name", (config["bottle_unit"],))
     scents = [{"sku": p["sku"], "name": p["item_name"], "code": p["sku"][:-(len(p["unit"]) + 1)]} for p in products]
     rnd.shuffle(scents)                         # which scents are popular is random but repeatable
@@ -266,7 +266,7 @@ def stock_scent_oils(plan, config):
 
 
 def make_batches(plan, catalog, config, oil_material_id):
-    section("Bulk batches")
+    section("Mixed batches")
     for b in plan:
         calc = catalog[b["formula"]][b["size"]]
         total_ml = calc["total_ml"].quantize(D("0.001"))

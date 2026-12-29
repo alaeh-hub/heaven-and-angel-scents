@@ -41,7 +41,7 @@
 
   /* ---- the steps ---- */
   .pf-flow { margin: 0; padding: 0; list-style: none; display: grid; gap: 0; }
-  .pf-stage { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: var(--space-md); scroll-margin-top: calc(var(--topbar-h) + var(--space-md)); }
+  .pf-stage { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: var(--space-md); scroll-margin-top: var(--space-md); }
   .pf-rail { position: relative; display: flex; flex-direction: column; align-items: center; }
   .pf-badge { flex: 0 0 auto; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--accent); color: var(--gold-contrast); font-weight: 600; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
   .pf-line { position: relative; flex: 1 1 auto; width: 2px; min-height: var(--space-lg); margin-top: var(--space-2xs); background: var(--border-strong); overflow: clip; }
@@ -90,6 +90,12 @@
   .pf-table th.num, .pf-table td.num { text-align: right; }
   .pf-table tr[aria-current="true"] td { background: var(--accent-soft); }
 
+  /* wide screens: the strip stays under the top bar, so any step is one click away */
+  #pfBody { scroll-margin-top: var(--space-md); }
+  @media (min-width: 64.01rem) and (min-height: 36rem) {
+    .pf-track { position: sticky; top: var(--topbar-h); z-index: 3; margin-bottom: var(--space-xs); padding-block: var(--space-xs); background: var(--bg); }
+    .pf-stage { scroll-margin-top: 7rem; }
+  }
   @media (max-width: 64rem) {
     .pf-pick { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); }
     .pf-track { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); }
@@ -155,7 +161,7 @@
 
 <div id="pfEmpty" class="card pf-empty" hidden>
   <p id="pfEmptyText"></p>
-  <p><a class="btn btn-ghost" href="{{ url_for('admin.bulk_batches') }}">Open Bulk Batches</a></p>
+  <p><a class="btn btn-ghost" href="{{ url_for('admin.bulk_batches') }}">Open Mixed Batches</a></p>
 </div>
 
 <div id="pfBody" hidden>
@@ -259,7 +265,7 @@
       if (!c) {
         bodyEl.hidden = true; emptyEl.hidden = false;
         document.getElementById('pfEmptyText').textContent = MISSING.length
-          ? 'The formula materials are not set up yet (still missing: ' + MISSING.join(', ') + '). Set them up on the Bulk Batches page, then this flow fills in.'
+          ? 'The formula materials are not set up yet (still missing: ' + MISSING.join(', ') + '). Set them up on the Mixed Batches page, then this flow fills in.'
           : 'Choose a formula and a size to follow it.';
         return;
       }
@@ -309,7 +315,7 @@
         row('Liquid cost per mL', peso(c.liquid_cost) + ' ÷ ' + mlTxt(c.total_ml), '₱' + liquidPerMl.toFixed(4), '', 'What a mL of this batch costs. Bulk sales and refills use it.') +
         '</div>';
 
-      // 4. The bulk batch
+      // 4. The mixed batch
       var s4 = '<h3 class="pf-sub">How many bottles it makes</h3><div class="pf-calc">' +
         row('Bottles', 'round down ' + n(c.total_ml) + ' ÷ ' + n(c.bottle_ml) + ' mL', c.bottles + ' bottles') +
         row('Left over', n(c.total_ml) + ' − ' + c.bottles + ' × ' + n(c.bottle_ml), mlTxt(leftoverBottling)) +
@@ -325,7 +331,7 @@
         row('Cost per refill', peso(c.liquid_cost) + ' liquid only ÷ ' + c.bottles + ' bottles', peso(c.cost_per_refill_bottle), '', 'A refill needs no new bottle, sticker, seal, chemist or labor.') +
         '</div>' +
         '<div class="pf-facts">' + fact(c.bottles, 'bottles from this batch') + fact(peso(c.cost_per_new_bottle), 'cost per new bottle') +
-        fact(mlTxt(c.total_ml), 'in the bulk batch') + '</div>' +
+        fact(mlTxt(c.total_ml), 'in the mixed batch') + '</div>' +
         '<p class="pf-hint">' + (c.enough_stock
           ? 'Every material above is taken out of stock when the batch is produced.'
           : '<span class="pf-short">Not enough stock to produce this yet: ' + c.shortages.map(function (x) { return esc(x.name) + ' (short by ' + n(x.short_by) + ' ' + esc(unit(x.unit)) + ')'; }).join(', ') + '.</span>') + '</p>';
@@ -347,7 +353,7 @@
           : '');
 
       // 6. Selling
-      var s6 = '<h3 class="pf-sub">Bottles</h3><p class="pf-what" style="margin-bottom:var(--space-sm)">The bottles sit in the HQ warehouse, go to branches by stock request, and are sold at each product\'s price.' +
+      var s6 = '<h3 class="pf-sub">Bottles</h3><p class="pf-what" style="margin-bottom:var(--space-sm)">The bottles sit in the Main Warehouse, go to branches by stock request, and are sold at each product\'s price.' +
         (baseCost > 0 ? ' Each bottle carries ' + peso(baseCost) + ' of cost of goods.' : '') + '</p>' +
         '<h3 class="pf-sub">Bulk and refills, sold by the mL</h3><div class="pf-calc">' +
         row('Rate per mL', 'the one shared bulk rate', BULK_RATE > 0 ? rate(BULK_RATE) : 'not set') +
@@ -361,7 +367,7 @@
         ['1', 'pfS1', 'Materials', c.lines.length + c.packaging.length + (c.extras || []).length + ' items'],
         ['2', 'pfS2', 'Formula', mlTxt(c.total_ml)],
         ['3', 'pfS3', 'Liquid cost', peso(c.liquid_cost)],
-        ['4', 'pfS4', 'Bulk batch', c.bottles + ' bottles, ' + peso(c.cost_per_new_bottle) + ' each'],
+        ['4', 'pfS4', 'Mixed batch', c.bottles + ' bottles, ' + peso(c.cost_per_new_bottle) + ' each'],
         ['5', 'pfS5', 'Bottling', baseCost > 0 ? peso(baseCost) + ' base cost' : 'base cost not set'],
         ['6', 'pfS6', 'Selling', BULK_RATE > 0 ? rate(BULK_RATE) + ' per mL' : 'by product price']
       ].map(function (t) {
@@ -376,7 +382,7 @@
           '<strong>' + mlTxt(c.total_ml) + '</strong> of liquid, in these amounts, goes on to be costed.') +
         stage('3', 'pfS3', 'Cost the liquid', 'Each ingredient: the amount from the formula times its current price. Together they are the liquid cost.', s3,
           '<strong>' + peso(c.liquid_cost) + '</strong> of liquid cost goes into the batch.') +
-        stage('4', 'pfS4', 'Make the bulk batch', 'The liquid becomes one bulk batch. The system works out how many bottles it fills, adds the packaging, chemist and labor for those bottles, and gets the cost of each new bottle.', s4,
+        stage('4', 'pfS4', 'Make the mixed batch', 'The liquid becomes one mixed batch. The system works out how many bottles it fills, adds the packaging, chemist and labor for those bottles, and gets the cost of each new bottle. It can stay on its own or be combined with a batch of the same scent.', s4,
           '<strong>' + c.bottles + ' bottles</strong> at <strong>' + peso(c.cost_per_new_bottle) + '</strong> each are ready to bottle from <strong>' + mlTxt(c.total_ml) + '</strong>.') +
         stage('5', 'pfS5', 'Bottle it', 'In the Production Log you turn bulk into bottles of a product. The batch gives up its mL, stock goes up, and the cost of goods is the flat base cost for the size.', s5,
           '<strong>' + c.bottles + ' bottles</strong> are in HQ stock' + (baseCost > 0 ? ', carrying <strong>' + peso(c.bottles * baseCost) + '</strong> of cost of goods' : '') + '.') +
@@ -447,7 +453,7 @@
       if (!b) return;
       state.formula = b.dataset.pickFormula; state.size = b.dataset.pickSize; state.scent = '';
       sync();
-      document.getElementById('pfTrack').scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      bodyEl.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
 
     // start from the address (a shared link), else the default formula at its largest size

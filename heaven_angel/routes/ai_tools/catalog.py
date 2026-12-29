@@ -55,7 +55,7 @@ def get_raw_materials(args, ctx):
 
 
 def get_scent_oils(args, ctx):
-    """The oil stocked for each scent (scent_oils): stock, price per unit and what was bought. A bulk batch
+    """The oil stocked for each scent (scent_oils): stock, price per unit and what was bought. A mixed batch
     of a catalog scent is costed at that scent's price and takes its oil from that scent's stock."""
     name = (args.get("name") or "").strip()
     only_in_stock = bool(args.get("only_in_stock"))
@@ -89,7 +89,7 @@ def get_scent_oils(args, ctx):
         ],
         "all_scents": {"scents": totals["scents"], "total_stock": float(totals["stock"]),
                        "stock_value": round(float(totals["value"]), 2), "out_of_stock": int(totals["out_of_stock"])},
-        "note": ("Sorted lowest stock first. Oil is in mL. A scent at 0 stock cannot be used for a new bulk batch "
+        "note": ("Sorted lowest stock first. Oil is in mL. A scent at 0 stock cannot be used for a new mixed batch "
                  "until its oil is restocked (Materials page, Scent oils)."),
     }
 
@@ -145,7 +145,7 @@ def get_formulas(args, ctx):
     return result
 
 
-# Tool: bulk batches with cost, remaining mL and yield (admin).
+# Tool: mixed batches with cost, remaining mL and yield (admin).
 def get_bulk_batches(args, ctx):
     from heaven_angel.routes.admin.batch_formulas import ensure_cost_columns
     ensure_cost_columns()
@@ -171,12 +171,12 @@ def get_bulk_batches(args, ctx):
             "packaging_recorded": bool(r["has_packaging"]),
             "total_volume_ml": float(r["total_volume_ml"] or 0), "remaining_ml": remaining,
             # What it can hold: as made, plus or minus what was poured in or out.
-            "capacity_ml": float((r["total_volume_ml"] or 0) + r["moved_ml"]),
+            "capacity_ml": max(float((r["total_volume_ml"] or 0) + r["moved_ml"]), remaining, 0.0),
             "empties_already_taken": r["packed_ready"],
             "cost_per_ml": float(r["cost_per_ml"] or 0), "total_cost": float(r["total_cost"] or 0),
             # total_cost on a formula batch includes chemist and labor (flat per bottle).
             "chemist_cost": float(r["chemist_cost"] or 0), "labor_cost": float(r["labor_cost"] or 0),
-            # Same yield as the Bulk Batches page: full bottles the remaining mL can fill.
+            # Same yield as the Mixed Batches page: full bottles the remaining mL can fill.
             "bottles_possible": {u: int(remaining // float(bottle_size_ml(u))) for u in BOTTLE_UNITS},
             "created_at": r["created_at"].isoformat(),
         })
@@ -191,7 +191,7 @@ def get_bulk_batches(args, ctx):
 
 def get_production_costs(args, ctx):
     """COGS logged for bottles produced (cogs_logs). Bulk is not produced as a product any more (it is sold by the
-    mL from bulk batches), so every row here is bottles. Opening-balance records, made when existing stock was loaded
+    mL from mixed batches), so every row here is bottles. Opening-balance records, made when existing stock was loaded
     into the system, have no production run behind them and are totalled apart."""
     period = (args.get("period") or "this_month").strip()
     if period not in PERIOD_TMPL:

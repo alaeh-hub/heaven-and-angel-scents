@@ -384,7 +384,7 @@
     </div>
   </div>
   <div class="pg-foot">
-    <p>“Restock” adds stock; a <a href="{{ url_for('admin.bulk_batches') }}">bulk batch</a> uses it up.</p>
+    <p>“Restock” adds stock; a <a href="{{ url_for('admin.bulk_batches') }}">mixed batch</a> uses it up.</p>
   </div>
   {% else %}
   {{ empty.state('No materials yet', 'Log what you buy to track cost per unit and how prices move over time.', icon='flask') }}
@@ -454,7 +454,7 @@
     </div>
   </div>
   <div class="pg-foot">
-    <p>A <a href="{{ url_for('admin.bulk_batches') }}">bulk batch</a> uses its scent's own oil price and stock.</p>
+    <p>A <a href="{{ url_for('admin.bulk_batches') }}">mixed batch</a> uses its scent's own oil price and stock.</p>
   </div>
 </div>
 {% endif %}

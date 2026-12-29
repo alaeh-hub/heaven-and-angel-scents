@@ -50,7 +50,7 @@ def test_every_csv_product_is_seeded_in_schema_sql():
     assert len(rows) == 62
     for r in rows:
         if r["unit"] == "BULK":
-            # Bulk is not a product any more: sold by the mL from the bulk batches.
+            # Bulk is not a product any more: sold by the mL from the mixed batches.
             assert f"('{r['base_code']}-BULK'" not in SCHEMA
             continue
         sku = f"{r['base_code']}-{r['unit']}"

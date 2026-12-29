@@ -2,6 +2,7 @@
 
 Granularity SQL comes only from the fixed allow-list in services/trends.py.
 """
+from heaven_angel.services.reports.constants import MATERIAL_PURCHASES_SQL
 from heaven_angel.db import query
 from heaven_angel.services.finance import (
     PACKAGE_DATE_SQL, SALE_COST_EXPR, SALES_WITH_COST_SQL, UNIT_COST_SQL, cogs_sold,
@@ -50,7 +51,7 @@ def movement_trend(trend_bucket):
                    COALESCE(SUM(CASE WHEN p.unit <> 'BULK' THEN ABS(sml.change_qty) ELSE 0 END), 0) AS units,
                    COALESCE(SUM(CASE WHEN p.unit = 'BULK' THEN ABS(sml.change_qty) ELSE 0 END), 0) AS bulk_ml
             FROM stock_movement_logs sml
-            JOIN products p ON p.sku = sml.sku
+            JOIN sale_catalog p ON p.sku = sml.sku
             WHERE sml.created_at >= NOW() - {window_sql}
             GROUP BY {trend_bucket['trunc']}, sml.movement_type ORDER BY day"""
     )
@@ -167,9 +168,7 @@ def kpi_tiles(granularity, trend_bucket, windowed_revenue, windowed_materials_co
 
     raw_series = _series(query(
         f"""SELECT {_bucket('d')} AS day, COALESCE(SUM(amt), 0) AS raw
-            FROM (SELECT created_at AS d, package_cost AS amt FROM raw_materials
-                  UNION ALL
-                  SELECT purchased_at, cost FROM scent_oil_restocks) purchases
+            FROM (SELECT purchased_at AS d, package_cost AS amt FROM {MATERIAL_PURCHASES_SQL}) purchases
             WHERE d >= NOW() - {window_sql}
             GROUP BY {_bucket('d')}"""))
 

@@ -2,7 +2,7 @@
 import collections
 import datetime
 
-from heaven_angel.services.reports.constants import DISCREPANCY_COUNT_SQL, DISCREPANCY_ITEM_JOIN, MAX_ROWS
+from heaven_angel.services.reports.constants import MATERIAL_PURCHASES_SQL, DISCREPANCY_COUNT_SQL, DISCREPANCY_ITEM_JOIN, MAX_ROWS
 from heaven_angel.services.reports.filters import _month_bounds, describe_window, time_window, week_bounds, window_where, year_of
 
 
@@ -488,21 +488,7 @@ def _money_figures(filters):
     cogs = (float(total(SALES_COGS_SQL + " WHERE 1=1", "s.sold_at"))
             + float(total(PACKAGE_COGS_SQL, PACKAGE_DATE_SQL)))
     materials = float(total(
-        """SELECT COALESCE(SUM(package_cost), 0) AS v FROM (
-               SELECT rm.created_at AS purchased_at,
-                      GREATEST(rm.package_cost - COALESCE(re.total_cost, 0), 0) AS package_cost
-               FROM raw_materials rm
-               LEFT JOIN (
-                   SELECT material_id, SUM(cost) AS total_cost
-                   FROM material_restock_events GROUP BY material_id
-               ) re ON re.material_id = rm.material_id
-               UNION ALL
-               SELECT purchased_at, cost AS package_cost
-               FROM material_restock_events
-               UNION ALL
-               SELECT purchased_at, cost AS package_cost
-               FROM scent_oil_restocks
-           ) material_purchases WHERE 1=1""", "purchased_at"))
+        f"SELECT COALESCE(SUM(package_cost), 0) AS v FROM {MATERIAL_PURCHASES_SQL} WHERE 1=1", "purchased_at"))
     return {"sales": sales, "packages": packages, "package_orders": package_orders,
             "produced": produced, "cogs": cogs, "materials": materials, "revenue": sales + packages}
 
@@ -539,6 +525,7 @@ def _stock_as_of(filters):
         end = datetime.date.fromisoformat(filters["date_to"])
     else:
         end = business_today()
+    end = min(end, business_today())  # the current month has not ended yet
     return end, f"{end.isoformat()} 23:59:59"
 
 
@@ -577,7 +564,7 @@ def report_monthly_summary(filters, branch_scope):
                   COALESCE(SUM(CASE WHEN p.unit = 'BULK' AND s.sale_type = 'Sale' THEN s.qty_sold * s.unit_price END), 0) AS bulk_amt
            FROM sales s JOIN sale_catalog p ON p.sku = s.sku WHERE 1=1""", "s.sold_at")
     gross = m["revenue"] - m["cogs"]
-    # "Capital tied up in batches" (the Bulk Batches page's tile) limited to the period; its own line below.
+    # "Capital tied up in batches" (the Mixed Batches page's tile) limited to the period; its own line below.
     capital = one("SELECT COALESCE(SUM(total_cost), 0) AS v FROM bulk_batches WHERE 1=1", "created_at")["v"]
     add("Summary", "Total sales", amount=m["revenue"])
     add("Summary", "Total capital", amount=m["produced"])
@@ -612,7 +599,7 @@ def report_monthly_summary(filters, branch_scope):
     runs = one("SELECT COUNT(*) AS n, COALESCE(SUM(qty_produced), 0) AS qty FROM production_logs WHERE 1=1",
                "produced_at")
     add("Production and materials", "Bottles made", runs["qty"])
-    add("Production and materials", "Cost of bulk batches made", amount=capital)
+    add("Production and materials", "Cost of mixed batches made", amount=capital)
     add("Production and materials", "Raw materials purchased", amount=m["materials"])
 
     # Stock left at the end: today's stock minus every movement logged after that moment.
@@ -624,12 +611,16 @@ def report_monthly_summary(filters, branch_scope):
            JOIN products p ON p.sku = bi.sku
            JOIN branches b ON b.branch_id = bi.branch_id
            LEFT JOIN (SELECT branch_id, sku, SUM(change_qty) AS later FROM stock_movement_logs
-                      WHERE created_at > %s GROUP BY branch_id, sku) l
+                      WHERE created_at > %s
+                        -- damaged or short delivery units never entered stock, so there is nothing to undo
+                        AND NOT (COALESCE(reference_type, '') = 'STOCK_REQUEST'
+                                 AND movement_type IN ('DAMAGE', 'ADJUSTMENT'))
+                      GROUP BY branch_id, sku) l
                   ON l.branch_id = bi.branch_id AND l.sku = bi.sku
            GROUP BY b.branch_id, b.branch_name, b.is_hq ORDER BY b.is_hq DESC, b.branch_name""",
         (end_ts,))
     section = f"Stock remaining on {end_day.strftime('%b')} {end_day.day}, {end_day.year}"
-    # Bulk liquid lives in the bulk batches (not in the stock list): what is left in each batch made by
+    # Bulk liquid lives in the mixed batches (not in the stock list): what is left in each batch made by
     # then, plus whatever was drawn out of it after that moment (bottling runs, refills, bulk sales).
     from heaven_angel.routes.admin.batch_formulas import ensure_cost_columns
 

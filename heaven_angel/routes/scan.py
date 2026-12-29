@@ -163,6 +163,14 @@ def verify():
     )
 
 
+def _receipt_of(cur, sale_id):
+    """The receipt a sale row belongs to. The scanner sends the first row still there, which is not
+    the receipt's number once the first product was voided."""
+    cur.execute("SELECT COALESCE(order_id, sale_id) AS receipt FROM sales WHERE sale_id = %s", (sale_id,))
+    row = cur.fetchone()
+    return row["receipt"] if row else sale_id
+
+
 @bp.route("/sales/<int:sale_id>/void", methods=["POST"])
 @login_required
 def void_sale_scan(sale_id):
@@ -176,8 +184,9 @@ def void_sale_scan(sale_id):
         with transaction() as conn:
             cur = conn.cursor(dictionary=True)
             # A receipt of several scents is one order: voiding it voids every row.
+            order_id = _receipt_of(cur, sale_id)
             cur.execute("SELECT sale_id FROM sales WHERE sale_id = %s OR order_id = %s ORDER BY sale_id",
-                        (sale_id, sale_id))
+                        (sale_id, order_id))
             ids = [r["sale_id"] for r in cur.fetchall()] or [sale_id]
             for one in ids:
                 sale = void_sale(cur, sale_id=one, reason=reason,
@@ -209,9 +218,10 @@ def settle_credit_scan(sale_id):
         with transaction() as conn:
             cur = conn.cursor(dictionary=True)
             # An order of several scents is paid back as one: settle every unpaid row of it.
+            order_id = _receipt_of(cur, sale_id)
             cur.execute("SELECT sale_id FROM sales WHERE (sale_id = %s OR order_id = %s) "
                         "AND payment_method = 'Credit' AND credit_settled_at IS NULL ORDER BY sale_id",
-                        (sale_id, sale_id))
+                        (sale_id, order_id))
             ids = [r["sale_id"] for r in cur.fetchall()] or [sale_id]
             for one in ids:
                 sale = settle_credit(cur, sale_id=one, username=session.get("username"),

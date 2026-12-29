@@ -3,6 +3,7 @@ from heaven_angel.db import query
 from heaven_angel.services.customer_contacts import load_contacts
 from heaven_angel.services.finance import PACKAGE_DATE_SQL, cogs_sold
 from heaven_angel.services.reports import DISCREPANCY_COUNT_SQL, DISCREPANCY_ITEM_JOIN
+from heaven_angel.services.reports.constants import MATERIAL_PURCHASES_SQL
 from heaven_angel.utils import business_today
 
 from heaven_angel.routes.ai_tools._common import MAX_ROWS, _branch_filter, _resolve_branch_ids
@@ -108,7 +109,7 @@ def get_sales_summary(args, ctx):
     if ctx["role"] == "Admin" and branch_ids is None:
         pkg = query(
             "SELECT COUNT(*) AS n, COALESCE(SUM(order_amount),0) AS revenue FROM partner_inquiries "
-            "WHERE status = 'Closed' AND " + period_sql(period, "created_at"),
+            "WHERE status = 'Closed' AND " + period_sql(period, "COALESCE(closed_at, created_at)"),
             fetchone=True,
         )
         result["package_order_count"] = pkg["n"]
@@ -363,10 +364,8 @@ def get_financials(args, ctx):
     cogs = cogs_sold(period_sql(period, "s.sold_at"), period_sql(period, PACKAGE_DATE_SQL))
     # Materials bought, including the oil bought per scent (scent_oil_restocks).
     materials = query(
-        "SELECT COALESCE(SUM(amt), 0) AS v FROM ("
-        "SELECT created_at AS d, package_cost AS amt FROM raw_materials "
-        "UNION ALL SELECT purchased_at, cost FROM scent_oil_restocks) purchases WHERE "
-        + period_sql(period, "d"),
+        f"SELECT COALESCE(SUM(package_cost), 0) AS v FROM {MATERIAL_PURCHASES_SQL} WHERE "
+        + period_sql(period, "purchased_at"),
         fetchone=True,
     )["v"]
     top_packages = query(

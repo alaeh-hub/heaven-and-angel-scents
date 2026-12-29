@@ -48,6 +48,9 @@ def packages():
         if not name:
             flash("Package name is required.", "error")
             return redirect(url_for("admin.packages"))
+        if len(name) > 150:
+            flash("Package name is too long (max 150 characters).", "error")
+            return redirect(url_for("admin.packages"))
 
         new_id, _ = execute(
             """INSERT INTO packages (package_name, description, partner_scope, discount_percent)
@@ -154,6 +157,9 @@ def edit_package(package_id):
         return redirect(url_for("admin.package_detail", package_id=package_id))
     if not name:
         flash("Package name is required.", "error")
+        return redirect(url_for("admin.package_detail", package_id=package_id))
+    if len(name) > 150:
+        flash("Package name is too long (max 150 characters).", "error")
         return redirect(url_for("admin.package_detail", package_id=package_id))
 
     execute(

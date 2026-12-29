@@ -7,7 +7,7 @@ Recording (apply_sale_stock):
     goes down by the quantity sold.
   - Bulk sale (sold by the mL, sku '<code>-BULK') and Refill (the customer
     brings their own bottle): neither takes a bottle, they take the scent's
-    bulk, straight out of its bulk batches (bulk_batches.base_code = the
+    bulk, straight out of its mixed batches (bulk_batches.base_code = the
     product code, e.g. A1) — a Refill by bottles x bottle size in mL, a
     bulk sale by the typed mL. HQ-only (batches are HQ's, branches never
     hold bulk). The OLDEST batch with mL left is used first, then the next
@@ -99,7 +99,7 @@ def take_bulk_from_batches(cur, *, sale_id, base_code, scent_name, ml):
 def apply_sale_stock(cur, *, sale_id, branch_id, product, qty, sale_type, notes, user_id):
     """Deduct the stock a just-inserted sale consumes and log it."""
     if sale_type == "Refill" or product["unit"] == "BULK":
-        # Bulk sale or Refill: no bottle moves, the scent's bulk batches pay.
+        # Bulk sale or Refill: no bottle moves, the scent's mixed batches pay.
         if branch_id != HQ_BRANCH_ID:
             raise TransactionAborted("Bulk sales and refills are only recorded at HQ.")
         take_bulk_from_batches(
@@ -153,14 +153,15 @@ def void_sale(cur, *, sale_id, reason, user_id, username, branch_id=None, today_
         raise TransactionAborted(
             "Branch staff can only void sales recorded today — ask HQ to void older ones.")
 
-    # Give back exactly what the sale took (bulk: mL per batch via sale_batch_usage, capped at batch size).
+    # Give back exactly what the sale took (bulk: mL per batch via sale_batch_usage). No cap at the batch
+    # size: a counted number may be above it.
     cur.execute(
         "SELECT batch_id, ml FROM sale_batch_usage WHERE sale_id = %s FOR UPDATE", (sale_id,))
     batch_usage = cur.fetchall()
     for use in batch_usage:
         cur.execute(
             """UPDATE bulk_batches
-               SET remaining_ml = LEAST(total_volume_ml + moved_ml, remaining_ml + %s) WHERE batch_id = %s""",
+               SET remaining_ml = remaining_ml + %s WHERE batch_id = %s""",
             (use["ml"], use["batch_id"]),
         )
 

@@ -132,7 +132,7 @@
       <input type="hidden" name="type" value="weekly_summary">
       <div class="mr-field">
         <label for="weeklyDay">Any day in the week</label>
-        <input type="date" id="weeklyDay" name="week" value="{{ last_week }}" max="{{ today }}" required>
+        <input type="date" id="weeklyDay" name="week" value="{{ today }}" max="{{ today }}" required>
       </div>
       <div class="mr-actions">
         <button type="submit" name="format" value="pdf" class="btn btn-ghost">
@@ -156,7 +156,7 @@
       <input type="hidden" name="mode" value="month">
       <div class="mr-field">
         <label for="monthlyMonth">Month</label>
-        <input type="month" id="monthlyMonth" name="month" value="{{ last_month }}" max="{{ current_month }}" required>
+        <input type="month" id="monthlyMonth" name="month" value="{{ current_month }}" max="{{ current_month }}" required>
       </div>
       <div class="mr-actions">
         <button type="submit" name="format" value="pdf" class="btn btn-ghost">
@@ -198,7 +198,6 @@
 </section>
 {% set rb_admin = true %}{% set rb_generate_url = url_for('admin.generate_report') %}{% set rb_preview_url = url_for('admin.report_preview') %}
 <div class="mt-24">{% include "_report_builder.html" %}</div>
-{% set rb_bundle_url = url_for('admin.report_bundle') %}{% include "_report_bundle.html" %}
 
 <p class="kpi-period" id="kpiPeriod">&nbsp;</p>
 

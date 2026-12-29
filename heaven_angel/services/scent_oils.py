@@ -20,7 +20,7 @@ OIL_PURCHASES_SQL = """(SELECT oil.material_id AS material_id, SUM(sor.cost) AS 
                         JOIN batch_formula_materials bfm ON bfm.role = 'oil'
                         JOIN raw_materials oil ON oil.material_id = bfm.material_id
                         GROUP BY oil.material_id)"""
-CSV_HEADER = ["code", "scent", "price_per_unit", "stock"]
+CSV_HEADER = ["code", "scent", "price_per_unit", "stock", "stock_at_download"]
 
 
 def ensure_scent_oils(oil_material, scents):
@@ -71,7 +71,8 @@ def scent_oil_template_csv(rows):
     writer = csv.writer(out)
     writer.writerow(CSV_HEADER)
     for r in rows:
-        writer.writerow([r["base_code"], r["scent_name"], f"{r['cost_per_unit']:f}", f"{r['stock_qty']:f}"])
+        writer.writerow([r["base_code"], r["scent_name"], f"{r['cost_per_unit']:f}", f"{r['stock_qty']:f}",
+                         f"{r['stock_qty']:f}"])
     return out.getvalue()
 
 
@@ -109,8 +110,11 @@ def parse_scent_oil_csv(text, known_codes):
         if code in seen:
             raise ValidationError(f"Row {line}: '{code}' appears twice.")
         seen.add(code)
-        rows.append((code, _cell(row.get("price_per_unit"), "price", line),
-                     _cell(row.get("stock"), "stock", line)))
+        stock = _cell(row.get("stock"), "stock", line)
+        # Left as downloaded: keep the current number, which production may have lowered since.
+        if stock is not None and stock == _cell(row.get("stock_at_download"), "stock at download", line):
+            stock = None
+        rows.append((code, _cell(row.get("price_per_unit"), "price", line), stock))
     if not rows:
         raise ValidationError("The file has no rows.")
     return rows

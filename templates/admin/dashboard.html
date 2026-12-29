@@ -268,7 +268,7 @@
             </td>
             <td class="mobile-fold" data-label="Type">{{ m.movement_badge(a.movement_type) }}</td>
             <td class="num mono {{ 'qty-up' if a.change_qty > 0 else ('qty-down' if a.change_qty < 0 else 'qty-flat') }}"
-              data-label="Change">{{ '%+d'|format(a.change_qty) }}</td>
+              data-label="Change">{{ '%+d'|format(a.change_qty) }}{{ ' mL' if a.unit == 'BULK' }}</td>
           </tr>
           {% endfor %}
         </tbody>

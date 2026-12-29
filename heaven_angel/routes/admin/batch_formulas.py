@@ -1,4 +1,4 @@
-"""Built-in bulk batch formulas (15%, 14%, 13%) in 500/250/125 ml oil sizes.
+"""Built-in mixed batch formulas (15%, 14%, 13%) in 500/250/125 ml oil sizes.
 
 Amounts live in the database (schema.sql migration 50); each ingredient role is tied
 to a raw material. The "Alcohol" line is alcohol and water, split by the settings'
@@ -58,6 +58,7 @@ def ensure_cost_columns():
         ("bulk_batches", "moved_ml", "DECIMAL(12, 3) NOT NULL DEFAULT 0"),
         ("bulk_batches", "all_in_per_ml", "DECIMAL(16, 8) NULL"),
         ("bulk_batches", "packed_ready", "INT NOT NULL DEFAULT 0"),
+        ("bulk_batches", "unpacked_bottles", "INT NOT NULL DEFAULT 0"),
         ("raw_materials", "reorder_level", "DECIMAL(10, 3) NOT NULL DEFAULT 0.000"),
     )
     try:
@@ -77,6 +78,12 @@ def ensure_cost_columns():
                 (table,), fetchone=True)
             if narrow:   # an older backup restores two decimals; mixed refills need eight
                 execute(f"ALTER TABLE {table} MODIFY COLUMN unit_price DECIMAL(16, 8) NOT NULL")
+        narrow = query(
+            "SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() "
+            "AND table_name = 'stock_request_items' AND column_name = 'unit_price' AND numeric_scale < 4",
+            fetchone=True)
+        if narrow:   # the price per mL of a bulk request line has four decimals
+            execute("ALTER TABLE stock_request_items MODIFY COLUMN unit_price DECIMAL(12, 4) NOT NULL DEFAULT 0")
         # An older backup restores the products link that stops a '<code>-BULK' request line.
         # The same link would stop an mL line's damage record.
         for table in ("stock_request_items", "stock_movement_logs"):
@@ -461,6 +468,6 @@ def save_formula_materials():
                 (role, material_id))
         cur.close()
     notify_admin(["production"])
-    log_action("save_formula_materials", target="Bulk batch formulas")
+    log_action("save_formula_materials", target="Mixed batch formulas")
     flash_done("Formula materials saved.", title="Formula saved")
     return redirect(url_for("admin.bulk_batches"))

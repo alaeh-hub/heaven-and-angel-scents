@@ -2,7 +2,7 @@
 
     python scripts/stock_count_correction.py
 
-It asks what you want to change (1 bottle, 2 material, 3 scent oil, 4 bulk batch), lists
+It asks what you want to change (1 bottle, 2 material, 3 scent oil, 4 mixed batch), lists
 everything of that kind with its stock, asks which one and what you counted, shows the change,
 and only changes anything after you type YES. Then it asks if you want another change.
 Run it in the dev copy (see docs/PRODUCTION.md), after a backup.
@@ -111,21 +111,19 @@ def fix_oil(cur, code, counted):
 
 
 def fix_bulk(cur, batch_id, counted):
-    cur.execute("SELECT batch_code, scent_name, remaining_ml, total_volume_ml + moved_ml AS capacity FROM bulk_batches "
+    cur.execute("SELECT batch_code, scent_name, remaining_ml FROM bulk_batches "
                 "WHERE batch_id = %s FOR UPDATE", (batch_id,))
     b = cur.fetchone()
     if not b:
         raise Problem("That batch no longer exists.")
     system, counted = D(b["remaining_ml"]), D(counted)
-    if counted > D(b["capacity"]):
-        raise Problem(f"That is more than the whole batch ({D(b['capacity']):g} mL).")
     delta = change_for(system, counted)
     label = b["batch_code"] or f"batch #{batch_id}"
     print(f"{label} ({b['scent_name']}): system {system:g} mL, counted {counted:g}, change {delta:+g} mL.")
-    print("  Note: past months' bulk stock reads from the batch, so it will show this change too.")
 
     def apply():
         cur.execute("UPDATE bulk_batches SET remaining_ml = %s WHERE batch_id = %s", (counted, batch_id))
+        cur.execute("INSERT INTO bulk_batch_moves (batch_id, ml) VALUES (%s, %s)", (batch_id, delta))
         record(cur, "bulk", label, f"{system:g} -> {counted:g} mL")
     return delta, apply
 
@@ -183,7 +181,7 @@ def choose_bulk(query):
 
 
 MENU = [("Bottle", choose_bottle), ("Material", choose_material),
-        ("Scent oil", choose_oil), ("Bulk batch", choose_bulk)]
+        ("Scent oil", choose_oil), ("Mixed batch", choose_bulk)]
 
 
 def run_once(query, transaction):

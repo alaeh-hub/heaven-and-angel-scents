@@ -60,6 +60,7 @@ def test_combining_keeps_both_costs_and_remembers_the_empties(app, sql):
     # (500 mL x 0.90 + 300 mL x 1.60 all-in) over 800 mL.
     assert target["all_in_per_ml"] == D("1.16250000")
     assert (target["packed_ready"], source["remaining_ml"]) == (3, D(0))
+    assert source["unpacked_bottles"] == -1   # its empties went with the liquid
     moves = _rows(sql, "SELECT batch_id, ml FROM bulk_batch_moves WHERE batch_id IN (%s, %s)", (old, new))
     assert sorted(m["ml"] for m in moves) == [D(-300), D(300)]
 

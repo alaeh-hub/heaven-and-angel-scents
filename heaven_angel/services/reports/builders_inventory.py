@@ -314,7 +314,7 @@ def report_cogs_logs(filters, branch_scope):
         ("created_at", "Logged", "datetime"),
         ("sku", "SKU", "str"), ("item_name", "Item", "str"),
         ("unit", "Unit", "str"), ("batch_code", "Batch", "str"),
-        # Which bulk batch a Bottled run was filled from (cogs_logs.
+        # Which mixed batch a Bottled run was filled from (cogs_logs.
         # bulk_batch_id) — "—" for Bulk/Refill runs and older rows.
         ("bulk_batch", "Filled From", "str"),
         ("qty_produced", "Qty Produced", "num"),
@@ -493,7 +493,7 @@ def report_inventory_log(filters, branch_scope):
 
 
 def report_bulk_batches(filters, branch_scope):
-    """One row per bulk batch (bulk_batches) — what was mixed, how much,
+    """One row per mixed batch (bulk_batches) — what was mixed, how much,
     what it really cost, and how much is left to bottle from. Materials
     are folded into one "Materials Used" cell per batch (from
     bulk_batch_materials) rather than one row per ingredient, so the
@@ -503,15 +503,15 @@ def report_bulk_batches(filters, branch_scope):
     ensure_cost_columns()
     where, params = "", []
     if filters["search"]:
-        where += " AND (bb.scent_name LIKE %s OR bb.batch_code LIKE %s)"
+        where += " AND (bb.scent_name LIKE %s OR bb.batch_code LIKE %s OR bb.base_code LIKE %s)"
         like = f"%{filters['search']}%"
-        params += [like, like]
+        params += [like, like, like]
     time_where, order, limit_n, truncated = time_window(
         "bb.created_at", filters, params)
     where += time_where
 
     rows = query(
-        f"""SELECT bb.created_at, bb.batch_code, bb.scent_name, bb.input_qty, bb.input_unit, bb.notes,
+        f"""SELECT bb.created_at, bb.batch_code, bb.scent_name, bb.base_code, bb.input_qty, bb.input_unit, bb.notes,
                    bb.total_volume_ml, bb.moved_ml, bb.remaining_ml, bb.total_cost, bb.cost_per_ml,
                    bb.chemist_cost, bb.labor_cost,
                    (SELECT GROUP_CONCAT(
@@ -529,10 +529,13 @@ def report_bulk_batches(filters, branch_scope):
     )
     for r in rows:
         r["batch_code"] = r["batch_code"] or "—"
+        code = r.pop("base_code")
+        if code:
+            r["scent_name"] = f"{r['scent_name']} ({code})"
         r["total_volume_ml"] = float(r["total_volume_ml"])
         r["remaining_ml"] = float(r["remaining_ml"])
         r["moved_ml"] = float(r["moved_ml"])
-        r["used_ml"] = r["total_volume_ml"] + r["moved_ml"] - r["remaining_ml"]
+        r["used_ml"] = max(r["total_volume_ml"] + r["moved_ml"] - r["remaining_ml"], 0.0)   # counted above size: 0
         r["total_cost"] = float(r["total_cost"])
         r["cost_per_ml"] = float(r["cost_per_ml"])
         r["chemist_cost"] = float(r["chemist_cost"] or 0)
@@ -540,7 +543,7 @@ def report_bulk_batches(filters, branch_scope):
         r["materials_used"] = r["materials_used"] or "—"
         r["username"] = r["username"] or "—"
         r["size_entered"] = f"{float(r.pop('input_qty')):g} {r.pop('input_unit')}"
-        # Same "bottles left" figure as the Bulk Batches page: full
+        # Same "bottles left" figure as the Mixed Batches page: full
         # bottles of each size the remaining mL could still fill.
         r["bottles_left"] = " · ".join(
             f"{int(r['remaining_ml'] // float(bottle_size_ml(u)))}×{u}" for u in BOTTLE_UNITS

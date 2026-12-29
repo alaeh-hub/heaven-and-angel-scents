@@ -17,6 +17,7 @@ from heaven_angel.decorators import admin_required
 from heaven_angel.services.audit import log_action
 from heaven_angel.sockets import notify_all
 from heaven_angel.utils import (
+    clean_text,
     BOTTLE_UNITS, PRODUCT_UNITS, ValidationError,
     base_code_from_sku, build_sku, business_now, is_duplicate_error, parse_base_code,
     parse_non_negative_decimal,
@@ -131,7 +132,7 @@ def products():
         item_name = request.form.get("item_name", "").strip()
         variant = request.form.get("variant")
         # Every product is a bottle: pick one of the real bottle sizes.
-        # (Bulk is not a product, it is sold by the mL from the bulk batches.)
+        # (Bulk is not a product, it is sold by the mL from the mixed batches.)
         category = "Bottled"
         unit = request.form.get("unit")
 
@@ -212,7 +213,7 @@ def products():
 
 
 def _carry_scent_name(base_code, name):
-    """Give a scent's oil and bulk batches the product's name."""
+    """Give a scent's oil and mixed batches the product's name."""
     execute("UPDATE scent_oils SET scent_name = %s WHERE base_code = %s", (name, base_code))
     execute("UPDATE bulk_batches SET scent_name = %s WHERE base_code = %s", (name[:100], base_code))
 
@@ -359,7 +360,7 @@ def _build_products_workbook(catalog):
         values = [base_code_from_sku(row["sku"], row["unit"]), row["item_name"],
                   row["variant"], row["unit"], float(row["price"])]
         for c, value in enumerate(values, start=1):
-            cell = ws.cell(row=r, column=c, value=value)
+            cell = ws.cell(row=r, column=c, value=clean_text(value))
             cell.font = Font(name="Calibri", size=10, color=ink)
             cell.border = hairline
             cell.alignment = Alignment(horizontal="right" if c == 5 else "left", vertical="center")

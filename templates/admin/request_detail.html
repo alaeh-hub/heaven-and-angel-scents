@@ -130,7 +130,7 @@
             <td class="num" data-label="Dispatch qty">
               <input type="hidden" name="item_id[]" value="{{ item.item_id }}">
               <input type="number" name="dispatched_qty[]" value="{{ item.remaining_qty }}" min="0"
-                     max="{{ item.remaining_qty }}" class="mono" aria-label="Dispatch quantity for {{ item.item_name }} {{ item.unit|unit_label }}">
+                     max="{{ item.remaining_qty }}" class="mono dispatch-qty-input" data-requested-qty="{{ item.remaining_qty }}" aria-label="Dispatch quantity for {{ item.item_name }} {{ item.unit|unit_label }}">
             </td>
           </tr>
           {% endfor %}

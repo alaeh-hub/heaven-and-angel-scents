@@ -5,6 +5,7 @@ import io
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from heaven_angel.utils import clean_text
 from heaven_angel.services.reports.constants import MAX_ROWS
 from heaven_angel.services.reports.formatting import TOTAL_FILL_HEX, badge_colors, sentence_case
 
@@ -62,12 +63,22 @@ def _safe_text(value):
     return text
 
 
+def _clean(part):
+    """A copy of a report without the hidden characters that would make openpyxl refuse the file."""
+    if isinstance(part, dict):
+        return {k: _clean(v) for k, v in part.items()}
+    if isinstance(part, (list, tuple)):
+        return type(part)(_clean(v) for v in part)
+    return clean_text(part)
+
+
 def render_report_excel(report):
     """Return a BytesIO .xlsx for a report dict built by get_report().
 
     The same plain document as the PDF: the title and what it covers on top, one table with sentence
     case heads over a single dark rule and hairlines between rows, no fills, and a bold Total row.
     A summary's stock lists follow as sheets of their own."""
+    report = _clean(report)
     wb = Workbook()
     wb.properties.creator = "Heaven & Angel Scents"
     wb.properties.title = f"{report['title']} report"

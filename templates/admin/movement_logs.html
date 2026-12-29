@@ -69,7 +69,7 @@
               </div>
             </td>
             <td class="mobile-fold" data-label="Type">{{ m.movement_badge(l.movement_type) }}</td>
-            <td class="num mono {{ 'qty-up' if l.change_qty > 0 else ('qty-down' if l.change_qty < 0 else 'qty-flat') }}" data-label="Change">{{ '%+d'|format(l.change_qty) }}</td>
+            <td class="num mono {{ 'qty-up' if l.change_qty > 0 else ('qty-down' if l.change_qty < 0 else 'qty-flat') }}" data-label="Change">{{ '%+d'|format(l.change_qty) }}{{ ' mL' if l.unit == 'BULK' }}</td>
             <td class="text-soft ml-notes" data-label="Notes">{{ l.notes or '-' }}</td>
           </tr>
           {% endfor %}

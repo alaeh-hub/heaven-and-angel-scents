@@ -31,7 +31,7 @@ def test_process_flow_page_renders_the_flow_for_each_formula(client, sql):
     # Every formula can be picked, and the six steps are written out by the page's script.
     for label in ("Formula 15%", "Formula 14%", "Formula 13%", "Process Flow"):
         assert label in page
-    for step in ("Materials", "Cost the liquid", "Make the bulk batch", "Bottle it", "Sell it"):
+    for step in ("Materials", "Cost the liquid", "Make the mixed batch", "Bottle it", "Sell it"):
         assert step in page
     # The numbers are the ones producing a batch uses: the page carries the same calculation
     # (39 bottles, and chemist and labor 195 each, for the 15% formula at 500 mL).

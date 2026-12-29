@@ -1,4 +1,4 @@
-"""Making bottles from a bulk batch takes the packaging (bottle, sticker, seal)
+"""Making bottles from a mixed batch takes the packaging (bottle, sticker, seal)
 out of stock, unless the batch already had its packaging deducted."""
 from decimal import Decimal
 

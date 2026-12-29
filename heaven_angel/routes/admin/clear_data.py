@@ -19,6 +19,7 @@ from heaven_angel.routes.admin._common import bp
 # Kept on reset: sign-in, HQ/branches, settings. All other tables are emptied.
 CLEAR_DATA_KEEP_TABLES = frozenset({
     "users", "branches", "admin_actions", "login_activity", "bulk_rate_settings", "unit_cogs_settings",
+    "app_settings",   # backup schedule, summary emails and the sign-in generation
     # Built-in bulk formulas are configuration, not business data.
     "bulk_formulas", "bulk_formula_sizes", "bulk_formula_settings", "bulk_formula_packaging",
     "bulk_formula_scents",

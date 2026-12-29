@@ -69,6 +69,18 @@ def _identity_locks(email, phone, package_id):
 DAILY_INQUIRY_CAP = 300
 
 
+def _portal_is_full():
+    """Whole-portal ceiling on top of the per-IP limits: many IPs can't flood HQ's inbox and the
+    Partners list with fake leads."""
+    recent = query("SELECT COUNT(*) AS c FROM partner_inquiries WHERE created_at >= NOW() - INTERVAL 1 DAY",
+                   fetchone=True)
+    return bool(recent) and recent["c"] >= DAILY_INQUIRY_CAP
+
+
+def _full_reply():
+    return jsonify(error="We're receiving a lot of inquiries right now. Please try again tomorrow."), 429
+
+
 def _match_or_create_partner(partner_type, company_name, contact_person, phone, email, address,
                              source="package inquiry"):
     """Match an inquiry to an existing partner by email, then phone, so
@@ -344,12 +356,8 @@ def inquire(slug, package_id):
     if not pkg:
         return jsonify(error="That package is no longer available."), 404
 
-    # Whole-portal ceiling on top of the per-IP limits: many IPs can't flood HQ's
-    # inbox and the Partners list with fake leads.
-    recent = query("SELECT COUNT(*) AS c FROM partner_inquiries WHERE created_at >= NOW() - INTERVAL 1 DAY",
-                   fetchone=True)
-    if recent and recent["c"] >= DAILY_INQUIRY_CAP:
-        return jsonify(error="We're receiving a lot of inquiries right now. Please try again tomorrow."), 429
+    if _portal_is_full():
+        return _full_reply()
 
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -392,6 +400,8 @@ def inquire_general(slug):
     fields, validation and follow-up as inquire(); saved with no package
     and no order amount."""
     _verify_slug(slug)
+    if _portal_is_full():
+        return _full_reply()
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify(error="Something went wrong sending your inquiry. Please try again."), 400

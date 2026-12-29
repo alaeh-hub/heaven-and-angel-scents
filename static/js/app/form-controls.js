@@ -498,6 +498,8 @@ function enhanceSelect(select) {
 
     // ---- native events: a real 'change' still fires on native type-ahead; keep trigger synced and close ----
     select.addEventListener('change', function () { sync(); close(); });
+    // a reset changes the value without any event on the list itself
+    if (select.form) select.form.addEventListener('reset', function () { setTimeout(sync, 0); });
     select.addEventListener('focus', function () { wrap.classList.add('cs-focus'); });
     select.addEventListener('blur', function (e) {
         wrap.classList.remove('cs-focus');
@@ -716,6 +718,13 @@ function enhanceDateInput(input) {
         input.dispatchEvent(new Event('change', { bubbles: true }));
     }
     parts.addEventListener('change', (e) => { e.stopPropagation(); onPick(); });
+    // A half-picked date leaves the field blank, which would be saved as today.
+    if (input.form) input.form.addEventListener('submit', (e) => {
+        if (input.value || ![selM, selD, selY].some((s) => s && s.value !== '')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        showToast('Finish the date, or leave all of it blank.', 'warning');
+    }, true);
 
     Object.defineProperty(input, 'value', {
         configurable: true,

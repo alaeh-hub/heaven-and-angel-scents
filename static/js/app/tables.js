@@ -2,53 +2,30 @@
 // (Part of the app's main script; loaded in order by base.html.)
 
 function initDispatchQtyWarnings() {
-    document.querySelectorAll('.dispatch-qty-input').forEach((input) => {
-        const requested = parseInt(input.dataset.requestedQty, 10);
-        const form = input.closest('form');
-        if (Number.isNaN(requested)) return;
+    const forms = new Set(Array.from(document.querySelectorAll('.dispatch-qty-input'), (i) => i.closest('form')));
+    forms.forEach((form) => {
+        if (!form || form.dispatchWired) return;
+        form.dispatchWired = true;
+        const inputs = Array.from(form.querySelectorAll('.dispatch-qty-input'));
+        const short = (input) => parseInt(input.value, 10) < parseInt(input.dataset.requestedQty, 10);
+        const mark = (input) => input.classList.toggle('dispatch-qty-diff', short(input));
+        inputs.forEach((input) => input.addEventListener('input', () => mark(input)));
 
-        function sync() {
-            const val = parseInt(input.value, 10);
-            const overLimit = !Number.isNaN(val) && val > requested;
-            const differs = !Number.isNaN(val) && val !== requested && !overLimit;
-            input.classList.toggle('dispatch-qty-invalid', overLimit);
-            input.classList.toggle('dispatch-qty-diff', differs);
-            input.setCustomValidity(overLimit ? `Can't dispatch more than the ${requested} requested.` : '');
-        }
-
-        input.addEventListener('input', sync);
-        sync();
-
-        if (form) {
-            form.addEventListener('submit', (e) => {
-                if (form.dataset.dispatchConfirmed === '1') { delete form.dataset.dispatchConfirmed; return; }
-                const val = parseInt(input.value, 10);
-
-                if (!Number.isNaN(val) && val > requested) {
-                    e.preventDefault();
-                    input.reportValidity();
-                    return;
-                }
-
-                if (Number.isNaN(val) || val === requested) return;
-
-                const message = `This branch requested ${requested}. You're about to dispatch ${val} instead, which is less than what was asked for.`;
-                if (!window.appConfirm) {
-                    if (!confirm(message + ' Continue?')) e.preventDefault();
-                    return;
-                }
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                const submitter = e.submitter || null;
-                window.appConfirm({ title: 'Dispatch less than requested?', detail: message, ok: 'Dispatch ' + val, tone: 'accent' })
-                    .then((ok) => {
-                        if (!ok) return;
-                        form.dataset.dispatchConfirmed = '1';
-                        if (form.requestSubmit) form.requestSubmit(submitter && submitter.form === form ? submitter : undefined);
-                        else form.submit();
-                    });
-            });
-        }
+        form.addEventListener('submit', (e) => {
+            if (form.dataset.dispatchConfirmed === '1') { delete form.dataset.dispatchConfirmed; return; }
+            const count = inputs.filter(short).length;
+            if (!count) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const message = `${count} line${count === 1 ? ' sends' : 's send'} less than what was asked for.`;
+            const send = () => {
+                form.dataset.dispatchConfirmed = '1';
+                form.requestSubmit(e.submitter || undefined);
+            };
+            if (!window.appConfirm) { if (confirm(message + ' Continue?')) send(); return; }
+            window.appConfirm({ title: 'Dispatch less than requested?', detail: message, ok: 'Dispatch', tone: 'accent' })
+                .then((ok) => { if (ok) send(); });
+        });
     });
 }
 

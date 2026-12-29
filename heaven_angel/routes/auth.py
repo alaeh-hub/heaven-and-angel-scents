@@ -8,7 +8,7 @@ from heaven_angel.db import execute, query
 from heaven_angel.decorators import (
     current_session_epoch, login_required, new_session_id, password_fingerprint, revoke_current_session,
 )
-from heaven_angel.sockets import disconnect_session
+from heaven_angel.sockets import disconnect_session, disconnect_user
 from heaven_angel.extensions import limiter
 from heaven_angel.services import login_activity
 
@@ -176,6 +176,7 @@ def change_password():
             # Keep this session signed in; any other session for the account
             # now fails the fingerprint check in decorators.py.
             session["pwv"] = password_fingerprint(new_hash)
+            disconnect_user(session["user_id"])   # older sign-ins stop getting live messages too
             flash_done("Password updated.", title="Password updated")
             return redirect(url_for("admin.dashboard"
                                     if session["role"] == "Admin"

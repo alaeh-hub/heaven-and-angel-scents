@@ -33,7 +33,7 @@ def formulas():
         "SELECT rate_per_ml FROM bulk_rate_settings WHERE id = 1", fetchone=True,
     )["rate_per_ml"]
     # Bulk/Refill reference: average all-in cost per mL across active batches (same
-    # figure as the Bulk Batches page). Informational; Save rate is manual.
+    # figure as the Mixed Batches page). Informational; Save rate is manual.
     rate_reference, rate_batch_count = reference_rate_per_ml()
     cogs_rows = query(
         "SELECT unit, base_cost_per_unit FROM unit_cogs_settings")
@@ -89,9 +89,9 @@ def save_bulk_rate():
 def save_unit_cogs():
     """Set the flat base cost of goods for one Bottled packaging size
     (see unit_cogs_settings in schema.sql) — this is what production()
-    logs as cogs_per_unit for that size, independent of whichever bulk
+    logs as cogs_per_unit for that size, independent of whichever mixed
     batch a run happens to draw from (a batch's own real cost/mL stays
-    informational, shown on the Bulk Batches page only).
+    informational, shown on the Mixed Batches page only).
     """
     unit = request.form.get("unit")
     if unit not in FORMULA_UNITS:

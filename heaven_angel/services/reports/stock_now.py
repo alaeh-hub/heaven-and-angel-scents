@@ -1,5 +1,5 @@
 """Stock on hand now, attached to the Weekly, Monthly and Yearly summaries: bottles per
-location, bulk batches, mL held by branches, scent oils and materials."""
+location, mixed batches, mL held by branches, scent oils and materials."""
 from heaven_angel.db import query
 from heaven_angel.services.reports.constants import sku_order
 from heaven_angel.services.reports.totals import compute_totals
@@ -32,8 +32,8 @@ def _bottles():
 
 
 def _batches():
-    """Bulk batches that still hold liquid in the warehouse."""
-    rows = query(f"""SELECT base_code, scent_name, DATE(created_at) AS mixed_on, total_volume_ml + moved_ml AS size_ml, remaining_ml,
+    """Mixed batches that still hold liquid in the warehouse."""
+    rows = query(f"""SELECT base_code, scent_name, DATE(created_at) AS mixed_on, GREATEST(total_volume_ml + moved_ml, remaining_ml, 0) AS size_ml, remaining_ml,
                             remaining_ml * cost_per_ml AS value
                      FROM bulk_batches WHERE remaining_ml > 0 ORDER BY {sku_order('base_code')}, created_at""")
     for r in rows:
@@ -44,7 +44,7 @@ def _batches():
     columns = [("base_code", "Code", "str"), ("scent_name", "Scent", "str"), ("mixed_on", "Mixed", "str"),
                ("size_ml", "Size (mL)", "num"), ("remaining_ml", "Remaining (mL)", "num"),
                ("value", "Value left", "money")]
-    return "Bulk batches", columns, rows
+    return "Mixed batches", columns, rows
 
 
 def _branch_ml():
@@ -96,7 +96,7 @@ def _figures(bottles, batches, branch_ml, oils, materials):
 
     at_cost = [line("Raw materials in inventory", materials[2]),
                line("Scent oils (mL)", oils[2], count="stock_qty"),
-               line("Bulk batches (mL)", batches[2], count="remaining_ml")]
+               line("Mixed batches (mL)", batches[2], count="remaining_ml")]
     if branch_ml[2]:
         at_cost.append(line("Bulk held by branches (mL)", branch_ml[2], count="ml"))
     total = {"figure": "Total materials, oils and bulk, at cost", "count": None,

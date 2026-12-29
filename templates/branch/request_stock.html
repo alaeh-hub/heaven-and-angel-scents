@@ -564,6 +564,8 @@
     function renderCart() {
       var skus = Object.keys(cart);
       cartBody.innerHTML = '';
+      // live refresh waits while there are unsent lines
+      form.toggleAttribute('data-hold-refresh', skus.length > 0);
 
       if (!skus.length) {
         cartBody.appendChild(emptyRow);

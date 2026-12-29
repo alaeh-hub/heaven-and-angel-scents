@@ -2,7 +2,8 @@
 
 Only the current stock number changes, never money: costs, prices, capital,
 restocks and batch costs stay as they are. A bottle correction also writes an
-ADJUSTMENT row to the inventory log dated now, so past months do not change.
+ADJUSTMENT row to the inventory log dated now, and a mixed batch correction a row
+in bulk_batch_moves, so past months do not change.
 """
 import decimal
 
@@ -26,7 +27,7 @@ def _change(system, counted):
 def apply_count(cur, *, kind, ref, counted, reason, user_id):
     """Set one item's stock to `counted`. Returns (label, before, after, unit).
 
-    `ref` is {"branch_id", "sku"} for a bottle, {"id"} for a material or bulk batch,
+    `ref` is {"branch_id", "sku"} for a bottle, {"id"} for a material or mixed batch,
     {"code"} for a scent oil. Raises TransactionAborted with a message to show as is.
     """
     if kind == "bottle":
@@ -65,15 +66,14 @@ def apply_count(cur, *, kind, ref, counted, reason, user_id):
         cur.execute("UPDATE scent_oils SET stock_qty = %s WHERE base_code = %s", (after, ref["code"]))
         return f"{ref['code']} oil", before, after, "mL"
     if kind == "bulk":
-        cur.execute("SELECT batch_code, scent_name, remaining_ml, total_volume_ml + moved_ml AS capacity FROM bulk_batches "
+        cur.execute("SELECT batch_code, scent_name, remaining_ml FROM bulk_batches "
                     "WHERE batch_id = %s FOR UPDATE", (ref["id"],))
         row = cur.fetchone()
         if not row:
             raise TransactionAborted("That batch no longer exists.")
         before, after = D(row["remaining_ml"]), D(counted)
-        if after > D(row["capacity"]):
-            raise TransactionAborted(f"That is more than the whole batch ({D(row['capacity']):g} mL).")
         _change(before, after)
         cur.execute("UPDATE bulk_batches SET remaining_ml = %s WHERE batch_id = %s", (after, ref["id"]))
+        cur.execute("INSERT INTO bulk_batch_moves (batch_id, ml) VALUES (%s, %s)", (ref["id"], after - before))
         return row["batch_code"] or f"batch #{ref['id']}", before, after, "mL"
     raise TransactionAborted("Pick what to change.")

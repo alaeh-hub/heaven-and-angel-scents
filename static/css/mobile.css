@@ -373,7 +373,7 @@
     margin: var(--space-sm) var(--m-gutter) 0;
   }
 
-  /* Section pages (Production Log | Bulk Batches ...) become a pinned chip row. */
+  /* Section pages (Production Log | Mixed Batches ...) become a pinned chip row. */
   html body .subnav {
     position: sticky;
     top: var(--m-bar);

@@ -163,6 +163,8 @@ async function runFileGeneration(url) {
 
 function initGenerateFileFeedback() {
     document.querySelectorAll('[data-generate-file]').forEach((el) => {
+        if (el.generateWired) return;
+        el.generateWired = true;
         if (el instanceof HTMLFormElement) {
             el.addEventListener('submit', (e) => {
                 if (e.defaultPrevented) return;

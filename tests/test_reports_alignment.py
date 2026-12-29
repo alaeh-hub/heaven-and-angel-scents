@@ -165,7 +165,7 @@ def test_monthly_summary_capital_and_supplier_spend_follow_the_pages(app, sql):
         report = get_report("monthly_summary", parse_report_filters({"mode": "month", "month": "2020-01"}))
     figures = {r["figure"]: r["amount"] for r in report["rows"]}
     assert figures["Total capital"] == 0.0
-    assert figures["Cost of bulk batches made"] == 0.0
+    assert figures["Cost of mixed batches made"] == 0.0
 
 
 def test_weekly_and_yearly_summaries_list_every_day_and_month(app, client, sql):
@@ -277,7 +277,7 @@ def test_all_products_stock_follows_the_location_filter(app, client, sql):
 
 
 def test_renaming_a_product_renames_its_scent_oil_and_batches(client, sql):
-    """The oil and bulk batches of a scent follow the product's new name."""
+    """The oil and mixed batches of a scent follow the product's new name."""
     from factories import login, make_user
     sku = make_product(sql)
     code = sku  # a test SKU has no size suffix, so it is its own product code
@@ -294,18 +294,15 @@ def test_renaming_a_product_renames_its_scent_oil_and_batches(client, sql):
     cur.close()
 
 
-def test_report_bundle_is_one_pdf_or_one_workbook(app, client, sql):
-    """Download everything: one PDF or one Excel file with a contents page, not a ZIP."""
-    import io
-
+def test_report_date_pickers_start_on_today(app, client, sql):
+    """Weekly and Monthly open on the current week and month."""
     from factories import login, make_user
-    from openpyxl import load_workbook
+    from heaven_angel.utils import business_today
+
     admin = make_user(sql, role="Admin", branch_id=None)
     login(client, admin["username"], admin["password"], "Admin")
-    pdf = client.get("/admin/reports/bundle?period=all&format=pdf")
-    assert pdf.status_code == 200 and pdf.mimetype == "application/pdf" and pdf.get_data()[:5] == b"%PDF-"
-    xlsx = client.get("/admin/reports/bundle?period=all&format=xlsx")
-    assert xlsx.status_code == 200 and "spreadsheetml" in xlsx.mimetype
-    names = load_workbook(io.BytesIO(xlsx.get_data())).sheetnames
-    assert names[0] == "Contents" and any(n.startswith("Weekly") for n in names) and not any("Log" in n or "Login" in n for n in names)
-    assert client.get("/admin/reports/bundle?format=exe").status_code == 404
+    html = client.get("/admin/reports").get_data(as_text=True)
+    today = business_today()
+    assert f'name="week" value="{today.isoformat()}"' in html
+    assert f'name="month" value="{today:%Y-%m}"' in html
+    assert "Download everything" not in html

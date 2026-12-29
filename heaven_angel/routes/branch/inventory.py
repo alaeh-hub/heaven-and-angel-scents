@@ -48,9 +48,9 @@ def movement_logs():
     bid = _branch_id()
     filters = read_filters(request.args, {"move": MOVEMENT_TYPES})
     sql, params = apply_movement_filters(
-        """SELECT sml.*, p.item_name
+        """SELECT sml.*, p.item_name, p.unit
            FROM stock_movement_logs sml
-           JOIN products p ON sml.sku = p.sku
+           JOIN sale_catalog p ON sml.sku = p.sku
            WHERE sml.branch_id = %s
              AND (sml.reference_type IS NULL OR sml.reference_type != 'STOCK_REQUEST')""",
         [bid], filters)

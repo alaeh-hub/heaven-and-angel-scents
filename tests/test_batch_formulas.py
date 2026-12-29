@@ -1,4 +1,4 @@
-"""Built-in bulk batch formulas (batch_formulas.py, schema migration 50).
+"""Built-in mixed batch formulas (batch_formulas.py, schema migration 50).
 
 The user picks Formula 15% / 14% / 13% and a size; materials and amounts are
 fixed and the alcohol + water mix splits automatically. Numbers mirror the
@@ -355,7 +355,7 @@ def test_producing_checks_the_scent_matches_its_formula(client, sql):
 
 
 def test_bulk_batches_page_offers_a_scent_picker(client, sql):
-    """Bulk batches page offers a scent picker."""
+    """Mixed batches page offers a scent picker."""
     _signed_in_admin(client, sql)
     page = client.get(BULK_BATCHES_URL).get_data(as_text=True)
     assert "fmScentSelect" in page and "Other scent" in page
@@ -499,7 +499,7 @@ def test_the_opening_alcohol_is_corrected_to_a_3200_ml_gallon(app, sql):
 
 
 def test_chemist_and_labor_show_in_the_batch_report_and_the_ai_tool(app, client, sql):
-    """The Bulk batches report and the AI assistant show the two charges, so a formula batch's
+    """The Mixed batches report and the AI assistant show the two charges, so a formula batch's
     cost adds up to what they list."""
     from heaven_angel.routes.ai_tools.catalog import get_bulk_batches
     from heaven_angel.services.reports import get_report, parse_report_filters
@@ -518,3 +518,19 @@ def test_chemist_and_labor_show_in_the_batch_report_and_the_ai_tool(app, client,
     keys = [c[0] for c in report["columns"]]
     assert keys.index("chemist_cost") < keys.index("labor_cost") < keys.index("total_cost")
     assert report["rows"][0]["chemist_cost"] == 195.0 and report["rows"][0]["labor_cost"] == 195.0
+
+
+def test_scent_picker_lists_only_scents_with_oil_in_stock(client, sql):
+    """A scent is offered once it has oil, and not while it has none."""
+    from factories import make_scent
+
+    _signed_in_admin(client, sql)
+    _save_materials(client, _make_role_materials(sql))
+    _, stocked = make_scent(sql, unit="85ML")
+    _, empty = make_scent(sql, unit="85ML")
+    client.get(BULK_BATCHES_URL)  # creates each scent's oil row
+    _set_scent_oil(sql, stocked, "4", "1000")
+    _set_scent_oil(sql, empty, "4", "0")
+    page = client.get(BULK_BATCHES_URL).get_data(as_text=True)
+    assert f'<option value="{stocked}"' in page
+    assert f'<option value="{empty}"' not in page

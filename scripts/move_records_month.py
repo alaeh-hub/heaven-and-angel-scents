@@ -11,7 +11,7 @@ Records already inside the month are left alone. Run it on the server, after a b
 --until YYYY-MM-DD (optional, exclusive) stops at a date, so real later records are kept:
     python scripts/move_records_month.py --month 2026-11 --until 2026-12-10 --apply
 
-Moved: production runs, their cost of goods and stock movement dates, material usage, bulk
+Moved: production runs, their cost of goods and stock movement dates, material usage, mixed
 batches, sales (sold date) and Closed package orders.
 Not moved: material and scent oil purchase dates (they are entered with their own date),
 quantities, prices, users, products, the entry time of a sale, or the Admin Log.
@@ -30,7 +30,7 @@ TARGETS = [
     ("cost of goods rows", "cogs_logs", "created_at", ""),
     ("material usage rows", "material_usage_logs", "created_at", ""),
     ("stock movements (production)", "stock_movement_logs", "created_at", "movement_type = 'PRODUCTION'"),
-    ("bulk batches", "bulk_batches", "created_at", ""),
+    ("mixed batches", "bulk_batches", "created_at", ""),
     ("sales", "sales", "sold_at", ""),
     ("closed package orders", "partner_inquiries", "closed_at", "status = 'Closed'"),
 ]

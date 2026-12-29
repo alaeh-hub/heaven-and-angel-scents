@@ -395,6 +395,23 @@ function initRealtime(notifBell) {
     document.addEventListener('input', markTouched, true);
     document.addEventListener('change', markTouched, true);
 
+    // Forms the person has really clicked or typed in (a script filling a field doesn't count).
+    const handledForms = new WeakSet();
+    function markHandled(e) {
+        const form = e.isTrusted && e.target && e.target.closest && e.target.closest('form');
+        if (form) handledForms.add(form);
+    }
+    document.addEventListener('pointerdown', markHandled, true);
+    document.addEventListener('keydown', markHandled, true);
+
+    // Swapping the page under an unsent form re-runs its script, which doubles its handlers or
+    // forgets a cart. So the refresh waits: a POST form in use, a form that says it holds
+    // unsent lines (data-hold-refresh), or an open confirm box.
+    function mustHold() {
+        if (document.querySelector('.content [data-hold-refresh], .confirm-overlay:not([hidden])')) return true;
+        return dirtyForms().some((f) => f && f.method === 'post' && handledForms.has(f) && f.getClientRects().length > 0);
+    }
+
     function fieldDiffers(el) {
         if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
         if (el.tagName === 'SELECT') return Array.from(el.options).some((o) => o.selected !== o.defaultSelected);
@@ -451,7 +468,7 @@ function initRealtime(notifBell) {
     let lastSigUrl = null;
 
     function softRefresh() {
-        if (hasOpenDialog()) {
+        if (hasOpenDialog() || mustHold()) {
             pendingRefresh = true;
             scheduleRetry(3000);
             return;
@@ -553,7 +570,12 @@ function initRealtime(notifBell) {
         if (hasConnected) softRefresh();
         hasConnected = true;
     });
-    socket.on('disconnect', (reason) => console.debug('[realtime] disconnected:', reason));
+    socket.on('disconnect', (reason) => {
+        console.debug('[realtime] disconnected:', reason);
+        // The client doesn't retry by itself when the server closes the socket (password change).
+        // A signed-out session is refused again by the server.
+        if (reason === 'io server disconnect') setTimeout(() => socket.connect(), 2000);
+    });
     socket.on('connect_error', (err) => console.debug('[realtime] connect_error:', err && err.message));
     socket.on('data_changed', (payload) => {
         const scopes = (payload && payload.scopes) || [];

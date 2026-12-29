@@ -230,7 +230,7 @@
                         <path d="M7 3h10M9 3v5.5L4.5 17a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L15 8.5V3" />
                         <path d="M6.5 14h11" />
                     </svg>
-                    <span class="nav-text">Bulk Batches</span>
+                    <span class="nav-text">Mixed Batches</span>
                 </a>
                 <a class="nav-link nav-sub {{ 'active' if request.endpoint == 'admin.formulas' }}" {% if request.endpoint == 'admin.formulas' %}aria-current="page"{% endif %}
                     href="{{ url_for('admin.formulas') }}">
@@ -862,7 +862,7 @@
                 {# Page tabs for grouped sidebar entries; inside .content so soft nav swaps them. #}
                 {% if session.role == 'Admin' %}
                 {% set subnav_groups = [
-                    [('Production Log', 'admin.production', ()), ('Bulk Batches', 'admin.bulk_batches', ()), ('Base Cost of Goods', 'admin.formulas', ()), ('Process Flow', 'admin.process_flow', ())],
+                    [('Production Log', 'admin.production', ()), ('Mixed Batches', 'admin.bulk_batches', ()), ('Base Cost of Goods', 'admin.formulas', ()), ('Process Flow', 'admin.process_flow', ())],
                     [('Low Stock', 'admin.low_stock', ()), ('Inventory Log', 'admin.movement_logs', ()), ('Discrepancies', 'admin.discrepancies', ()), ('Manual Count', 'admin.stock_count', ())],
                     [('Sales History', 'admin.sales_history', ()), ('Customers', 'admin.customers', ()), ('Credit Purchases', 'admin.credit_purchases', ())],
                     [('Branches', 'admin.branches', ()), ('Accounts', 'admin.users', ())],

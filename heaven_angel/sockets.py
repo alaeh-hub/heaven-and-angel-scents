@@ -32,7 +32,7 @@ from flask import request, session
 from flask_socketio import join_room
 
 from heaven_angel.decorators import (
-    _current_account_or_none, password_fingerprint, session_is_revoked,
+    _current_account_or_none, current_session_epoch, password_fingerprint, session_is_revoked,
 )
 from heaven_angel.extensions import socketio
 
@@ -67,6 +67,12 @@ def disconnect_user(user_id):
     _kick(_sockets_by_user, user_id)
 
 
+def disconnect_all():
+    """Close every live socket (after a restore signs everyone out)."""
+    for user_id in list(_sockets_by_user):
+        disconnect_user(user_id)
+
+
 def disconnect_session(session_sid):
     """Close the sockets of one login session (logout)."""
     if session_sid:
@@ -95,7 +101,8 @@ def handle_connect():
     # Same live account checks as the HTTP routes; stale cookies must not keep receiving pushes.
     account = _current_account_or_none()
     if (account is None or not account["is_active"]
-            or session.get("pwv") != password_fingerprint(account["password_hash"])):
+            or session.get("pwv") != password_fingerprint(account["password_hash"])
+            or session.get("ep", "0") != current_session_epoch()):
         return False
     _sockets_by_user.setdefault(session["user_id"], set()).add(request.sid)
     if session.get("sid"):

@@ -1,0 +1,167 @@
+{# Behaviour of the receipt basket. Include inside block scripts: scripts in .content never run again after in-app navigation. #}
+<script nonce="{{ csp_nonce() }}">
+  (function () {
+    var form = document.getElementById('saleForm');
+    var addBtn = document.getElementById('addToOrderBtn');
+    if (!form || !addBtn) return;
+    var listEl = document.getElementById('basketList');
+    var totalEl = document.getElementById('basketTotal');
+    var totalValue = document.getElementById('basketTotalValue');
+    var noteEl = document.getElementById('basketNote');
+    var fieldsEl = document.getElementById('basketFields');
+    var headEl = document.getElementById('basketHead');
+    var productSelect = document.getElementById('productName');
+    // The option descriptions are hidden in this dialog to save height; keep them as tooltips.
+    document.querySelectorAll('#newSaleOverlay .choice-opt').forEach(function (b) {
+      var d = b.querySelector('.choice-opt-desc');
+      if (d && !b.title) b.title = d.textContent.trim();
+    });
+    var MAX_LINES = 60, PER_SLIP = 10;
+    var defaultNote = noteEl.textContent;
+    var basket = [];
+
+    function peso(n) {
+      return '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function active(name) {
+      var els = form.querySelectorAll('[name="' + name + '"]');
+      for (var i = 0; i < els.length; i++) if (!els[i].disabled) return els[i];
+      return null;
+    }
+    function say(text, isError) {
+      noteEl.textContent = text;
+      noteEl.classList.toggle('is-error', !!isError);
+    }
+    // The main fields are only "required" while the list is empty: with scents already
+    // added, submitting with the fields blank is fine.
+    function syncRequired() {
+      var need = basket.length === 0;
+      ['productName', 'sku', 'qty_sold', 'unit_price', 'sku_loose', 'qty_sold_loose', 'unit_price_loose'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.required = need;
+      });
+    }
+    function render() {
+      listEl.innerHTML = '';
+      fieldsEl.innerHTML = '';
+      // live refresh waits while there are unsent lines
+      form.toggleAttribute('data-hold-refresh', basket.length > 0);
+      var total = 0;
+      basket.forEach(function (line, i) {
+        total += line.qty * line.price;
+        var li = document.createElement('li');
+        li.className = 'ob-item';
+        var name = document.createElement('span');
+        name.className = 'ob-name';
+        name.textContent = line.label;
+        var sub = document.createElement('span');
+        sub.className = 'ob-sub';
+        sub.textContent = line.qty + ' × ' + peso(line.price);
+        name.appendChild(sub);
+        name.title = line.label + ': ' + line.qty + ' × ' + peso(line.price);
+        var sum = document.createElement('span');
+        sum.className = 'ob-sum';
+        sum.textContent = peso(line.qty * line.price);
+        var rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'btn btn-ghost btn-sm ob-x';
+        rm.setAttribute('aria-label', 'Remove ' + line.label);
+        rm.textContent = '×';
+        rm.addEventListener('click', function () { basket.splice(i, 1); render(); });
+        li.appendChild(name); li.appendChild(sum); li.appendChild(rm);
+        listEl.appendChild(li);
+        [['cart_sku', line.sku], ['cart_qty', line.qty], ['cart_price', line.price]].forEach(function (pair) {
+          var input = document.createElement('input');
+          input.type = 'hidden'; input.name = pair[0]; input.value = pair[1];
+          input.disabled = !!document.querySelector('#kindSwitch [data-value="mix"].active');   // a mix is its own receipt
+          fieldsEl.appendChild(input);
+        });
+      });
+      listEl.hidden = totalEl.hidden = headEl.hidden = basket.length === 0;
+      totalValue.textContent = peso(total);
+      var slips = Math.ceil(basket.length / PER_SLIP);
+      say(basket.length > PER_SLIP
+        ? basket.length + ' products: this prints on ' + slips + ' slips of up to ' + PER_SLIP + '.'
+        : defaultNote);
+      syncRequired();
+    }
+
+    // The line typed in the fields, or a message saying what is missing.
+    function typedLine() {
+      var skuEl = active('sku'), qtyEl = active('qty_sold'), priceEl = active('unit_price');
+      var qty = qtyEl ? parseInt(qtyEl.value, 10) : NaN;
+      var price = priceEl ? parseFloat(priceEl.value) : NaN;
+      if (!skuEl || !skuEl.value) return 'Pick a product first.';
+      if (isNaN(qty) || qty < 1) return 'Enter a quantity of at least 1.';
+      if (isNaN(price) || price < 0) return 'Enter the price charged.';
+      var opt = skuEl.options[skuEl.selectedIndex];
+      var label = skuEl.id === 'sku_loose'
+        ? opt.textContent.split(',')[0] + ' (mL)'
+        : (productSelect && productSelect.value ? productSelect.value : skuEl.value) + ' ' + opt.textContent.split(',')[0];
+      return { sku: skuEl.value, qty: qty, price: price, label: label, skuEl: skuEl, qtyEl: qtyEl, priceEl: priceEl };
+    }
+
+    addBtn.addEventListener('click', function () {
+      var line = typedLine();
+      if (typeof line === 'string') return say(line, true);
+      if (basket.length >= MAX_LINES) return say('A receipt can hold at most ' + MAX_LINES + ' products.', true);
+      var skuEl = line.skuEl, qtyEl = line.qtyEl, priceEl = line.priceEl;
+      basket.push({ sku: line.sku, qty: line.qty, price: line.price, label: line.label });
+      qtyEl.value = '';
+      if (priceEl && !priceEl.readOnly) priceEl.value = '';
+      // back to a blank product so the next scent starts clean
+      if (productSelect && !productSelect.disabled) {
+        productSelect.selectedIndex = 0;
+        productSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      } else {
+        skuEl.selectedIndex = 0;
+        skuEl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      qtyEl.dispatchEvent(new Event('input', { bubbles: true }));
+      render();
+    });
+
+    // A refused sale reloads the form (?retry=1): put the receipt back instead of starting over.
+    var saved = 'saleBasket:' + location.pathname;
+    var TEXT = ['buyer_name', 'customer_name', 'customer_address', 'sold_at', 'mix_sku_a', 'mix_sku_b', 'mix_ml', 'mix_price'];
+    form.addEventListener('submit', function () {
+      var lines = basket.map(function (l) { return { sku: l.sku, qty: l.qty, price: l.price, label: l.label }; });
+      var line = typedLine();
+      if (typeof line !== 'string') lines.push({ sku: line.sku, qty: line.qty, price: line.price, label: line.label });
+      var data = { lines: lines, text: {}, choices: [], checks: {} };
+      TEXT.forEach(function (name) { if (form.elements[name]) data.text[name] = form.elements[name].value; });
+      // Sale/Refill, payment and the like: a restored line must not be saved as another kind.
+      form.querySelectorAll('.choice-opt.active, .rb-mode-opt.active').forEach(function (b) {
+        if (b.parentElement.id) data.choices.push([b.parentElement.id, b.dataset.value]);
+      });
+      form.querySelectorAll('input[type=checkbox][id]').forEach(function (c) { data.checks[c.id] = c.checked; });
+      sessionStorage.setItem(saved, JSON.stringify(data));
+    });
+    var back = JSON.parse(sessionStorage.getItem(saved) || 'null');
+    sessionStorage.removeItem(saved);
+    if (back && new URLSearchParams(location.search).has('retry')) {
+      history.replaceState(history.state, '', location.pathname);
+      // after the page's own script has wired its switches
+      setTimeout(function () {
+        back.choices.forEach(function (c) {
+          var btn = document.querySelector('#' + c[0] + ' [data-value="' + c[1] + '"]');
+          if (btn) btn.click();
+        });
+        Object.keys(back.checks).forEach(function (id) {
+          var box = document.getElementById(id);
+          if (box && box.checked !== back.checks[id]) box.click();
+        });
+        TEXT.forEach(function (name) {
+          if (form.elements[name] && back.text[name]) {
+            form.elements[name].value = back.text[name];
+            form.elements[name].dispatchEvent(new Event('input', { bubbles: true }));
+            form.elements[name].dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        });
+        basket = back.lines.slice(0, MAX_LINES);
+        render();
+        openOverlay(document.getElementById('newSaleOverlay'));
+      }, 0);
+    }
+  })();
+</script>

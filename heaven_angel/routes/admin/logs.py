@@ -24,10 +24,10 @@ def movement_logs():
     own page and receipt show them grouped.
     """
     branch_filter = request.args.get("branch_id", "all")
-    sql = """SELECT sml.*, b.branch_name, p.item_name
+    sql = """SELECT sml.*, b.branch_name, p.item_name, p.unit
               FROM stock_movement_logs sml
               JOIN branches b ON sml.branch_id = b.branch_id
-              JOIN products p ON sml.sku = p.sku
+              JOIN sale_catalog p ON sml.sku = p.sku
               WHERE (sml.reference_type IS NULL OR sml.reference_type != 'STOCK_REQUEST')"""
     params = []
     if branch_filter != "all":

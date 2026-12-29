@@ -840,7 +840,8 @@
         applySuggestedPrice();
         return;
       }
-      skuSelect.disabled = false;
+      // stays off while another panel is shown: two enabled "sku" lists would send the hidden one
+      skuSelect.disabled = productSelect.disabled;
       rows.forEach(function (row) {
         var opt = document.createElement('option');
         opt.value = row.sku;
@@ -889,7 +890,7 @@
         looseSelect.appendChild(opt);
       });
     } else {
-      looseSelect.options[0].textContent = 'No bulk batch has mL left to sell';
+      looseSelect.options[0].textContent = 'No mixed batch has mL left to sell';
     }
 
     function refreshLooseTotal() {
@@ -922,6 +923,7 @@
       });
       // A mix is its own receipt, so there is nothing to add to it.
       document.getElementById('orderBasket').style.display = isMix ? 'none' : '';
+      document.querySelectorAll('#basketFields input').forEach(function (i) { i.disabled = isMix; });
 
       productSelect.disabled = !isBottle;
       qtyInput.disabled = !isBottle;
@@ -950,4 +952,5 @@
     });
   })();
 </script>
+{% include "_order_basket_script.html" %}
 {% endblock %}

@@ -1,4 +1,4 @@
-"""Bulk batches: mixing raw materials into mL inventory, then bottling from it.
+"""Mixed batches: mixing raw materials into mL inventory, then bottling from it.
 
 Bottling draws down a batch's remaining mL, but the cost logged is the flat
 base price per size (unit_cogs_settings), not the batch's own cost/mL.
@@ -36,7 +36,7 @@ def _bulk_batches_by_scent(sql, scent_name):
 
 
 def test_bulk_batches_page_renders(client, sql):
-    """Bulk batches page renders."""
+    """Mixed batches page renders."""
     _signed_in_admin(client, sql)
     resp = client.get(BULK_BATCHES_URL)
     assert resp.status_code == 200
@@ -49,7 +49,7 @@ def test_bulk_batches_page_renders(client, sql):
 
 
 def test_create_bulk_batch_deducts_stock_and_computes_cost(client, sql):
-    """Create bulk batch deducts stock and computes cost."""
+    """Create mixed batch deducts stock and computes cost."""
     _signed_in_admin(client, sql)
     # ₱2.00/gram, 100g in stock
     mat_a = make_raw_material(
@@ -123,7 +123,7 @@ def test_create_bulk_batch_supports_material_logged_in_a_different_unit(client, 
 
 
 def test_create_bulk_batch_rejects_insufficient_stock(client, sql):
-    """Create bulk batch rejects insufficient stock."""
+    """Create mixed batch rejects insufficient stock."""
     _signed_in_admin(client, sql)
     mat_a = make_raw_material(
         sql, unit="Gram", package_qty="5.000", package_cost="50.00")
@@ -387,8 +387,34 @@ def test_write_off_of_an_empty_or_missing_batch_is_refused(client, sql):
 
 
 def test_bulk_batches_page_offers_write_off_form(client, sql):
-    """Bulk batches page offers write off form."""
+    """Mixed batches page offers write off form."""
     _signed_in_admin(client, sql)
     resp = client.get(BULK_BATCHES_URL)
     assert resp.status_code == 200
     assert b"bdWriteOffForm" in resp.data
+
+
+def test_batch_list_and_report_show_and_find_the_scent_code(app, client, sql):
+    """A batch is shown with its scent code and can be searched by it."""
+    from factories import login, make_scent, make_scent_batch, make_user
+    from heaven_angel.services.reports import get_report, parse_report_filters
+
+    _, code = make_scent(sql)
+    make_scent_batch(sql, code, 500)
+    admin = make_user(sql, role="Admin", branch_id=None)
+    login(client, admin["username"], admin["password"], "Admin")
+    html = client.get(BULK_BATCHES_URL).get_data(as_text=True)
+    assert f"({code})" in html and f" {code.lower()}" in html
+    with app.test_request_context():
+        rows = get_report("bulk_batches", parse_report_filters({"search": code}))["rows"]
+    assert rows and all(r["scent_name"].endswith(f"({code})") for r in rows)
+
+
+def test_produce_batch_asks_new_or_combine(client, sql):
+    """The page carries the reminder dialog shown before a batch is produced."""
+    from factories import login, make_user
+
+    admin = make_user(sql, role="Admin", branch_id=None)
+    login(client, admin["username"], admin["password"], "Admin")
+    html = client.get(BULK_BATCHES_URL).get_data(as_text=True)
+    assert 'id="pourAskOverlay"' in html and "Keep as a new batch" in html

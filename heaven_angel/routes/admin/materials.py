@@ -523,10 +523,11 @@ def add_supplier():
         log_action("add_supplier", target=supplier_name,
                    details=contact_person or None)
         flash_done(f"Supplier '{supplier_name}' added.", title="Supplier added")
-    except Exception:
+    except Exception as err:
         current_app.logger.exception(
             "add supplier failed for supplier_name=%s", supplier_name)
-        flash(f"'{supplier_name}' already exists in the suppliers list.", "error")
+        flash(f"'{supplier_name}' already exists in the suppliers list." if is_duplicate_error(err)
+              else "Couldn't save the supplier. Check how long each field is and try again.", "error")
     return redirect(url_for("admin.materials"))
 
 
@@ -570,10 +571,11 @@ def edit_supplier():
         log_action("edit_supplier", target=supplier_name,
                    details=contact_person or None)
         flash_done(f"Supplier '{supplier_name}' updated.", title="Supplier updated")
-    except Exception:
+    except Exception as err:
         current_app.logger.exception(
             "edit supplier failed for supplier_id=%s supplier_name=%s", supplier_id, supplier_name)
-        flash(f"'{supplier_name}' already exists in the suppliers list.", "error")
+        flash(f"'{supplier_name}' already exists in the suppliers list." if is_duplicate_error(err)
+              else "Couldn't save the supplier. Check how long each field is and try again.", "error")
     return redirect(url_for("admin.materials"))
 
 

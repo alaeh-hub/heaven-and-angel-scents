@@ -14,8 +14,8 @@ REPORT_TYPES = {
     "cogs_logs":       {"label": "Cost of Goods Log", "admin": True, "branch": False, "windowed": True},
     # Material Costing: system prices beside batch averages, formulas and material prices (snapshot).
     "material_costing": {"label": "Material Costing", "admin": True, "branch": False, "windowed": False},
-    # Bulk Batches: admin-only dated log (windowed).
-    "bulk_batches":    {"label": "Bulk Batches",     "admin": True, "branch": False, "windowed": True},
+    # Mixed Batches: admin-only dated log (windowed).
+    "bulk_batches":    {"label": "Mixed Batches",     "admin": True, "branch": False, "windowed": True},
     "branch_stock":    {"label": "Stock (HQ & Branches)", "admin": True, "branch": True,  "windowed": False,
                         "branch_label": "My Inventory"},
     # Low Stock — the Low Stock page as a report: every SKU at or below
@@ -89,7 +89,7 @@ _PRESENTATION = {
     "material_prices":    ("Materials and production", "How each material's price moved, biggest changes first."),
     "scent_oils":         ("Materials and production", "Oil stock and price for each scent, and what was bought."),
     "suppliers":          ("Materials and production", "Suppliers with what they supply and what was spent."),
-    "bulk_batches":       ("Materials and production", "Bulk batches: volume, cost, what is left and what went in."),
+    "bulk_batches":       ("Materials and production", "Mixed batches: volume, cost, what is left and what went in."),
     "cogs_logs":          ("Materials and production", "Cost of goods logged for each production run."),
     "formulas":           ("Materials and production", "The base cost per bottle size and the bulk rate."),
     "material_costing":   ("Materials and production", "System costs beside batch averages, with every formula and material price."),

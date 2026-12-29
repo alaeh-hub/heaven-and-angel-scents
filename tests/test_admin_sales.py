@@ -50,7 +50,7 @@ def test_sale_decrements_hq_stock_and_logs_a_matching_movement(client, sql):
 
 
 def _scent_with_batches(sql, *batch_mls):
-    """A scent (50ML bottle, 10 at HQ) with one bulk batch per amount given,
+    """A scent (50ML bottle, 10 at HQ) with one mixed batch per amount given,
     oldest first. Returns (bottle_sku, base_code, [batch_id, ...])."""
     bottle, base = make_scent(sql, unit="50ML")
     make_inventory(sql, HQ_BRANCH_ID, bottle, stock_qty=10)

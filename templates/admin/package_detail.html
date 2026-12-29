@@ -156,7 +156,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="field">
       <label for="package_name">Package name</label>
-      <input type="text" id="package_name" name="package_name" value="{{ pkg.package_name }}" required>
+      <input type="text" id="package_name" name="package_name" maxlength="150" value="{{ pkg.package_name }}" required>
     </div>
     <div class="field">
       <label for="description">Description <span class="text-faint">(optional)</span></label>

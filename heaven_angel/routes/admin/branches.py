@@ -4,6 +4,7 @@ from flask import (
     request, url_for,
 )
 
+from heaven_angel.utils import is_duplicate_error
 from heaven_angel.services.feedback import flash_done
 from heaven_angel.db import query, transaction
 from heaven_angel.decorators import admin_required
@@ -43,10 +44,11 @@ def branches():
                 notify_admin("branches")
                 log_action("add_branch", target=name, details=location or None)
                 flash_done(f"{name} added.", title="Branch added")
-            except Exception:
+            except Exception as err:
                 current_app.logger.exception(
                     "add branch failed for name=%s", name)
-                flash("A branch with that name already exists.", "error")
+                flash("A branch with that name already exists." if is_duplicate_error(err)
+                      else "Couldn't add the branch. Check how long each field is and try again.", "error")
         return redirect(url_for("admin.branches"))
 
     branch_list = query(

@@ -5,13 +5,14 @@ from flask import current_app, flash, redirect, render_template, request, sessio
 from heaven_angel.db import TransactionAborted, query, transaction
 from heaven_angel.services.audit import log_action
 from heaven_angel.services.feedback import flash_done
+from heaven_angel.routes.admin.batch_formulas import ensure_cost_columns
 from heaven_angel.services.stock_count import NoChange, apply_count
 from heaven_angel.sockets import notify_all
 from heaven_angel.utils import (
     ValidationError, parse_non_negative_decimal, parse_non_negative_int, parse_required_text,
 )
 
-KIND_LABELS = {"bottle": "Bottles", "material": "Materials", "oil": "Scent oils", "bulk": "Bulk batches"}
+KIND_LABELS = {"bottle": "Bottles", "material": "Materials", "oil": "Scent oils", "bulk": "Mixed batches"}
 
 
 def bottle_rows(branch_id):
@@ -67,6 +68,7 @@ def save_count(side, kinds, branch_id):
     except ValueError:
         flash("That item isn't valid. Reload the page and try again.", "error")
         return retry
+    ensure_cost_columns()     # the dated record of mixed batch changes
     changed = []
     names = dict(zip(request.form.getlist("key"), request.form.getlist("label")))
     name = ""

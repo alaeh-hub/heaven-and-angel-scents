@@ -13,6 +13,21 @@ DISCREPANCY_ITEM_JOIN = (
 )
 
 
+# Raw materials bought, each with the date it was bought: a material's first purchase (its total
+# less its restocks), every restock, and every scent oil restock. Columns: purchased_at, package_cost.
+MATERIAL_PURCHASES_SQL = """(
+    SELECT rm.created_at AS purchased_at,
+           GREATEST(rm.package_cost - COALESCE(re.total_cost, 0), 0) AS package_cost
+    FROM raw_materials rm
+    LEFT JOIN (SELECT material_id, SUM(cost) AS total_cost
+               FROM material_restock_events GROUP BY material_id) re ON re.material_id = rm.material_id
+    UNION ALL
+    SELECT purchased_at, cost FROM material_restock_events
+    UNION ALL
+    SELECT purchased_at, cost FROM scent_oil_restocks
+) material_purchases"""
+
+
 # The single "low stock" rule used by pages, reports and the AI; bulk mL is never low.
 LOW_STOCK_WHERE = "bi.stock_qty <= bi.reorder_level AND p.unit <> 'BULK'"
 

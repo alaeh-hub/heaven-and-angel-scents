@@ -47,7 +47,7 @@ def test_formulas_page_renders_and_lists_every_bottled_size(client, sql):
 
 
 def test_materials_page_no_longer_carries_cost_of_goods(client, sql):
-    """Cost of goods lives on Formulas / Production Log / Bulk Batches; Materials is purchases and stock."""
+    """Cost of goods lives on Formulas / Production Log / Mixed Batches; Materials is purchases and stock."""
     _signed_in_admin(client, sql)
     resp = client.get(MATERIALS_URL)
     assert resp.status_code == 200

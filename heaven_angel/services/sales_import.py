@@ -28,6 +28,7 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Font, Protection
 from openpyxl.worksheet.datavalidation import DataValidation
 
+from heaven_angel.utils import clean_text
 from heaven_angel.db import TransactionAborted, transaction
 from heaven_angel.services.reports import XL_BORDER, XL_MONEY_FMT
 from heaven_angel.services.reports.excel import XL_ALT_FILL, XL_BAND_FILL
@@ -188,7 +189,7 @@ def build_sales_import_template(inventory):
         values = [row["sku"], row["item_name"], row["variant"], row["unit"],
                   float(row["price"]), int(row["stock_qty"])]
         for c, value in enumerate(values, start=1):
-            cell = ref.cell(row=r, column=c, value=value)
+            cell = ref.cell(row=r, column=c, value=clean_text(value))
             cell.font = Font(name=XL_FONT, size=10)
             cell.border = XL_BORDER
             if r % 2 == 1:
@@ -231,6 +232,10 @@ def parse_sales_import_workbook(file_storage):
         if row is None or all(cell is None or str(cell).strip() == "" for cell in row):
             continue
         rows.append((excel_row_num, row))
+    for row in ws.iter_rows(min_row=last_row + 1, max_row=last_row + 20000, max_col=12, values_only=True):
+        if row and any(cell is not None and str(cell).strip() for cell in row):
+            raise ValidationError(
+                f"There are rows below row {last_row} that would be skipped. Move them up and import again.")
     return rows
 
 
